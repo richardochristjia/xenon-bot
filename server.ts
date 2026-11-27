@@ -8,7 +8,7 @@ import { bindGuard, expandHome, loadConfig, loadEnv } from "./src/server/config.
 import { openDb } from "./src/server/db.ts";
 import { Auth } from "./src/server/auth.ts";
 import { EventBus } from "./src/server/events.ts";
-import { Fixture } from "./src/server/fixture.ts";
+import { Fixture, fixtureApi, fixtureTerminal } from "./src/server/fixture.ts";
 import { Plane } from "./src/server/plane.ts";
 import { Sync } from "./src/server/sync.ts";
 import { Draft } from "./src/server/draft.ts";
@@ -91,6 +91,10 @@ const server = createServer(async (req, res) => {
       res.writeHead(200, { "content-type": "image/png", "cache-control": "no-cache" });
       return void createReadStream(f).pipe(res);
     }
+    if (fixture && path.startsWith("/api/")) {
+      const r = fixtureApi(fixture, req.method ?? "GET", path);
+      if (r) return json(res, r.status, r.body);
+    }
     if (path.startsWith("/api/") && !fixture) {
       const r = await api.handle(req.method ?? "GET", path, req.method === "GET" ? {} : await readJson(req));
       if (r) return json(res, r.status, r.body);
@@ -114,7 +118,7 @@ const server = createServer(async (req, res) => {
       const r = await sessions.handle(req.method ?? "GET", path, req.method === "GET" ? {} : await readJson(req));
       if (r) return json(res, r.status, r.body);
     }
-    if (path === "/api/state") return json(res, 200, fixture?.state() ?? api.state());
+    if (path === "/api/state") return json(res, 200, { ...(fixture?.state() ?? api.state()), me: auth.session(req)?.displayName });
     if (path === "/api/fixture/state" && fixture) {
       if (!fixture.set(String(url.query.id))) return json(res, 400, { error: "unknown scenario" });
       bus.emit({ type: "fixture.state", id: fixture.scenario });
@@ -133,6 +137,7 @@ server.on("upgrade", (req, socket, head) => {
   if (path === "/ws/events" || path.startsWith("/ws/terminal/")) {
     if (!auth.session(req)) { socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n"); return socket.destroy(); }
     if (path === "/ws/events") return bus.attach(wss, req, socket, head);
+    if (fixture) return fixtureTerminal(wss, req, socket, head);
     return sessions.attachTerminal(wss, req, socket, head, path.slice("/ws/terminal/".length));
   }
   if (dev) return void upgradeNext(req, socket, head); // Next HMR

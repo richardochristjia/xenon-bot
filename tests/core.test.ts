@@ -6,7 +6,7 @@ import { openDb } from "../src/server/db.ts";
 import { Auth } from "../src/server/auth.ts";
 import { audit, listAudit } from "../src/server/audit.ts";
 import { EventBus } from "../src/server/events.ts";
-import { Fixture, SCENARIOS } from "../src/server/fixture.ts";
+import { Fixture, fixtureApi, SCENARIOS } from "../src/server/fixture.ts";
 
 const raw = () => JSON.parse(readFileSync("xenon.config.example.json", "utf8"));
 
@@ -110,5 +110,12 @@ describe("events + fixture", () => {
     for (const s of SCENARIOS) { expect(f.set(s)).toBe(true); expect(f.state().scenario).toBe(s); }
     expect(f.set("S11")).toBe(false);
     expect(new Set(SCENARIOS.map((s) => JSON.stringify((f.set(s), f.state())))).size).toBe(10);
+  });
+  it("fixture serves ticket and session detail", () => {
+    const f = new Fixture(); f.set("S10");
+    expect(fixtureApi(f, "GET", "/api/tickets/FRONTENDWO-12")?.status).toBe(200);
+    expect(fixtureApi(f, "GET", "/api/sessions/s-17")?.status).toBe(200);
+    expect(fixtureApi(f, "GET", "/api/tickets/NOPE-1")?.status).toBe(404);
+    expect(fixtureApi(f, "GET", "/api/state")).toBeNull();
   });
 });

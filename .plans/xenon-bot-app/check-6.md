@@ -1,0 +1,5 @@
+- Plan says the UI phase starts from a ready data layer; GET /api/state has no `title`-less gaps but no first-seen time, no ticket description and no agent id (src/server/api.ts:29), so "Latest from Plane" sorts by `updatedAt` and agent is derived from slot (he, ne, ar, kr, rn). Kept.
+- Fixture `/api/state` (src/server/fixture.ts:14) is a different shape from the real one (no capacity, connections, waitingOnYou, sessionId). Client `normalize()` derives them; Part B should extend the fixture for S1-S10 banners (`banner`, `syncing`) rather than the UI.
+- Plan says `next build` verifies pages; `next build` fails in this env on TypeScript 7 detection ("id argument must be string"), so pages were verified through the dev server in fixture mode.
+- HANDOFF says Out of scope: Login; plan Design deltas add Login. Shell bypasses chrome on /login; Login page itself is a later task.
+- Ticket, Session, Settings, States and shortcut screens need `/api/tickets/:ref` (GET), `/api/sessions/:id` and xterm (not installed); install xterm only in those tasks.
