@@ -3,3 +3,8 @@
 - node:sqlite prints ExperimentalWarning on Node 22.22 and its API may shift. Check: re-run tests on the server's Node version.
 - `/ws/terminal/:id` currently destroys the socket after the cookie check (sessions phase wires it). Check in the Sessions phase.
 - Cookie Secure flag is omitted only for http loopback publicUrl; a laptop run with a non-loopback http publicUrl gets a Secure cookie the browser drops. Check: laptop login over http://localhost.
+- `plane` CLI flag order/`--all` output unverified against the real binary (src/server/plane.ts appends --project/--workspace after the subcommand). Check: run Sync against real Plane.
+- Whether `issues list --all` includes Done/Cancelled tickets is unknown; archive only triggers if it does (src/server/sync.ts). Check: Sync after closing a test ticket.
+- Wait-start for "oldest wait first" falls back to updated_at (src/lib/domain.ts); no waiting_since column. Check in the UI phase.
+- Plane check before the first Sync is unknown and does not block drafting (src/server/sync.ts draftBlockReason). Check: approve flow phase must also call it.
+- Sync's PR/merged check (plan step 5) is deferred to the gitea phase.
