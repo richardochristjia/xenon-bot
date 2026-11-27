@@ -8,6 +8,14 @@ import { audit } from "./audit.ts";
 const COOKIE = "xenon_session";
 const MAX_AGE = 7 * 24 * 3600;
 const FAIL_LIMIT = 5, FAIL_WINDOW_MS = 60_000;
+const LOCAL_PEERS = ["127.0.0.1", "::1", "::ffff:127.0.0.1"];
+
+/** Rate-limit key: behind the local nginx every peer is loopback, so trust its X-Real-IP only then. */
+export function clientIp(req: IncomingMessage): string {
+  const peer = req.socket.remoteAddress ?? "unknown";
+  const real = req.headers["x-real-ip"];
+  return LOCAL_PEERS.includes(peer) && typeof real === "string" && real ? real : peer;
+}
 
 export class Auth {
   private fails = new Map<string, number[]>();
