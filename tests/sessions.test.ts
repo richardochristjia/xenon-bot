@@ -123,6 +123,23 @@ describe("cap and queue (AC8)", () => {
   });
 });
 
+describe("parallel approvals (AC8)", () => {
+  it("counts sessions still starting against maxConcurrent", async () => {
+    const s = setup(1);
+    s.ticket("FRONTENDWO-1"); s.ticket("FRONTENDWO-2");
+    const r = await Promise.all([s.sessions.approve("FRONTENDWO-1"), s.sessions.approve("FRONTENDWO-2")]);
+    expect(r.map((x) => x.body)).toEqual([{ sessionId: expect.any(String) }, { queuePosition: 1 }]);
+    expect(s.row("SELECT COUNT(*) n FROM sessions").n).toBe(1);
+  });
+  for (const cap of [1, 2]) it(`a second approve of a starting ref gets 409 (cap ${cap})`, async () => {
+    const s = setup(cap);
+    s.ticket("FRONTENDWO-1");
+    const r = await Promise.all([s.sessions.approve("FRONTENDWO-1"), s.sessions.approve("FRONTENDWO-1")]);
+    expect(r.map((x) => x.status)).toEqual([200, 409]);
+    expect(s.row("SELECT COUNT(*) n FROM sessions").n).toBe(1);
+  });
+});
+
 describe("hooks (AC10)", () => {
   it("maps events to status and tool, and rejects a wrong token", async () => {
     const s = setup();
