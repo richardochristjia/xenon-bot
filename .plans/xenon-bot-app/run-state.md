@@ -27,3 +27,12 @@ outcome: gaps.md: G1 AC21 test added (7030245); G2 = 9 manual checks open; 55 te
 ## Verify
 status: done
 outcome: lint/tsc clean, 55 unit + 10 e2e pass, build passes via ignoreBuildErrors (TS 7 native lacks typescript.js) (fcee809)
+## Deliver
+status: done
+outcome: pull request https://github.com/richardochristjia/xenon-bot/pull/1 (pushed 40f2451)
+## Browser walkthrough
+status: skipped
+outcome: no fixture at .harness/ — run make-fixture in this repo
+## CI status
+status: done
+outcome: unknown — no CI configured (no .github/workflows)
