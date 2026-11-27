@@ -131,7 +131,7 @@ describe("writeback (AC15) and no write before Gate 1 (AC7)", () => {
     const plane = new Plane(c, s.bin), sync = new Sync(db, c, plane, bus);
     db.prepare("INSERT INTO tickets (ref,title,labels,first_seen_at) VALUES ('FRONTENDWO-1','t','[]','t')").run();
     const draft = new Draft(db, c, { cookieSecret: "x" }, bus, () => (async function* () {})(), async () => "/wt");
-    const api = new Tickets(db, sync, draft, new Writeback(db, plane, bus, 1));
+    const api = new Tickets(db, sync, draft, new Writeback(db, plane, bus, 1), null as never);
     expect((await api.handle("POST", "/api/tickets/FRONTENDWO-1/draft", {}))?.status).toBe(200);
     await new Promise((r) => setTimeout(r, 50));
     expect(db.prepare("SELECT milestone m FROM tickets").get()).toEqual({ m: "needs_info" });

@@ -1,0 +1,196 @@
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import WebSocket, { WebSocketServer } from "ws";
+import { validateConfig } from "../src/server/config.ts";
+import { openDb } from "../src/server/db.ts";
+import { EventBus } from "../src/server/events.ts";
+import { FakePty } from "../src/server/fixture.ts";
+import { Hooks } from "../src/server/hooks.ts";
+import { HostRunner } from "../src/server/runner.ts";
+import { Sessions } from "../src/server/sessions.ts";
+
+const sh = (cwd: string, ...a: string[]) => execFileSync("git", a, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+const tmp = () => mkdtempSync(join(tmpdir(), "xenon-s-"));
+const wait = async (f: () => boolean) => { for (let i = 0; i < 100 && !f(); i++) await new Promise((r) => setTimeout(r, 20)); };
+
+/** origin (bare) + main checkout + a second clone to push new commits from. */
+function repos() {
+  const root = tmp(), origin = join(root, "origin.git"), main = join(root, "main"), other = join(root, "other");
+  sh(root, "init", "-q", "--bare", "-b", "development", origin);
+  sh(root, "clone", "-q", origin, main);
+  for (const d of [main]) { sh(d, "config", "user.email", "t@t"); sh(d, "config", "user.name", "t"); }
+  writeFileSync(join(main, "a.txt"), "1");
+  sh(main, "add", "."); sh(main, "commit", "-qm", "one"); sh(main, "push", "-q", "origin", "development");
+  sh(root, "clone", "-q", origin, other);
+  sh(other, "config", "user.email", "t@t"); sh(other, "config", "user.name", "t");
+  const push = (name: string) => { writeFileSync(join(other, name), "x"); sh(other, "add", "."); sh(other, "commit", "-qm", name); sh(other, "push", "-q", "origin", "development"); return sh(other, "rev-parse", "HEAD"); };
+  return { root, main, push };
+}
+
+function setup(maxConcurrent = 2, block: string | null = null) {
+  const r = repos();
+  const cfg = validateConfig({
+    ...JSON.parse(readFileSync("xenon.config.example.json", "utf8")), maxConcurrent, worktreeRoot: join(r.root, "wt"),
+    projects: [{ planeLabel: "klip-frontend", repoPath: r.main, giteaRepo: "klip", baseBranch: "development", stack: "s", color: "#000" }],
+  });
+  const db = openDb(":memory:"), bus = new EventBus(), events: any[] = [], ptys: FakePty[] = [], spawned: any[] = [], wbCalls: any[] = [];
+  bus.on((e) => events.push(e));
+  const spawn = (file: string, args: string[], opts: any) => { const p = new FakePty(); ptys.push(p); spawned.push({ file, args, opts }); return p; };
+  const runner = new HostRunner(spawn as never, { PATH: "/bin", HOME: "/h", ANTHROPIC_API_KEY: "secret", GITEA_TOKEN: "g", OTHER: "x" });
+  const wb = { write: async (...a: unknown[]) => (wbCalls.push(a), 1) };
+  const sessions = new Sessions(db, cfg, { draftBlockReason: () => block } as never, wb as never, runner, bus, { dataDir: join(r.root, "data"), port: 4600 });
+  const ticket = (ref: string, over: { milestone?: string } = {}) => {
+    db.prepare("INSERT INTO tickets (ref,title,labels,first_seen_at,milestone) VALUES (?,?,?,?,?)").run(ref, ref, '["klip-frontend"]', "t", over.milestone ?? "prompt_ready");
+    db.prepare("INSERT INTO drafts (ref,kind,skill,model,prompt,created_at) VALUES (?,?,?,?,?,?)").run(ref, "prompt", "forge", "opus", `do ${ref}`, "t");
+  };
+  const row = (sql: string, ...a: any[]) => db.prepare(sql).get(...a) as any;
+  return { ...r, cfg, db, bus, events, ptys, spawned, wbCalls, sessions, ticket, row };
+}
+
+describe("approve flow", () => {
+  it("sync 1 checks out the fresh origin tip, hides workflow.json, leaves the main checkout alone (AC6)", async () => {
+    const s = setup();
+    s.ticket("FRONTENDWO-1");
+    const mainHead = sh(s.main, "rev-parse", "HEAD");
+    // draft-time worktree exists, then origin moves on
+    const wt = join(s.root, "wt", "klip", "FRONTENDWO-1");
+    sh(s.main, "fetch", "-q", "origin"); sh(s.main, "worktree", "add", "-q", "--detach", wt, "origin/development");
+    const tip = s.push("b.txt");
+    const r = await s.sessions.approve("FRONTENDWO-1");
+    expect(r.status).toBe(200);
+    expect(sh(wt, "rev-parse", "HEAD")).toBe(tip);
+    expect(JSON.parse(readFileSync(join(wt, ".agents/workflow.json"), "utf8"))).toEqual({ baseBranch: "origin/development", branchPrefix: "xenon/FRONTENDWO-1/" });
+    expect(sh(wt, "status", "--porcelain")).toBe("");
+    expect(sh(s.main, "rev-parse", "HEAD")).toBe(mainHead);
+    expect(s.row("SELECT milestone m FROM tickets").m).toBe("planning");
+    await wait(() => s.wbCalls.length === 2);
+    expect(s.wbCalls).toEqual([["FRONTENDWO-1", "state", { state: "In Progress" }], ["FRONTENDWO-1", "comment", { text: expect.stringContaining("xenon/FRONTENDWO-1/") }]]);
+  });
+
+  it("refuses a dirty worktree or one with local commits, and a blocked Plane check", async () => {
+    const s = setup();
+    s.ticket("FRONTENDWO-1");
+    const wt = join(s.root, "wt", "klip", "FRONTENDWO-1");
+    sh(s.main, "worktree", "add", "-q", "--detach", wt, "origin/development");
+    writeFileSync(join(wt, "dirty.txt"), "x");
+    expect((await s.sessions.approve("FRONTENDWO-1")).status).toBe(409);
+    sh(wt, "add", "."); sh(wt, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "local");
+    expect(await s.sessions.approve("FRONTENDWO-1")).toMatchObject({ status: 409, body: { error: expect.stringContaining("commits") } });
+    expect(s.spawned).toHaveLength(0);
+    expect(s.wbCalls).toHaveLength(0);
+    const b = setup(2, "foreign member");
+    b.ticket("FRONTENDWO-1");
+    expect(await b.sessions.approve("FRONTENDWO-1")).toMatchObject({ status: 409, body: { error: "foreign member" } });
+  });
+
+  it("spawns claude with session id, settings (6 hooks), model, first prompt and the exact env (AC9)", async () => {
+    const s = setup();
+    s.ticket("FRONTENDWO-1");
+    const r: any = await s.sessions.approve("FRONTENDWO-1");
+    const { file, args, opts } = s.spawned[0];
+    expect(file).toBe("claude");
+    expect(args.slice(0, 2)).toEqual(["--session-id", r.body.sessionId]);
+    expect(args.slice(4, 8)).toEqual(["--model", "opus", "-n", "FRONTENDWO-1"]);
+    expect(args[8]).toBe("/forge do FRONTENDWO-1");
+    const settings = JSON.parse(readFileSync(args[3], "utf8"));
+    expect(Object.keys(settings.hooks)).toEqual(["UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop", "Notification", "SessionEnd"]);
+    expect(opts.env).toEqual({ TERM: "xterm-256color", PATH: "/bin", HOME: "/h", GITEA_TOKEN: "g" });
+  });
+});
+
+describe("cap and queue (AC8)", () => {
+  it("queues beyond maxConcurrent with positions and starts in order on exit", async () => {
+    const s = setup(1);
+    for (const n of [1, 2, 3]) s.ticket(`FRONTENDWO-${n}`);
+    expect((await s.sessions.approve("FRONTENDWO-1")).body).toHaveProperty("sessionId");
+    expect((await s.sessions.approve("FRONTENDWO-2")).body).toEqual({ queuePosition: 1 });
+    expect((await s.sessions.approve("FRONTENDWO-3")).body).toEqual({ queuePosition: 2 });
+    expect(s.spawned).toHaveLength(1);
+    s.ptys[0].exit(1);
+    await wait(() => s.spawned.length === 2);
+    expect(s.spawned[1].args).toContain("FRONTENDWO-2");
+    expect(s.row("SELECT queue_position q FROM tickets WHERE ref='FRONTENDWO-3'").q).toBe(1);
+    expect(s.row("SELECT status FROM sessions WHERE ref='FRONTENDWO-1'").status).toBe("failed"); // exit without PR
+    s.ptys[1].exit(0);
+    await wait(() => s.spawned.length === 3);
+    expect(s.spawned[2].args).toContain("FRONTENDWO-3");
+  });
+});
+
+describe("hooks (AC10)", () => {
+  it("maps events to status and tool, and rejects a wrong token", async () => {
+    const s = setup();
+    s.ticket("FRONTENDWO-1");
+    const sid = ((await s.sessions.approve("FRONTENDWO-1")).body as any).sessionId as string;
+    const hooks = new Hooks(s.db, s.bus), token = s.row("SELECT hook_token t FROM sessions").t;
+    const post = (p: object, t = token) => hooks.handle(sid, t, p);
+    expect(post({ hook_event_name: "Stop" }, "wrong")).toBe(401);
+    expect(hooks.handle("nope", token, {})).toBe(401);
+    expect(s.row("SELECT status FROM sessions").status).toBe("working");
+    expect(post({ hook_event_name: "Stop" })).toBe(200);
+    expect(s.row("SELECT status FROM sessions").status).toBe("waiting_on_you");
+    post({ hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: { command: "x".repeat(60) } });
+    expect(s.row("SELECT status, current_tool t FROM sessions")).toMatchObject({ status: "working", t: `Bash: ${"x".repeat(40)}` });
+    post({ hook_event_name: "PostToolUse", tool_name: "Edit", tool_input: { file_path: "/a/b/c.ts" } });
+    expect(s.row("SELECT current_tool t FROM sessions").t).toBe("Edit: c.ts");
+    post({ hook_event_name: "PreToolUse", tool_name: "Grep" });
+    expect(s.row("SELECT current_tool t FROM sessions").t).toBe("Grep");
+    post({ hook_event_name: "Notification" });
+    expect(s.row("SELECT status FROM sessions").status).toBe("waiting_on_you");
+    post({ hook_event_name: "SessionEnd" });
+    expect(s.row("SELECT status FROM sessions").status).toBe("ended");
+    expect(s.events.filter((e) => e.type === "session.status").length).toBeGreaterThan(5);
+  });
+});
+
+describe("quick reply and terminal (AC11, AC12)", () => {
+  it("writes exactly y\\n to the pty", async () => {
+    const s = setup();
+    s.ticket("FRONTENDWO-1");
+    const sid = ((await s.sessions.approve("FRONTENDWO-1")).body as any).sessionId;
+    expect(await s.sessions.handle("POST", `/api/sessions/${sid}/input`, { data: "y\n" })).toMatchObject({ status: 200 });
+    expect(s.ptys[0].written).toEqual(["y\n"]);
+    expect((await s.sessions.handle("POST", "/api/sessions/zzz/input", { data: "y\n" }))?.status).toBe(409);
+  });
+
+  it("replays scrollback on connect, forwards input and resize", async () => {
+    const s = setup();
+    s.ticket("FRONTENDWO-1");
+    const sid = ((await s.sessions.approve("FRONTENDWO-1")).body as any).sessionId;
+    s.ptys[0].emit("hello\r\nworld");
+    const wss = new WebSocketServer({ noServer: true }), http = createServer();
+    http.on("upgrade", (req, sock, head) => s.sessions.attachTerminal(wss, req, sock, head, req.url!.slice(1)));
+    await new Promise<void>((r) => http.listen(0, "127.0.0.1", r));
+    const ws = new WebSocket(`ws://127.0.0.1:${(http.address() as any).port}/${sid}`);
+    const got: string[] = [];
+    ws.on("message", (m) => got.push(m.toString()));
+    await new Promise((r) => ws.on("open", r));
+    await wait(() => got.length >= 1);
+    expect(got[0]).toBe("hello\r\nworld");
+    ws.send("ls\r");
+    ws.send(JSON.stringify({ type: "resize", cols: 100, rows: 30 }));
+    await wait(() => s.ptys[0].size[0] === 100);
+    expect(s.ptys[0].written).toEqual(["ls\r"]);
+    expect(s.ptys[0].size).toEqual([100, 30]);
+    await wait(() => got.includes("ls\r")); // live output reaches the client after replay
+    expect(got).toContain("ls\r");
+    ws.close(); http.close();
+  });
+});
+
+describe("recovery", () => {
+  it("marks stale running rows interrupted and resumes with --resume", async () => {
+    const s = setup();
+    s.ticket("FRONTENDWO-1");
+    const sid = ((await s.sessions.approve("FRONTENDWO-1")).body as any).sessionId;
+    s.sessions.recover();
+    expect(s.row("SELECT status FROM sessions").status).toBe("interrupted");
+    expect((await s.sessions.handle("POST", `/api/sessions/${sid}/resume`, {}))?.status).toBe(200);
+    expect(s.spawned[1].args.slice(0, 2)).toEqual(["--resume", sid]);
+    expect(existsSync(s.spawned[1].args[3])).toBe(true);
+  });
+});

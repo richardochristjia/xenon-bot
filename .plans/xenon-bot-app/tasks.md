@@ -21,11 +21,11 @@
 - [x] `src/server/writeback.ts`: Plane state/comment with log rows, one auto-retry, manual retry endpoint
 
 ## Sessions
-- [ ] Approve flow: Plane check gate, cap/queue with positions, sync 1 (fetch, clean/commit-free check, checkout origin/development), workflow.json + info/exclude, write-back, slot pick
-- [ ] `src/server/runner.ts`: `SessionRunner` interface and `HostRunner` (node-pty, argv, exact env allowlist, scrollback ring buffer)
-- [ ] `src/server/hooks.ts`: per-session settings file + token, `/internal/hooks/:sid` mapping to status and current tool
-- [ ] `src/server/sessions.ts`: start next on exit, failed on exit without PR, restart, resume after server restart, quick reply input
-- [ ] `/ws/terminal/:id`: scrollback replay on connect, input, resize
+- [x] Approve flow: Plane check gate, cap/queue with positions, sync 1 (fetch, clean/commit-free check, checkout origin/development), workflow.json + info/exclude, write-back, slot pick
+- [x] `src/server/runner.ts`: `SessionRunner` interface and `HostRunner` (node-pty, argv, exact env allowlist, scrollback ring buffer)
+- [x] `src/server/hooks.ts`: per-session settings file + token, `/internal/hooks/:sid` mapping to status and current tool
+- [x] `src/server/sessions.ts`: start next on exit, failed on exit without PR, restart, resume after server restart, quick reply input
+- [x] `/ws/terminal/:id`: scrollback replay on connect, input, resize
 
 ## Milestones, Lavish, PRs and notifications
 - [ ] `src/server/detectors.ts`: plan_ready, shipping, Lavish URL detection, 3 s tick

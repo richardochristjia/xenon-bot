@@ -14,3 +14,11 @@
 - `plane issues state/comment` argv (`--state`, `--body-file`, trailing --project) is unverified against the real binary (src/server/plane.ts). Check: Post to Plane on a test ticket.
 - Writeback retry waits 5 s inside the request for POST /comment, so the owner's click can take ~5 s on failure (src/server/writeback.ts).
 - Skip only sets archived=1 locally; no milestone value for it. Check in the UI phase.
+- node-pty's prebuilt `spawn-helper` lost its exec bit after install (posix_spawnp failed); package.json postinstall chmods it. Check: `npm ci` on the server, then start one session.
+- `claude` argv (`--session-id`, `--settings`, `-n`, positional first prompt) and hooks via `--settings` are only asserted against a fake pty (src/server/runner.ts). Check: approve a test ticket and see forge start with status updates.
+- Concurrent double-approve can pass the cap check twice because worktree prep is async (src/server/sessions.ts approve). Check: click Approve on 3 tickets quickly with maxConcurrent 2.
+- A queued ticket whose sync 1 is refused on dequeue is dropped from the queue and only emits `session.blocked` (src/server/sessions.ts startNext); no UI or notification yet. Check in the UI phase.
+- Terminal WS accepts any text frame as keystrokes unless it parses as a resize JSON object (src/server/sessions.ts attachTerminal). Check: paste JSON with a `type` key into a real terminal.
+- Hook command needs `curl` in the session env and the server reachable on 127.0.0.1:<port> (src/server/hooks.ts). Check on the server behind the reverse proxy.
+- Fixture mode has no approve path (FakePty exists in src/server/fixture.ts but is not wired). Check in the UI/e2e phase.
+- Plane writes on approve are fire-and-forget; ticket state in Plane may lag the app by the 5 s retry (src/server/sessions.ts start).

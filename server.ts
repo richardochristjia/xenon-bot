@@ -13,6 +13,9 @@ import { Sync } from "./src/server/sync.ts";
 import { Draft } from "./src/server/draft.ts";
 import { Tickets } from "./src/server/tickets.ts";
 import { Writeback } from "./src/server/writeback.ts";
+import { HostRunner } from "./src/server/runner.ts";
+import { Hooks } from "./src/server/hooks.ts";
+import { Sessions } from "./src/server/sessions.ts";
 
 const cfg = loadConfig();
 const guard = bindGuard(cfg);
@@ -28,7 +31,11 @@ const fixture = fixtureMode ? new Fixture() : null;
 const plane = new Plane(cfg);
 const sync = new Sync(db, cfg, plane, bus);
 const writeback = new Writeback(db, plane, bus);
-const tickets = new Tickets(db, sync, new Draft(db, cfg, env, bus), writeback);
+const { spawn } = await import("node-pty");
+const sessions = new Sessions(db, cfg, sync, writeback, new HostRunner(spawn as never), bus, { dataDir: join(process.cwd(), "data"), port: cfg.port });
+sessions.recover();
+const hooks = new Hooks(db, bus);
+const tickets = new Tickets(db, sync, new Draft(db, cfg, env, bus), writeback, sessions);
 if (!fixtureMode) sync.startAutoSync();
 void expandHome; // used by later phases (worktreeRoot, repoPath)
 
@@ -69,6 +76,15 @@ const server = createServer(async (req, res) => {
       const id = await writeback.retry(Number(retry[1]));
       return id === null ? json(res, 404, { error: "not_found" }) : json(res, 200, { id });
     }
+    const hook = path.match(/^\/internal\/hooks\/([^/]+)$/);
+    if (hook && req.method === "POST") {
+      const token = req.headers["x-hook-token"];
+      return json(res, hooks.handle(hook[1], Array.isArray(token) ? token[0] : token, await readJson(req)), {});
+    }
+    if (path.startsWith("/api/sessions/")) {
+      const r = await sessions.handle(req.method ?? "GET", path, req.method === "GET" ? {} : await readJson(req));
+      if (r) return json(res, r.status, r.body);
+    }
     if (path === "/api/state") return json(res, 200, fixture?.state() ?? { tickets: [], sessions: [] });
     if (path === "/api/fixture/state" && fixture) {
       if (!fixture.set(String(url.query.id))) return json(res, 400, { error: "unknown scenario" });
@@ -88,7 +104,7 @@ server.on("upgrade", (req, socket, head) => {
   if (path === "/ws/events" || path.startsWith("/ws/terminal/")) {
     if (!auth.session(req)) { socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n"); return socket.destroy(); }
     if (path === "/ws/events") return bus.attach(wss, req, socket, head);
-    return socket.destroy(); // terminal WS arrives with the sessions phase
+    return sessions.attachTerminal(wss, req, socket, head, path.slice("/ws/terminal/".length));
   }
   if (dev) return void upgradeNext(req, socket, head); // Next HMR
   socket.destroy();
