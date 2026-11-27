@@ -7,5 +7,5 @@ export default defineConfig({
     url: "http://127.0.0.1:4600/login",
     reuseExistingServer: true,
   },
-  use: { baseURL: "http://127.0.0.1:4600" },
+  use: { baseURL: "http://localhost:4600" }, // must match publicUrl: the server refuses a foreign Origin
 });

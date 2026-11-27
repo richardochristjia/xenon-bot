@@ -46,4 +46,14 @@ describe("real server in fixture mode", () => {
     expect(await upgrade("/ws/terminal/x")).toBe(401);
     expect(await upgrade("/ws/events", { cookie })).toBe("open");
   });
+
+  it("refuses a foreign Origin on WebSockets and mutating requests", async () => {
+    const evil = "https://evil.example";
+    expect(await upgrade("/ws/events", { cookie, origin: evil })).toBe(403);
+    expect(await upgrade("/ws/terminal/x", { cookie, origin: evil })).toBe(403);
+    expect(await upgrade("/ws/events", { cookie, origin: `http://${base}` })).toBe("open");
+    expect((await fetch(`http://${base}/api/sync`, { method: "POST", headers: { cookie, origin: evil } })).status).toBe(403);
+    expect((await fetch(`http://${base}/auth/login`, { method: "POST", headers: { origin: evil }, body: '{"token":"fixture"}' })).status).toBe(403);
+    expect((await fetch(`http://${base}/api/state`, { headers: { cookie, origin: evil } })).status).toBe(200);
+  });
 });
