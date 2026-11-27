@@ -120,4 +120,17 @@ describe("sync (AC2, AC21, AC23)", () => {
     sync.startAutoSync();
     expect((sync as any).timer).toBeUndefined();
   });
+  it("auto-sync on: syncs on its interval and never drafts (AC21)", async () => {
+    const { c, sync, db } = setup(data([]));
+    c.autoSync.enabled = true;
+    c.autoSync.minutes = 0.0005; // 30 ms
+    let runs = 0;
+    const real = sync.sync.bind(sync);
+    sync.sync = async () => (runs++, real());
+    sync.startAutoSync();
+    await new Promise((r) => setTimeout(r, 150));
+    clearInterval((sync as any).timer);
+    expect(runs).toBeGreaterThan(0);
+    expect(db.prepare("SELECT count(*) c FROM drafts").get()).toEqual({ c: 0 });
+  });
 });
