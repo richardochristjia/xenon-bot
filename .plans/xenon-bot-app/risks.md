@@ -53,3 +53,5 @@
 - A5 fix: opening the app on any origin other than publicUrl (e.g. 127.0.0.1 when publicUrl says localhost, or a second hostname behind nginx) gets 403 on login, every POST and both WebSockets (server.ts). Check: open the server URL exactly as configured.
 - A1 fix: the login rate limit trusts X-Real-IP from any loopback peer; another local process can spoof it (single-owner host, low). Needs `proxy_set_header X-Real-IP` in the real nginx config, not only the example.
 - The fixture-server test (tests/ac-server.test.ts) starts `next dev` in this checkout; a concurrent `npm run dev` may clash on the .next/dev lock. It sets NODE_ENV=development, because under vitest's NODE_ENV=test Next appended `.next/dev/dev/types/**/*.ts` to tsconfig.json.
+
+- `next build` does not type check (TS 7 vs Next 16.2 JS API); `npm run lint` is the only type gate. Revisit when Next supports TS 7.

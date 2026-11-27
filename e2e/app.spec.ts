@@ -33,7 +33,7 @@ test("Login renders, rejects a bad token, accepts the fixture token", async ({ p
   await axe(page);
   await page.getByLabel("Plane API token").fill("nope");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "rejected" })).toBeVisible();
   await page.getByLabel("Plane API token").fill("fixture");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: "Agents", level: 1 })).toBeVisible();
