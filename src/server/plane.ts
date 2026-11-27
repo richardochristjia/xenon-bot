@@ -1,3 +1,6 @@
+import { writeFileSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { execFile } from "node:child_process";
 import { expandHome, type Config } from "./config.ts";
 
@@ -34,4 +37,13 @@ export class Plane {
   issues = async (): Promise<PlaneIssue[]> => (await this.run(["issues", "list", "--all"])).issues ?? [];
   labels = async (): Promise<string[]> => ((await this.run(["labels", "list"])).labels ?? []).map((l: any) => l.name);
   members = async (): Promise<{ id: string; display_name: string }[]> => (await this.run(["projects", "members"])).members ?? [];
+
+  state = (ref: string, state: string) => this.run(["issues", "state", ref, "--state", state]);
+  /** Comments go through a temp file so the body never touches argv quoting. */
+  async comment(ref: string, text: string) {
+    const dir = mkdtempSync(join(tmpdir(), "xenon-comment-")), file = join(dir, "body.md");
+    writeFileSync(file, text);
+    try { return await this.run(["issues", "comment", ref, "--body-file", file]); }
+    finally { rmSync(dir, { recursive: true, force: true }); }
+  }
 }

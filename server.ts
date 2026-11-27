@@ -10,6 +10,9 @@ import { EventBus } from "./src/server/events.ts";
 import { Fixture } from "./src/server/fixture.ts";
 import { Plane } from "./src/server/plane.ts";
 import { Sync } from "./src/server/sync.ts";
+import { Draft } from "./src/server/draft.ts";
+import { Tickets } from "./src/server/tickets.ts";
+import { Writeback } from "./src/server/writeback.ts";
 
 const cfg = loadConfig();
 const guard = bindGuard(cfg);
@@ -22,7 +25,10 @@ const db = openDb(fixtureMode ? ":memory:" : join(process.cwd(), "data", "xenon.
 const auth = new Auth(db, cfg, env.cookieSecret, fixtureMode);
 const bus = new EventBus();
 const fixture = fixtureMode ? new Fixture() : null;
-const sync = new Sync(db, cfg, new Plane(cfg), bus);
+const plane = new Plane(cfg);
+const sync = new Sync(db, cfg, plane, bus);
+const writeback = new Writeback(db, plane, bus);
+const tickets = new Tickets(db, sync, new Draft(db, cfg, env, bus), writeback);
 if (!fixtureMode) sync.startAutoSync();
 void expandHome; // used by later phases (worktreeRoot, repoPath)
 
@@ -54,6 +60,15 @@ const server = createServer(async (req, res) => {
     if (path === "/auth/logout" && req.method === "POST") return json(res, 200, {}, { "set-cookie": auth.logout(req) });
     if (path === "/api/sync" && req.method === "POST") return json(res, 200, await sync.sync());
     if (path === "/api/plane-check") return json(res, 200, { check: sync.lastCheck(), blocked: sync.draftBlockReason() });
+    if (path.startsWith("/api/tickets/")) {
+      const r = await tickets.handle(req.method ?? "GET", path, req.method === "GET" ? {} : await readJson(req));
+      if (r) return json(res, r.status, r.body);
+    }
+    const retry = path.match(/^\/api\/writebacks\/(\d+)\/retry$/);
+    if (retry && req.method === "POST") {
+      const id = await writeback.retry(Number(retry[1]));
+      return id === null ? json(res, 404, { error: "not_found" }) : json(res, 200, { id });
+    }
     if (path === "/api/state") return json(res, 200, fixture?.state() ?? { tickets: [], sessions: [] });
     if (path === "/api/fixture/state" && fixture) {
       if (!fixture.set(String(url.query.id))) return json(res, 400, { error: "unknown scenario" });

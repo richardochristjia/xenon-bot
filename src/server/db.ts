@@ -29,6 +29,7 @@ const MIGRATIONS = [
    CREATE TABLE auth_sessions (
      id_hash TEXT PRIMARY KEY, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, display_name TEXT);
    CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);`,
+  `ALTER TABLE drafts ADD COLUMN block_kind TEXT;`,
 ];
 
 export type DB = DatabaseSync;

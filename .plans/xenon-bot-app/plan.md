@@ -448,3 +448,4 @@ External binaries: `claude` (Claude Code CLI), `plane` (plane-cli ≥ f953eb9), 
 ## Divergences
 
 - Phase 1: node-pty, claude-agent-sdk, xterm, axe and playwright (runtime) are not installed yet; they are added in the phase that first imports them. Fixture mode login accepts token `fixture` and falls back to `xenon.config.example.json` and a fixed cookie secret so it runs without any setup.
+- Phase 3: added `block_kind` column (migration 2) on drafts so needs_info drafts keep `no_label`/`multiple_labels`; Gate 1 ticket routes live in `src/server/tickets.ts` (not api.ts) and the writeback retry route is wired in server.ts.
