@@ -29,3 +29,12 @@
 - `tickets.review` is never cleared after a session ends, and `review.waiting` is derived (session waiting_on_you + review) (src/server/api.ts state). Check in the UI phase.
 - Projects CRUD and settings edits beyond UI prefs are not implemented (src/server/api.ts). Check in the UI phase if Settings needs editing.
 - Notification kind `writeback_failed` (writeback.ts) differs from HANDOFF kinds waiting/error/success. Check in the UI phase mapping.
+- "Latest from Plane" sorts by updatedAt, not first-seen (state omits first_seen_at; src/app/page.tsx). Check: add firstSeenAt to GET /api/state in Part B or accept.
+- Light theme and Avatar were not checked visually in a browser, only SSR-rendered and type-checked (src/app/globals.css). Check: open / and /queue in both themes in fixture mode.
+- Ticket "Reset to draft" restores the text loaded when the page opened; autosave overwrites drafts.prompt so the original is lost after a reload (src/app/tickets/[ref]/page.tsx). Check: edit, reload, Reset.
+- Milestone timeline has no timestamps (no history stored) and ticket description is Plane HTML reduced to plain text (src/components/parts.tsx). Check: a ticket with lists and links.
+- Terminal, split view, shortcuts and light theme were only smoke-tested in system Chrome against the fixture (Playwright's Chromium is not installed). Check: e2e phase, plus a real session in the browser.
+- Global `n` and Agents peek y/n share a key; `n` defers while `.peek[data-reply]` exists (src/components/Shell.tsx). Check: select a waiting agent and press n.
+- Terminal reconnect shows "lines restored" from newline count of the first 500 ms of replay (src/components/Terminal.tsx). Check: reload a long real session.
+- `/api/checks` runs `claude --version` on each call (src/server/api.ts); Settings calls it on every page load. Check: slow CLI start.
+- Queued ticket dropped by a refused sync 1 still has no UI; Skip still has no milestone (earlier risks unchanged).

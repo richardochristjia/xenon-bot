@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { execFile } from "node:child_process";
 import type { Config } from "./config.ts";
 import type { DB } from "./db.ts";
 import type { EventBus } from "./events.ts";
@@ -71,6 +72,11 @@ export class Api {
     return { session: pub, pr: j(t?.pr), wrongBase: !!t?.wrong_base, review: j(t?.review), writebacks };
   }
 
+  /** Claude Code card: is the OAuth token set, and does `claude --version` run. */
+  private claude(): Promise<{ tokenSet: boolean; version: string | null }> {
+    return new Promise((done) => execFile("claude", ["--version"], { timeout: 5000 }, (e, out) => done({ tokenSet: this.conn.claudeToken, version: e ? null : out.trim() })));
+  }
+
   async handle(method: string, path: string, body: any): Promise<Res | null> {
     if (path === "/api/notifications") return method === "GET" ? ok({ notifications: this.notes.list(), unread: this.notes.unread() }) : null;
     if (path === "/api/notifications/read-all" && method === "POST") return (this.notes.markAllRead(), ok());
@@ -83,7 +89,7 @@ export class Api {
     if (rt && method === "POST") return this.gitea.retarget(rt[1]);
     if (path === "/api/projects" && method === "GET") return ok({ projects: this.cfg.projects.map((p) => ({ ...p, health: this.health(p) })) });
     if (path === "/api/checks" && method === "POST") {
-      return ok({ projects: this.cfg.projects.map((p) => ({ planeLabel: p.planeLabel, ...this.health(p) })), giteaReachable: await this.gitea.reachable(), planeCheck: this.sync.lastCheck() });
+      return ok({ projects: this.cfg.projects.map((p) => ({ planeLabel: p.planeLabel, ...this.health(p) })), giteaReachable: await this.gitea.reachable(), planeCheck: this.sync.lastCheck(), claude: await this.claude() });
     }
     if (path === "/api/settings") {
       if (method === "GET") return ok({ maxConcurrent: this.cfg.maxConcurrent, autoSync: this.cfg.autoSync, lavish: this.cfg.lavish, ui: j(this.setting("ui")) ?? {} });

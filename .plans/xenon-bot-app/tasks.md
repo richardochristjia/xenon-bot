@@ -34,14 +34,14 @@
 - [x] `src/server/notifications.ts` and `src/server/api.ts` routes from HANDOFF §10 plus audit log and checks
 
 ## UI
-- [ ] App shell: rail, header, capacity meter, Sync button, Plane check pill, notification bell, toasts, theme (dark/light/system), fonts
-- [ ] `Avatar` component ported 1:1 from `Avatar.dc.html` with working/waiting/idle/static and reduced motion
-- [ ] Agents screen (`/`) per `Monitor.dc.html`: agent tiles, PeekBar with quick reply, Needs you list, Latest from Plane
-- [ ] Queue screen (`/queue`) per `Main.dc.html`: filters, groups, rows, inspector, search
-- [ ] Ticket screens (`/tickets/[ref]`) per `Ticket-Gate1.dc.html` and `Ticket-NeedsInfo.dc.html`, including queued and drafting states
-- [ ] Session screen (`/sessions/[ref]`) per `A-Session.dc.html`: tabs, xterm terminals kept mounted, sidebar cards (review, timeline, worktree, PR with Wrong base + Retarget, write-back log), split view
-- [ ] Settings (`/settings`) per `Settings.dc.html` plus audit log table and Claude token check; Login screen per Design deltas
-- [ ] States S1–S10 per `States.dc.html` and keyboard shortcuts per HANDOFF §9
+- [x] App shell: rail, header, capacity meter, Sync button, Plane check pill, notification bell, toasts, theme (dark/light/system), fonts
+- [x] `Avatar` component ported 1:1 from `Avatar.dc.html` with working/waiting/idle/static and reduced motion
+- [x] Agents screen (`/`) per `Monitor.dc.html`: agent tiles, PeekBar with quick reply, Needs you list, Latest from Plane
+- [x] Queue screen (`/queue`) per `Main.dc.html`: filters, groups, rows, inspector, search
+- [x] Ticket screens (`/tickets/[ref]`) per `Ticket-Gate1.dc.html` and `Ticket-NeedsInfo.dc.html`, including queued and drafting states
+- [x] Session screen (`/sessions/[ref]`) per `A-Session.dc.html`: tabs, xterm terminals kept mounted, sidebar cards (review, timeline, worktree, PR with Wrong base + Retarget, write-back log), split view
+- [x] Settings (`/settings`) per `Settings.dc.html` plus audit log table and Claude token check; Login screen per Design deltas
+- [x] States S1–S10 per `States.dc.html` and keyboard shortcuts per HANDOFF §9
 
 ## Server readiness
 - [ ] `src/server/doctor.ts` + `bin/xenon.ts` (`xenon doctor`) with OK/FAIL lines and fix hints

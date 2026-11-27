@@ -1,0 +1,139 @@
+"use client";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useEffect, useState } from "react";
+import "@xterm/xterm/css/xterm.css";
+import { Avatar, AGENTS, type AgentId } from "@/components/Avatar";
+import { PageHeader } from "@/components/Shell";
+import { Terminal } from "@/components/Terminal";
+import { Timeline } from "@/components/parts";
+import { Kbd, MilestoneLabel, ProjectBadge, projectOf, StatusChip } from "@/components/ui";
+import { ago, AGENT_BY_SLOT, json, ticketOf, useXenon, type Session, type Ticket } from "@/lib/store";
+
+interface Detail { session: { id: string; worktree?: string }; pr: Ticket["pr"]; wrongBase: boolean; review: Ticket["review"]; writebacks: { id: number; kind: string; payload: string; ok: number; error?: string; at: string }[] }
+const LIVE = ["working", "waiting_on_you", "idle"];
+const agentOf = (s: Session): AgentId => AGENT_BY_SLOT[s.slot - 1] ?? "he";
+const tabLabel = (s: Session) => `${AGENTS[agentOf(s)].name} · ${s.status === "waiting_on_you" ? "waiting on you" : s.status === "working" ? s.currentTool ?? "working" : s.status}`;
+const summary = (w: Detail["writebacks"][number]) => { const p = json<Record<string, string>>(w.payload, {}); return w.kind === "state" ? `State → ${p.state ?? ""}` : `Comment: ${(p.text ?? "").slice(0, 40)}`; };
+
+export default function SessionPage() {
+  const params = useParams<{ ref: string }>();
+  const { state, post, refresh, toast } = useXenon();
+  const [active, setActive] = useState(params.ref), [split, setSplit] = useState<string | null>(null);
+  const [d, setD] = useState<Detail | null>(null), [hist, setHist] = useState(false);
+  useEffect(() => setActive(params.ref), [params.ref]);
+
+  // one tab per live session, plus the session this URL names even when it has ended; newest row per ticket
+  const byRef = new Map<string, Session>();
+  for (const s of state.sessions) if (!byRef.has(s.ticketRef)) byRef.set(s.ticketRef, s);
+  const tabs = [...byRef.values()].filter((s) => LIVE.includes(s.status) || s.ticketRef === params.ref).sort((a, b) => a.slot - b.slot);
+  const cur = byRef.get(active), t = ticketOf(state, active);
+  const sid = cur?.id, status = cur?.status;
+
+  useEffect(() => {
+    if (!sid) { setD(null); return; }
+    let off = false;
+    fetch(`/api/sessions/${sid}`).then((r) => (r.ok ? r.json() : null)).then((j) => !off && setD(j)).catch(() => {});
+    return () => { off = true; };
+  }, [sid, status, t?.milestone, t?.pr?.state, t?.wrongBase, state.banner?.kind]);
+
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === "\\") {
+        e.preventDefault(); e.stopPropagation();
+        setSplit((s) => (s ? null : tabs.find((x) => x.ticketRef !== active)?.ticketRef ?? null));
+      } else if (e.key === "o" && !e.metaKey && !e.ctrlKey && !(e.target as HTMLElement).closest("textarea,input,.xterm") && d?.review?.url) window.open(d.review.url, "_blank", "noreferrer");
+    };
+    addEventListener("keydown", k, true);
+    return () => removeEventListener("keydown", k, true);
+  });
+
+  const pick = (ref: string) => { setActive(ref); history.replaceState(null, "", `/sessions/${ref}`); };
+  const reg = state.projects.map((p) => p.planeLabel), project = t && projectOf(t, reg), proj = state.projects.find((p) => p.planeLabel === project);
+  const shown = new Set([active, ...(split ? [split] : [])]);
+  const review = d?.review ?? t?.review, pr = d?.pr ?? t?.pr;
+  const retry = async (id: number) => { await post(`/api/writebacks/${id}/retry`); void refresh(); };
+  const reconnecting = state.banner?.kind === "reconnecting";
+
+  return (
+    <>
+      <PageHeader title="Sessions" sub="Live terminals" actions={false}>
+        <button type="button" className="btn" disabled={tabs.length < 2} onClick={() => setSplit(split ? null : tabs.find((x) => x.ticketRef !== active)?.ticketRef ?? null)}>Split view <Kbd>⌘\</Kbd></button>
+      </PageHeader>
+      <div className="tabs" role="tablist">
+        {tabs.map((s) => (
+          <button type="button" key={s.id} role="tab" aria-selected={s.ticketRef === active} className={`tab${s.ticketRef === active ? " sel" : ""}`} onClick={() => pick(s.ticketRef)}>
+            <Avatar agent={agentOf(s)} size={24} />
+            <span><b className="mono">{s.ticketRef}</b><br /><span className="muted">{tabLabel(s)}</span></span>
+            <i className={s.status === "waiting_on_you" ? "diamond" : "dot"} />
+            <kbd>⌘{s.slot}</kbd>
+          </button>
+        ))}
+        {!tabs.length && <span className="muted pad">No sessions yet. Approve a ticket to start one.</span>}
+      </div>
+      {cur && t && (
+        <>
+          <div className="ticketbar">
+            <Avatar agent={agentOf(cur)} size={30} /><b>{AGENTS[agentOf(cur)].name}</b>
+            <Link href={`/tickets/${t.ref}`} className="mono">{t.ref}</Link><ProjectBadge label={project} /><span className="ellipsis">{t.title}</span>
+            <span style={{ flex: 1 }} /><MilestoneLabel t={t} /><StatusChip s={cur} />
+            <span className="muted">started {ago(cur.startedAt)} ago</span>
+          </div>
+          {status === "failed" && (
+            <div className="banner bad" role="alert">
+              <b>Failed · ended without a PR</b> <span className="mono ellipsis">{cur.lastOutputLine}</span><span style={{ flex: 1 }} />
+              <button type="button" className="btn strong" onClick={() => void post(`/api/sessions/${cur.id}/restart`)}>Restart session</button>
+              <button type="button" className="btn" onClick={() => setHist(!hist)}>Open terminal history</button>
+            </div>
+          )}
+        </>
+      )}
+      <main className="sessgrid">
+        <div className={`panes${split ? " split" : ""}`}>
+          {tabs.map((s) => <div key={s.id} className="pane" hidden={!shown.has(s.ticketRef)}>
+            {split && <div className="panehead mono">{s.ticketRef} · {AGENTS[agentOf(s)].name}</div>}
+            <Terminal sid={s.id} live={LIVE.includes(s.status)} visible={shown.has(s.ticketRef)} focusKey={split} />
+            {!LIVE.includes(s.status) && shown.has(s.ticketRef) && <div className="termend mono">{s.status === "failed" ? "Session failed." : "Session ended."} {(hist || s.status !== "failed") && s.lastOutputLine ? `Last output: ${s.lastOutputLine}` : ""}</div>}
+          </div>)}
+          {cur && reconnecting && <div className="termnote" role="status">Reconnecting… Restoring terminal history</div>}
+        </div>
+        {t && (
+          <aside className="tside">
+            {review && (
+              <section className="card">
+                <div className="cardrow"><span className="chip waiting"><i className="diamond" />{review.waiting ? "Review waiting" : "Review"}</span></div>
+                <b>Lavish {review.kind} page</b>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img className="thumb" src={review.thumbnailUrl ?? `/api/thumbs/${sid}.png`} alt="Static preview of the review page" onError={(e) => { e.currentTarget.style.display = "none"; }} />
+                <span className="muted">preview only</span>
+                <a className="btn amber" href={review.url} target="_blank" rel="noreferrer">Open review ↗ <Kbd>o</Kbd></a>
+              </section>
+            )}
+            <section className="card"><b>Milestones</b><Timeline milestone={t.milestone} /></section>
+            <section className="card"><b>Worktree</b>
+              <dl className="kv"><dt>Path</dt><dd className="mono ellipsis">{d?.session.worktree ?? cur?.worktreePath ?? ""}</dd><dt>Repo</dt><dd>{project ?? ""}</dd><dt>Base</dt><dd className="mono">{proj?.baseBranch ?? "development"}</dd></dl></section>
+            <section className="card"><b>Pull request</b>
+              {pr ? (
+                <>
+                  <div className="cardrow"><span className={`chip ${pr.state === "merged" ? "ended" : "working"}`}>{pr.state === "merged" ? "Merged" : "Open"}</span><a href={pr.url} target="_blank" rel="noreferrer">#{pr.number} {pr.title}</a></div>
+                  <span className="muted mono">→ {pr.target ?? "?"} · Gitea</span>
+                  {(d?.wrongBase ?? t.wrongBase) && <div className="callout" role="alert"><b>Wrong base.</b> This PR does not target {proj?.baseBranch ?? "development"}.
+                    <button type="button" className="btn small" onClick={() => void post(`/api/tickets/${t.ref}/retarget`).then((ok) => ok && toast("Retargeted"))}>Retarget</button></div>}
+                </>
+              ) : <p className="muted dashed">Pull request appears here once the agent opens one.</p>}
+            </section>
+            <section className="card"><b>Plane write-back</b>
+              {(d?.writebacks ?? []).length === 0 && <span className="muted">Nothing written yet.</span>}
+              {(d?.writebacks ?? []).map((w) => (
+                <div key={w.id} className={`wb${w.ok ? "" : " bad"}`}>
+                  <span aria-hidden="true">{w.ok ? "✓" : "✕"}</span><span className="ellipsis">{summary(w)}{w.ok ? "" : ` failed · ${w.error ?? ""}`}</span>
+                  {w.ok ? <span className="muted mono">{ago(w.at)}</span> : <button type="button" className="btn small" onClick={() => void retry(w.id)}>Retry</button>}
+                </div>
+              ))}
+            </section>
+          </aside>
+        )}
+      </main>
+    </>
+  );
+}
