@@ -39,7 +39,8 @@ export class Sync {
       `INSERT INTO tickets (ref, title, body_html, state, priority, labels, assignees, url, updated_at, first_seen_at, archived)
        VALUES (?,?,?,?,?,?,?,?,?,?,?)`);
     const upd = this.db.prepare(
-      `UPDATE tickets SET title=?, body_html=?, state=?, priority=?, labels=?, assignees=?, url=?, updated_at=?, archived=?,
+      `UPDATE tickets SET title=?, body_html=?, state=?, priority=?, labels=?, assignees=?, url=?, updated_at=?,
+         archived = CASE WHEN ? = 1 OR (archived = 1 AND state NOT IN ('Done','Cancelled')) THEN 1 ELSE 0 END,
          changed_since_draft = CASE WHEN changed_since_draft = 1 OR COALESCE((
            SELECT CAST(strftime('%s', ?) AS INTEGER) > CAST(strftime('%s', d.ticket_updated_at) AS INTEGER)
            FROM drafts d WHERE d.ref = tickets.ref), 0) THEN 1 ELSE 0 END
@@ -49,6 +50,7 @@ export class Sync {
       for (const i of issues) {
         const f = [i.title, i.body_html, i.state, i.priority ?? "none", JSON.stringify(i.labels ?? []),
           JSON.stringify(i.assignees ?? []), i.url, i.updated_at] as const;
+        // archived=1 on a row whose previous state was open means the owner skipped it: keep it
         const archived = i.state === "Done" || i.state === "Cancelled" ? 1 : 0;
         if (find.get(i.reference)) upd.run(...f, archived, i.updated_at, i.reference);
         else ins.run(i.reference, ...f, now, archived);
