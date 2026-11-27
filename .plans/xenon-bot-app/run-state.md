@@ -15,3 +15,15 @@ outcome: falsify.md: fix A1 A2 A3 A4 A7, narrow A5; leave open A6 B1 B3; dismiss
 ## Fix
 status: done
 outcome: A1 A2 A3 A4 A5 A7 fixed with tests; A6 B1 B3 open, B2 dismissed; lint clean, unit and e2e pass
+## Fix, once
+status: done
+outcome: A1 A2 A3 A4(narrowed) A5 A7 fixed with tests, 7 commits (last 23ec264); lint clean, 54 unit + 10 e2e pass
+## Simplify and deslop
+status: done
+outcome: small dedup refactor (b4d1d5f); lint clean, 54 tests pass
+## Spec check
+status: done
+outcome: gaps.md: G1 AC21 test added (7030245); G2 = 9 manual checks open; 55 tests pass
+## Verify
+status: done
+outcome: lint/tsc clean, 55 unit + 10 e2e pass, build passes via ignoreBuildErrors (TS 7 native lacks typescript.js) (fcee809)
