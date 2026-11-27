@@ -453,3 +453,17 @@ External binaries: `claude` (Claude Code CLI), `plane` (plane-cli ≥ f953eb9), 
 - Phase 5: `playwright` added to dependencies (browser binary unverified). Projects CRUD and full settings PUT from HANDOFF §10 are not built: projects stay in the config file (GET projects, POST checks), `PUT /api/settings` stores UI preferences only. Added `Sessions.onOutput`/`beforeEnd` hooks, `GET /api/sessions/:id`, `POST /api/tickets/:ref/retarget`, `/api/notifications*`, `/api/audit`, `/api/thumbs/:sid.png`; `/api/sync` also runs the merged-PR check; `GET /api/state` now returns real state outside fixture mode.
 - UI (A): `next build` cannot run here (Next cannot resolve TypeScript 7), so pages were checked via the dev server; "Latest from Plane" uses `updatedAt`; theme is stored in localStorage, not `PUT /api/settings`.
 - UI (B): `/api/checks` also returns `claude {tokenSet, version}` (runs `claude --version`); GET `/api/state` adds `me` (Plane display name, shown on Settings next to Sign out, not in every header). Settings projects table and max-concurrent are read-only (config file owns them; Edit/Remove/stepper disabled). Fixture mode gained detail routes, a scripted terminal and registered projects (`fixtureApi`, `fixtureTerminal`). Failed-session "Open terminal history" shows the last output line only (scrollback is not exposed by the API).
+
+## Review divergences
+- Review (review.md): plan assumed per-IP login limit; behind nginx it is global (A1). Skip semantics (A4) were not specified in the plan.
+
+## Divergence note (blast-radius review)
+No code changed. Review proof scripts ran against temp git repos only; the user real klip-frontend was only read (branch -r, worktree list).
+
+## Falsify divergences
+- Falsify ruled A1-A5, A7 fix/narrow (A5 narrowed to an Origin compare only, no Content-Type rule); A6, B1, B3 left open; B2 dismissed. See falsify.md. A1 fix also needs `X-Real-IP` in deploy/nginx.example.conf.
+
+## Fix divergences
+- A4 is fixed narrower than falsify's ruling ("keep archived=1 once set"): sync keeps archived only when the row was archived while its previous Plane state was open (a skip), so a ticket reopened in Plane after Done/Cancelled still comes back as the plan says (src/server/sync.ts upsert).
+- A2/A3: the 409 for a second approve of a starting ref is checked in approve() before the capacity branch, not at the top of start(), so it also holds at maxConcurrent=1 (falsify's placement would queue it there).
+- A5: Playwright now opens the app on `http://localhost:4600` (the example publicUrl); on `127.0.0.1` the browser's Origin no longer matches and POST/WS get 403.
