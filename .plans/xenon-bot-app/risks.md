@@ -22,3 +22,10 @@
 - Hook command needs `curl` in the session env and the server reachable on 127.0.0.1:<port> (src/server/hooks.ts). Check on the server behind the reverse proxy.
 - Fixture mode has no approve path (FakePty exists in src/server/fixture.ts but is not wired). Check in the UI/e2e phase.
 - Plane writes on approve are fire-and-forget; ticket state in Plane may lag the app by the 5 s retry (src/server/sessions.ts start).
+- Playwright's Chromium may not be installed for the installed `playwright` version (src/server/thumbnail.ts); a failed shot yields `thumbnailUrl: null`. Check: `npx playwright install chromium`, open a Lavish URL in a session.
+- Gitea API shape (`/pulls?state=open`, `head.ref`, `base.ref`, PATCH `{base}`) and `Authorization: token` are asserted only against a stub fetch (src/server/gitea.ts). Check: open a PR from an `xenon/<ref>/` branch and Sync.
+- Gitea polling runs every 15 s for planning/plan_ready/shipping/pr_open tickets; a PR opened and the pty exited within the same window is covered only by `beforeEnd` (src/server/sessions.ts). Check: ship a trivial ticket end to end.
+- Lavish URL regex matches `lavish.localUrl` prefix in pty text; line-wrapped URLs split by the terminal width may be cut (src/server/detectors.ts). Check: a real forge session with a long Lavish URL.
+- `tickets.review` is never cleared after a session ends, and `review.waiting` is derived (session waiting_on_you + review) (src/server/api.ts state). Check in the UI phase.
+- Projects CRUD and settings edits beyond UI prefs are not implemented (src/server/api.ts). Check in the UI phase if Settings needs editing.
+- Notification kind `writeback_failed` (writeback.ts) differs from HANDOFF kinds waiting/error/success. Check in the UI phase mapping.

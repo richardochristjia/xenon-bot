@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { createReadStream, existsSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "node:url";
 import next from "next";
@@ -16,6 +17,11 @@ import { Writeback } from "./src/server/writeback.ts";
 import { HostRunner } from "./src/server/runner.ts";
 import { Hooks } from "./src/server/hooks.ts";
 import { Sessions } from "./src/server/sessions.ts";
+import { Thumbnailer } from "./src/server/thumbnail.ts";
+import { Detectors } from "./src/server/detectors.ts";
+import { Gitea } from "./src/server/gitea.ts";
+import { Notifications } from "./src/server/notifications.ts";
+import { Api } from "./src/server/api.ts";
 
 const cfg = loadConfig();
 const guard = bindGuard(cfg);
@@ -36,7 +42,13 @@ const sessions = new Sessions(db, cfg, sync, writeback, new HostRunner(spawn as 
 sessions.recover();
 const hooks = new Hooks(db, bus);
 const tickets = new Tickets(db, sync, new Draft(db, cfg, env, bus), writeback, sessions);
-if (!fixtureMode) sync.startAutoSync();
+const gitea = new Gitea(db, cfg, env.giteaToken, bus, writeback);
+const notes = new Notifications(db, bus);
+const detectors = new Detectors(db, cfg, bus, new Thumbnailer(join(process.cwd(), "data")));
+sessions.onOutput.add((sid, data) => void detectors.onOutput(sid, data).catch(() => {}));
+sessions.beforeEnd = (ref) => gitea.check(ref);
+const api = new Api(db, cfg, bus, sync, gitea, notes, { giteaToken: !!env.giteaToken, claudeToken: !!env.claudeOauthToken });
+if (!fixtureMode) { sync.startAutoSync(); detectors.start(); gitea.start(); }
 void expandHome; // used by later phases (worktreeRoot, repoPath)
 
 const app = next({ dev, hostname: cfg.host, port: cfg.port });
@@ -48,7 +60,9 @@ const wss = new WebSocketServer({ noServer: true });
 const json = (res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) =>
   res.writeHead(status, { "content-type": "application/json", ...headers }).end(JSON.stringify(body));
 
-async function readJson(req: IncomingMessage): Promise<any> {
+const bodies = new WeakMap<IncomingMessage, Promise<any>>(); // several route groups may ask for the same body
+const readJson = (req: IncomingMessage): Promise<any> => bodies.get(req) ?? (bodies.set(req, readBody(req)), bodies.get(req)!);
+async function readBody(req: IncomingMessage): Promise<any> {
   let s = "";
   for await (const c of req) { s += c; if (s.length > 64 * 1024) throw new Error("body too large"); }
   try { return s ? JSON.parse(s) : {}; } catch { return {}; }
@@ -65,7 +79,22 @@ const server = createServer(async (req, res) => {
       return json(res, r.status, r.body, r.cookie ? { "set-cookie": r.cookie } : {});
     }
     if (path === "/auth/logout" && req.method === "POST") return json(res, 200, {}, { "set-cookie": auth.logout(req) });
-    if (path === "/api/sync" && req.method === "POST") return json(res, 200, await sync.sync());
+    if (path === "/api/sync" && req.method === "POST") {
+      const r = await sync.sync();
+      await gitea.syncMerged();
+      return json(res, 200, r);
+    }
+    const thumb = path.match(/^\/api\/thumbs\/([\w-]+)\.png$/);
+    if (thumb && req.method === "GET") {
+      const f = join(process.cwd(), "data", "thumbs", `${thumb[1]}.png`);
+      if (!existsSync(f)) return json(res, 404, { error: "not_found" });
+      res.writeHead(200, { "content-type": "image/png", "cache-control": "no-cache" });
+      return void createReadStream(f).pipe(res);
+    }
+    if (path.startsWith("/api/") && !fixture) {
+      const r = await api.handle(req.method ?? "GET", path, req.method === "GET" ? {} : await readJson(req));
+      if (r) return json(res, r.status, r.body);
+    }
     if (path === "/api/plane-check") return json(res, 200, { check: sync.lastCheck(), blocked: sync.draftBlockReason() });
     if (path.startsWith("/api/tickets/")) {
       const r = await tickets.handle(req.method ?? "GET", path, req.method === "GET" ? {} : await readJson(req));
@@ -85,7 +114,7 @@ const server = createServer(async (req, res) => {
       const r = await sessions.handle(req.method ?? "GET", path, req.method === "GET" ? {} : await readJson(req));
       if (r) return json(res, r.status, r.body);
     }
-    if (path === "/api/state") return json(res, 200, fixture?.state() ?? { tickets: [], sessions: [] });
+    if (path === "/api/state") return json(res, 200, fixture?.state() ?? api.state());
     if (path === "/api/fixture/state" && fixture) {
       if (!fixture.set(String(url.query.id))) return json(res, 400, { error: "unknown scenario" });
       bus.emit({ type: "fixture.state", id: fixture.scenario });
