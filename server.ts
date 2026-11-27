@@ -61,6 +61,10 @@ const wss = new WebSocketServer({ noServer: true });
 const json = (res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) =>
   res.writeHead(status, { "content-type": "application/json", ...headers }).end(JSON.stringify(body));
 
+// a page on a sibling host (lavish.<domain>) is same-site, so the Lax cookie alone does not stop it
+const origin = new URL(cfg.publicUrl).origin;
+const foreignOrigin = (req: IncomingMessage) => !!req.headers.origin && req.headers.origin !== origin;
+
 const bodies = new WeakMap<IncomingMessage, Promise<any>>(); // several route groups may ask for the same body
 const readJson = (req: IncomingMessage): Promise<any> => bodies.get(req) ?? (bodies.set(req, readBody(req)), bodies.get(req)!);
 async function readBody(req: IncomingMessage): Promise<any> {
@@ -74,6 +78,8 @@ const server = createServer(async (req, res) => {
   const path = url.pathname ?? "/";
   try {
     if (!auth.gate(req, res, path)) return;
+    if (!["GET", "HEAD", "OPTIONS"].includes(req.method ?? "GET") && !path.startsWith("/internal/hooks/") && foreignOrigin(req))
+      return json(res, 403, { error: "bad_origin" });
     if (path === "/auth/login" && req.method === "POST") {
       const r = await auth.login(clientIp(req), (await readJson(req)).token);
       return json(res, r.status, r.body, r.cookie ? { "set-cookie": r.cookie } : {});
@@ -136,6 +142,7 @@ server.on("upgrade", (req, socket, head) => {
   const path = parse(req.url ?? "/").pathname ?? "/";
   if (path === "/ws/events" || path.startsWith("/ws/terminal/")) {
     if (!auth.session(req)) { socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n"); return socket.destroy(); }
+    if (foreignOrigin(req)) { socket.write("HTTP/1.1 403 Forbidden\r\n\r\n"); return socket.destroy(); }
     if (path === "/ws/events") return bus.attach(wss, req, socket, head);
     if (fixture) return fixtureTerminal(wss, req, socket, head);
     return sessions.attachTerminal(wss, req, socket, head, path.slice("/ws/terminal/".length));
