@@ -112,6 +112,7 @@ describe("writeback (AC15) and no write before Gate 1 (AC7)", () => {
     const rows = db.prepare("SELECT ok, error FROM writebacks ORDER BY id").all();
     expect(rows).toEqual([{ ok: 0, error: "502" }, { ok: 1, error: null }]);
     expect(id).toBe(2);
+    expect(db.prepare("SELECT action, ok FROM audit ORDER BY id").all()).toEqual([{ action: "plane.state", ok: 0 }, { action: "plane.state", ok: 1 }]); // AC20
     expect(db.prepare("SELECT count(*) c FROM notifications").get()).toEqual({ c: 0 });
     expect(s.argv()[0]).toMatch(/issues state FRONTENDWO-1 --state In Progress/);
   });

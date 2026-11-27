@@ -63,6 +63,7 @@ describe("auth", () => {
     const { db, auth } = make();
     const r = await auth.login("1.1.1.1", "owner");
     expect(r.status).toBe(200);
+    expect((listAudit(db) as any[]).some((a) => a.action === "login" && a.ok === 1)).toBe(true); // AC20
     expect(r.cookie).toMatch(/HttpOnly; Secure; SameSite=Lax; Max-Age=604800/);
     const id = /xenon_session=([^;]+)/.exec(r.cookie!)![1];
     expect(auth.session({ headers: { cookie: `xenon_session=${id}` } } as any)).toEqual({ displayName: "Rich" });

@@ -49,34 +49,34 @@
 - [x] `README.md`: laptop run, server setup steps, config and `.env` reference
 
 ## Verification
-- [ ] AC1: Sync ordering (waiting, running, priority, updated_at)
-- [ ] AC2: Sync never drafts; Draft prompt does; changed-since-draft flag without SDK call
-- [ ] AC3: 0 or 2+ registered labels → needs_info without SDK call; split comment for 2+
-- [ ] AC4: `[Bug]` title forces diagnose-bug
-- [ ] AC5: draft SDK options (Read/Grep/Glob only, worktree cwd, no ANTHROPIC_API_KEY)
-- [ ] AC6: approve sync 1 (fresh origin tip, refusal on changes/commits, workflow.json hidden by exclude, main checkout untouched)
-- [ ] AC7: no Plane write before Gate 1
-- [ ] AC8: approvals beyond maxConcurrent (default 2) queue and start in order
-- [ ] AC9: pty argv (session id, settings with 6 hooks, model, first prompt) and exact env allowlist
-- [ ] AC10: hook payloads drive status and current tool; wrong token rejected
-- [ ] AC11: terminal WS replays scrollback, forwards input and resize
-- [ ] AC12: quick reply writes exactly `y\n`
-- [ ] AC13: each milestone detector fires on its signal; plan page without Acceptance Criteria stays planning
-- [ ] AC14: wrongBase flag and Retarget PATCH body
-- [ ] AC15: failed write-back logged, retried once, Retry offered, session unaffected
-- [ ] AC16: Lavish URL → review.opened, thumbnail, public URL rewrite
-- [ ] AC17: 401/redirect without cookie on every route class except login and token-guarded hooks
-- [ ] AC18: login accepts only the owner's token, cookie flags, token not persisted, 6th failure in 60 s refused without calling Plane
-- [ ] AC19: non-loopback bind without owner config exits non-zero naming the missing config
-- [ ] AC20: audit rows for login, approval, Plane write, Gitea call, session start/stop
-- [ ] AC21: auto-sync off by default and never drafts
-- [ ] AC22: waiting_on_you creates one notification; Mark all read clears unread
-- [ ] AC23: Plane check reports missing labels and foreign members; drafting blocked with reason
-- [ ] AC24: fixture mode reaches S1–S10 without Plane, Gitea or Claude
-- [ ] AC25: Playwright e2e of every screen, shortcuts, axe scan clean
-- [ ] AC26: `npm run lint`, `npm test`, `npm run e2e` pass
-- [ ] AC27: `xenon doctor` reports OK/FAIL with hints against stubs
-- [ ] Record Updates: (1) review the complete implementation; (2a) if it matches the planned Record Updates in plan.md, create `.agents/RECORD.md` from `~/.claude/skills/forge/record-preamble.md` copied verbatim followed by those exact entries; (2b) if the implementation diverged from the planned entries, do not write a wrong entry and instead surface the divergence in the final summary
+- [x] AC1: Sync ordering (waiting, running, priority, updated_at)
+- [x] AC2: Sync never drafts; Draft prompt does; changed-since-draft flag without SDK call
+- [x] AC3: 0 or 2+ registered labels → needs_info without SDK call; split comment for 2+
+- [x] AC4: `[Bug]` title forces diagnose-bug
+- [x] AC5: draft SDK options (Read/Grep/Glob only, worktree cwd, no ANTHROPIC_API_KEY)
+- [x] AC6: approve sync 1 (fresh origin tip, refusal on changes/commits, workflow.json hidden by exclude, main checkout untouched)
+- [x] AC7: no Plane write before Gate 1
+- [x] AC8: approvals beyond maxConcurrent (default 2) queue and start in order
+- [x] AC9: pty argv (session id, settings with 6 hooks, model, first prompt) and exact env allowlist
+- [x] AC10: hook payloads drive status and current tool; wrong token rejected
+- [x] AC11: terminal WS replays scrollback, forwards input and resize
+- [x] AC12: quick reply writes exactly `y\n`
+- [x] AC13: each milestone detector fires on its signal; plan page without Acceptance Criteria stays planning
+- [x] AC14: wrongBase flag and Retarget PATCH body
+- [x] AC15: failed write-back logged, retried once, Retry offered, session unaffected
+- [x] AC16: Lavish URL → review.opened, thumbnail, public URL rewrite
+- [x] AC17: 401/redirect without cookie on every route class except login and token-guarded hooks
+- [x] AC18: login accepts only the owner's token, cookie flags, token not persisted, 6th failure in 60 s refused without calling Plane
+- [x] AC19: non-loopback bind without owner config exits non-zero naming the missing config
+- [x] AC20: audit rows for login, approval, Plane write, Gitea call, session start/stop
+- [x] AC21: auto-sync off by default and never drafts
+- [x] AC22: waiting_on_you creates one notification; Mark all read clears unread
+- [x] AC23: Plane check reports missing labels and foreign members; drafting blocked with reason
+- [x] AC24: fixture mode reaches S1–S10 without Plane, Gitea or Claude
+- [x] AC25: Playwright e2e of every screen, shortcuts, axe scan clean
+- [x] AC26: `npm run lint`, `npm test`, `npm run e2e` pass
+- [x] AC27: `xenon doctor` reports OK/FAIL with hints against stubs
+- [x] Record Updates: (1) review the complete implementation; (2a) if it matches the planned Record Updates in plan.md, create `.agents/RECORD.md` from `~/.claude/skills/forge/record-preamble.md` copied verbatim followed by those exact entries; (2b) if the implementation diverged from the planned entries, do not write a wrong entry and instead surface the divergence in the final summary
 
 ## Manual checks
 - [ ] manual: create the 5 labels and a `klip-frontend` test ticket in Frontend Work; Sync shows it with priority and no missing-label warning

@@ -1,0 +1,121 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import WebSocket from "ws";
+
+test.describe.configure({ mode: "serial" });
+
+async function login(page: Page, scenario = "S10") {
+  const r = await page.request.post("/auth/login", { data: { token: "fixture" } });
+  expect(r.ok()).toBe(true);
+  expect((await page.request.get(`/api/fixture/state?id=${scenario}`)).ok()).toBe(true);
+}
+const axe = async (page: Page) => {
+  const res = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+  expect(res.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(" | ")}`)).toEqual([]);
+};
+
+test("AC17: no cookie gets 401 for API and redirect for pages", async ({ request }) => {
+  expect((await request.get("/api/state")).status()).toBe(401);
+  const r = await request.get("/", { maxRedirects: 0 });
+  expect([r.status(), r.headers().location]).toEqual([302, "/login"]);
+});
+
+test("AC17: WebSockets without a cookie are refused", async () => {
+  for (const p of ["/ws/events", "/ws/terminal/s-13"]) {
+    const status = await new Promise((res) => { const w = new WebSocket(`ws://127.0.0.1:4600${p}`); w.on("unexpected-response", (_q, r) => res(r.statusCode)); w.on("error", () => res("error")); });
+    expect(status).toBe(401);
+  }
+});
+
+test("Login renders, rejects a bad token, accepts the fixture token", async ({ page }) => {
+  await page.goto("/login");
+  await expect(page.getByRole("heading", { name: "Sign in to xenon" })).toBeVisible();
+  await axe(page);
+  await page.getByLabel("Plane API token").fill("nope");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await page.getByLabel("Plane API token").fill("fixture");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { name: "Agents", level: 1 })).toBeVisible();
+});
+
+test("Agents screen", async ({ page }) => {
+  await login(page);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Agents", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Needs you", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Latest from Plane" })).toBeVisible();
+  await expect(page.getByText("FRONTENDWO-17").first()).toBeVisible();
+  await axe(page);
+});
+
+test("Queue screen, j/k selection and search", async ({ page }) => {
+  await login(page);
+  await page.goto("/queue");
+  await expect(page.getByRole("heading", { name: "Queue", level: 1 })).toBeVisible();
+  const sel = page.locator(".qrow.sel");
+  const first = await sel.innerText();
+  await page.keyboard.press("j");
+  expect(await sel.innerText()).not.toBe(first);
+  await page.keyboard.press("k");
+  expect(await sel.innerText()).toBe(first);
+  await page.keyboard.press("/");
+  await expect(page.getByLabel("Search tickets")).toBeFocused();
+  await page.keyboard.type("footer");
+  await expect(page.locator(".qrow")).toHaveCount(1);
+  await page.getByLabel("Search tickets").fill("");
+  await axe(page);
+});
+
+test("Ticket Gate 1 and Needs info screens", async ({ page }) => {
+  await login(page);
+  await page.goto("/tickets/FRONTENDWO-12");
+  await expect(page.getByRole("heading", { name: "Leave form: end date validation" })).toBeVisible();
+  await expect(page.getByLabel("Prompt for the coding agent")).toBeVisible();
+  await axe(page);
+  await page.goto("/tickets/FRONTENDWO-14");
+  await expect(page.getByLabel("Comment for Plane")).toBeVisible();
+  await axe(page);
+});
+
+test("Session screen", async ({ page }) => {
+  await login(page);
+  await page.goto("/sessions/FRONTENDWO-13");
+  await expect(page.locator(".xterm").first()).toBeVisible();
+  await axe(page);
+});
+
+test("Settings screen", async ({ page }) => {
+  await login(page);
+  await page.goto("/settings");
+  await expect(page.getByRole("heading", { name: "Projects & settings" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Audit log" })).toBeVisible();
+  await axe(page);
+});
+
+test("Shortcuts: ?, S, n, cmd+1 and escape", async ({ page }) => {
+  await login(page);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Needs you", exact: true })).toBeVisible();
+  await page.keyboard.press("?");
+  await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.keyboard.press("s");
+  await expect(page.getByText(/Synced/)).toBeVisible();
+  await page.goto("/queue");
+  await expect(page.locator(".qrow").first()).toBeVisible();
+  await expect(async () => { await page.keyboard.press("n"); await expect(page).toHaveURL(/\/(tickets|sessions)\/FRONTENDWO-/, { timeout: 1000 }); }).toPass();
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Needs you", exact: true })).toBeVisible();
+  await expect(async () => { await page.keyboard.press("Control+1"); await expect(page).toHaveURL(/\/sessions\/FRONTENDWO-/, { timeout: 1000 }); }).toPass();
+});
+
+test("States S1 to S10 render", async ({ page }) => {
+  await login(page);
+  for (const id of ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10"]) {
+    await page.request.get(`/api/fixture/state?id=${id}`);
+    await page.goto("/queue");
+    await expect(page.getByRole("heading", { name: "Queue", level: 1 })).toBeVisible();
+  }
+});

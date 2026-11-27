@@ -72,7 +72,7 @@ export default function Settings() {
         <section className="cards two" aria-label="Sessions and appearance">
           <article className="card"><h3>Sessions <span className="muted">Each slot has a fixed agent from the noble crew.</span></h3>
             <div className="cardrow"><span>Max concurrent sessions</span><b className="mono">{max}</b><span className="muted">set in config</span></div>
-            <div className="slots">{SLOT_AGENTS.slice(0, 5).map((a, i) => <div key={a} className="slot" style={i < max ? undefined : { opacity: 0.35 }}><Avatar agent={a} size={40} /><b>{AGENTS[a].name}</b><span className="muted">slot {i + 1}</span></div>)}</div>
+            <div className="slots">{SLOT_AGENTS.slice(0, 5).map((a, i) => <div key={a} className="slot"><span style={i < max ? undefined : { opacity: 0.35 }}><Avatar agent={a} size={40} /></span><b>{AGENTS[a].name}</b><span className="muted">slot {i + 1}</span></div>)}</div>
             <dl className="kv"><dt>Branch pattern</dt><dd className="mono">xenon/{"{ref}"}/{"{slug}"}</dd><dt>Default base</dt><dd className="mono">{state.projects[0]?.baseBranch ?? "development"}</dd></dl>
           </article>
           <article className="card"><h3>Appearance &amp; sync <span className="muted">The terminal stays dark in both themes.</span></h3>

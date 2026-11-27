@@ -89,6 +89,7 @@ describe("gitea", () => {
     const { calls, f } = stub([[pull("main", "other/x"), pull("main")], { ...pull("development") }]);
     const g = new Gitea(s.db, cfg, "tok", s.bus, { write: async (...a: unknown[]) => (wbCalls.push(a), 1) } as never, f);
     await g.check("T-1");
+    expect((s.db.prepare("SELECT action FROM audit").all() as any[]).some((a) => a.action.startsWith("gitea."))).toBe(true); // AC20
     const t = s.db.prepare("SELECT milestone, wrong_base, pr FROM tickets").get() as any;
     expect(t).toMatchObject({ milestone: "pr_open", wrong_base: 1 });
     expect(JSON.parse(t.pr)).toMatchObject({ number: 7, target: "main" });

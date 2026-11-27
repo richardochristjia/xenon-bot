@@ -40,3 +40,4 @@
 - Queued ticket dropped by a refused sync 1 still has no UI; Skip still has no milestone (earlier risks unchanged).
 - deploy/nginx.example.conf: the login cookie has no Domain (src/server/auth.ts:28), so the lavish.<domain> host cannot see it and auth_request will always 401. Check: log in, open Open review on the server; fix by adding Domain=<parent> to the cookie or serving Lavish under the app host.
 - `xenon doctor` matches the owner id by substring in `plane --json auth status` output and checks Gitea via GET /api/v1/repos/<owner>/<repo>; both shapes unverified (src/server/doctor.ts). Check: run `npm run doctor` on the server.
+- axe scan and e2e run only in dark theme against fixture data on Chromium (e2e/app.spec.ts); light theme contrast, S-state banners and real terminal output are unchecked. Check: repeat the axe scan with data-theme=light.
