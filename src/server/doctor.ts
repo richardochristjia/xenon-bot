@@ -23,7 +23,8 @@ export async function doctor(raw: unknown, env = process.env, fetchFn: typeof fe
   add("claude auth", !!env.CLAUDE_CODE_OAUTH_TOKEN || existsSync(expandHome("~/.claude/.credentials.json")) || existsSync(expandHome("~/.claude.json")),
     "run `claude setup-token` and set CLAUDE_CODE_OAUTH_TOKEN in .env");
   add("ANTHROPIC_API_KEY absent", !env.ANTHROPIC_API_KEY, "unset ANTHROPIC_API_KEY so sessions bill the Claude plan");
-  add("plane CLI", (await sh(plane, ["--version"], undefined, env)).code === 0, "install plane-cli (>= f953eb9) and put `plane` on PATH");
+  // plane-cli has no --version; `labels --help` only exists from f953eb9 on, so it doubles as the version check
+  add("plane CLI", (await sh(plane, ["labels", "--help"], undefined, env)).code === 0, "install plane-cli (>= f953eb9) and put `plane` on PATH");
   const auth = await sh(plane, ["--json", "auth", "status"], undefined, { ...env, PLANE_CLI_PROFILE: expandHome(cfg.plane.profile) });
   add("plane auth is owner", auth.code === 0 && !!cfg.owner.planeUserId && auth.out.includes(cfg.owner.planeUserId),
     `log in with the plane profile ${cfg.plane.profile} as the owner (owner.planeUserId)`);
