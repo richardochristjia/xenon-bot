@@ -1,0 +1,5 @@
+- Fixture login accepts the literal token "fixture" (src/server/auth.ts); only active with XENON_FIXTURE=1. Check: never set that env on the server.
+- `/_next/*` is served without a cookie so /login can render (src/server/auth.ts gate); AC17 treats it as static assets. Check: confirm no sensitive data under /_next in production build.
+- node:sqlite prints ExperimentalWarning on Node 22.22 and its API may shift. Check: re-run tests on the server's Node version.
+- `/ws/terminal/:id` currently destroys the socket after the cookie check (sessions phase wires it). Check in the Sessions phase.
+- Cookie Secure flag is omitted only for http loopback publicUrl; a laptop run with a non-loopback http publicUrl gets a Secure cookie the browser drops. Check: laptop login over http://localhost.

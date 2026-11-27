@@ -1,0 +1,25 @@
+{
+  "host": "127.0.0.1",
+  "port": 4600,
+  "publicUrl": "http://localhost:4600",
+  "owner": { "planeUserId": "13339348-d72f-4ad9-99f8-488e10dc1d22" },
+  "allowedPlaneUserIds": ["13339348-d72f-4ad9-99f8-488e10dc1d22"],
+  "plane": {
+    "host": "http://10.110.100.48:8082",
+    "workspace": "it-payroll-2026",
+    "project": "FRONTENDWO",
+    "profile": "~/.config/plane-cli/it-payroll.json"
+  },
+  "gitea": { "host": "https://itpayroll-git.klgsys.com", "owner": "ITPayroll" },
+  "lavish": { "localUrl": "http://127.0.0.1:4387", "publicUrl": "https://lavish.xenon.example" },
+  "worktreeRoot": "~/.xenon/worktrees",
+  "maxConcurrent": 2,
+  "autoSync": { "enabled": false, "minutes": 10 },
+  "projects": [
+    { "planeLabel": "NHCS_ESS_MSS", "repoPath": "~/Development/KLG/NHCS_ESS_MSS", "giteaRepo": "NHCS_ESS_MSS", "baseBranch": "development", "stack": "React", "color": "#38BDF8" },
+    { "planeLabel": "NHCS_Frontend", "repoPath": "~/Development/KLG/NHCS_Frontend", "giteaRepo": "NHCS_Frontend", "baseBranch": "development", "stack": "React", "color": "#F59E0B" },
+    { "planeLabel": "Athenix_Frontend", "repoPath": "~/Development/KLG/Athenix_Frontend", "giteaRepo": "Athenix_Frontend", "baseBranch": "development", "stack": "React", "color": "#C084FC" },
+    { "planeLabel": "klip-frontend", "repoPath": "~/Development/KLG/klip-frontend", "giteaRepo": "klip-frontend", "baseBranch": "development", "stack": "React 19 + Vite", "color": "#A3E635" },
+    { "planeLabel": "HCPlus Mobile", "repoPath": "~/Development/Flutter/hcplus_mobile", "giteaRepo": "HCMobileApps", "baseBranch": "development", "stack": "Flutter", "color": "#FB7185" }
+  ]
+}

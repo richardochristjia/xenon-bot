@@ -1,0 +1,76 @@
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { join } from "node:path";
+import { parse } from "node:url";
+import next from "next";
+import { WebSocketServer } from "ws";
+import { bindGuard, expandHome, loadConfig, loadEnv } from "./src/server/config.ts";
+import { openDb } from "./src/server/db.ts";
+import { Auth } from "./src/server/auth.ts";
+import { EventBus } from "./src/server/events.ts";
+import { Fixture } from "./src/server/fixture.ts";
+
+const cfg = loadConfig();
+const guard = bindGuard(cfg);
+if (guard) { console.error(guard); process.exit(2); }
+const env = loadEnv();
+const fixtureMode = process.env.XENON_FIXTURE === "1";
+const dev = process.env.NODE_ENV !== "production";
+
+const db = openDb(fixtureMode ? ":memory:" : join(process.cwd(), "data", "xenon.db"));
+const auth = new Auth(db, cfg, env.cookieSecret, fixtureMode);
+const bus = new EventBus();
+const fixture = fixtureMode ? new Fixture() : null;
+void expandHome; // used by later phases (worktreeRoot, repoPath)
+
+const app = next({ dev, hostname: cfg.host, port: cfg.port });
+await app.prepare();
+const handle = app.getRequestHandler();
+const upgradeNext = app.getUpgradeHandler();
+const wss = new WebSocketServer({ noServer: true });
+
+const json = (res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) =>
+  res.writeHead(status, { "content-type": "application/json", ...headers }).end(JSON.stringify(body));
+
+async function readJson(req: IncomingMessage): Promise<any> {
+  let s = "";
+  for await (const c of req) { s += c; if (s.length > 64 * 1024) throw new Error("body too large"); }
+  try { return s ? JSON.parse(s) : {}; } catch { return {}; }
+}
+
+const server = createServer(async (req, res) => {
+  const url = parse(req.url ?? "/", true);
+  const path = url.pathname ?? "/";
+  try {
+    if (!auth.gate(req, res, path)) return;
+    if (path === "/auth/login" && req.method === "POST") {
+      const ip = req.socket.remoteAddress ?? "unknown";
+      const r = await auth.login(ip, (await readJson(req)).token);
+      return json(res, r.status, r.body, r.cookie ? { "set-cookie": r.cookie } : {});
+    }
+    if (path === "/auth/logout" && req.method === "POST") return json(res, 200, {}, { "set-cookie": auth.logout(req) });
+    if (path === "/api/state") return json(res, 200, fixture?.state() ?? { tickets: [], sessions: [] });
+    if (path === "/api/fixture/state" && fixture) {
+      if (!fixture.set(String(url.query.id))) return json(res, 400, { error: "unknown scenario" });
+      bus.emit({ type: "fixture.state", id: fixture.scenario });
+      return json(res, 200, fixture.state());
+    }
+    if (path.startsWith("/api/") || path.startsWith("/auth/") || path.startsWith("/internal/")) return json(res, 404, { error: "not_found" });
+    await handle(req, res, url);
+  } catch (e) {
+    console.error(e);
+    if (!res.headersSent) json(res, 500, { error: "internal" });
+  }
+});
+
+server.on("upgrade", (req, socket, head) => {
+  const path = parse(req.url ?? "/").pathname ?? "/";
+  if (path === "/ws/events" || path.startsWith("/ws/terminal/")) {
+    if (!auth.session(req)) { socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n"); return socket.destroy(); }
+    if (path === "/ws/events") return bus.attach(wss, req, socket, head);
+    return socket.destroy(); // terminal WS arrives with the sessions phase
+  }
+  if (dev) return void upgradeNext(req, socket, head); // Next HMR
+  socket.destroy();
+});
+
+server.listen(cfg.port, cfg.host, () => console.log(`xenon: listening on http://${cfg.host}:${cfg.port}${fixtureMode ? " (fixture)" : ""}`));
