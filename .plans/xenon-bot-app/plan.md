@@ -467,3 +467,6 @@ No code changed. Review proof scripts ran against temp git repos only; the user 
 - A4 is fixed narrower than falsify's ruling ("keep archived=1 once set"): sync keeps archived only when the row was archived while its previous Plane state was open (a skip), so a ticket reopened in Plane after Done/Cancelled still comes back as the plan says (src/server/sync.ts upsert).
 - A2/A3: the 409 for a second approve of a starting ref is checked in approve() before the capacity branch, not at the top of start(), so it also holds at maxConcurrent=1 (falsify's placement would queue it there).
 - A5: Playwright now opens the app on `http://localhost:4600` (the example publicUrl); on `127.0.0.1` the browser's Origin no longer matches and POST/WS get 403.
+
+## Simplify/deslop pass
+Behaviour-preserving cleanup of server.ts, auth.ts, api.ts (shared cookie-id parse, body helper, projects helper, dead `expandHome` line removed). No divergence from spec. Deslop found nothing further (remaining `as any` are sqlite row casts).

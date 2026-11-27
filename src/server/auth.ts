@@ -17,6 +17,8 @@ export function clientIp(req: IncomingMessage): string {
   return LOCAL_PEERS.includes(peer) && typeof real === "string" && real ? real : peer;
 }
 
+const cookieId = (req: IncomingMessage) => /(?:^|;\s*)xenon_session=([^;]+)/.exec(req.headers.cookie ?? "")?.[1];
+
 export class Auth {
   private fails = new Map<string, number[]>();
   constructor(private db: DB, private cfg: Config, private secret: string, private fixture = false) {}
@@ -38,10 +40,10 @@ export class Auth {
 
   /** Session lookup from the request cookie; null when absent, unknown or expired. */
   session(req: IncomingMessage): { displayName: string } | null {
-    const m = /(?:^|;\s*)xenon_session=([^;]+)/.exec(req.headers.cookie ?? "");
-    if (!m) return null;
+    const id = cookieId(req);
+    if (!id) return null;
     const row = this.db.prepare("SELECT display_name, expires_at FROM auth_sessions WHERE id_hash = ?")
-      .get(this.hash(m[1])) as { display_name: string; expires_at: number } | undefined;
+      .get(this.hash(id)) as { display_name: string; expires_at: number } | undefined;
     return row && row.expires_at > Date.now() ? { displayName: row.display_name } : null;
   }
 
@@ -54,7 +56,7 @@ export class Auth {
       return { status, body: { error } };
     };
     if (typeof token !== "string" || !token) return fail(400, "invalid_token");
-    if (this.fixture) return this.start({ id: this.cfg.owner.planeUserId, display_name: "Fixture Owner" }, token === "fixture" ? null : fail(401, "invalid_token"));
+    if (this.fixture) return token === "fixture" ? this.start({ display_name: "Fixture Owner" }) : fail(401, "invalid_token");
     let res: Response;
     try {
       res = await fetch(new URL("/api/v1/users/me/", this.cfg.plane.host), { headers: { "X-API-Key": token } });
@@ -65,11 +67,10 @@ export class Auth {
     if (!res.ok) return { status: 502, body: { error: "plane_unreachable" } };
     const me = (await res.json()) as { id?: string; display_name?: string };
     if (!me.id || me.id !== this.cfg.owner.planeUserId) return fail(403, "not_allowed");
-    return this.start(me, null);
+    return this.start(me);
   }
 
-  private start(me: { id?: string; display_name?: string }, failed: { status: number; body: object } | null) {
-    if (failed) return failed;
+  private start(me: { display_name?: string }) {
     const id = randomBytes(32).toString("base64url");
     const now = Date.now();
     this.db.prepare("INSERT INTO auth_sessions (id_hash, created_at, expires_at, display_name) VALUES (?,?,?,?)")
@@ -79,8 +80,8 @@ export class Auth {
   }
 
   logout(req: IncomingMessage) {
-    const m = /(?:^|;\s*)xenon_session=([^;]+)/.exec(req.headers.cookie ?? "");
-    if (m) this.db.prepare("DELETE FROM auth_sessions WHERE id_hash = ?").run(this.hash(m[1]));
+    const id = cookieId(req);
+    if (id) this.db.prepare("DELETE FROM auth_sessions WHERE id_hash = ?").run(this.hash(id));
     return this.cookie("", 0);
   }
 
