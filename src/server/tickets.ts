@@ -2,6 +2,7 @@ import type { DB } from "./db.ts";
 import type { Draft } from "./draft.ts";
 import type { Sync } from "./sync.ts";
 import type { Writeback } from "./writeback.ts";
+import type { Sessions } from "./sessions.ts";
 import { audit } from "./audit.ts";
 
 type Res = { status: number; body: unknown };
@@ -10,7 +11,7 @@ const err = (status: number, error: string): Res => ({ status, body: { error } }
 
 /** Gate 1 ticket API (HANDOFF §10). Returns null for paths it does not own. */
 export class Tickets {
-  constructor(private db: DB, private sync: Sync, private draft: Draft, private wb: Writeback) {}
+  constructor(private db: DB, private sync: Sync, private draft: Draft, private wb: Writeback, private sessions: Sessions) {}
 
   get(ref: string) {
     const ticket = this.db.prepare("SELECT * FROM tickets WHERE ref = ?").get(ref);
@@ -21,7 +22,7 @@ export class Tickets {
   }
 
   async handle(method: string, path: string, body: any): Promise<Res | null> {
-    const m = path.match(/^\/api\/tickets\/([^/]+)(?:\/(prompt|draft|redraft|skip|comment))?$/);
+    const m = path.match(/^\/api\/tickets\/([^/]+)(?:\/(prompt|draft|redraft|skip|comment|approve))?$/);
     if (!m) return null;
     const [, ref, action] = m;
     const found = this.get(ref);
@@ -41,6 +42,7 @@ export class Tickets {
       void this.draft.draft(ref).catch(() => {}); // failure is reported on the event bus
       return ok({ milestone: "drafting" });
     }
+    if (action === "approve") return this.sessions.approve(ref);
     if (action === "skip") {
       this.db.prepare("UPDATE tickets SET archived = 1 WHERE ref = ?").run(ref);
       audit(this.db, "owner", "skip", ref);

@@ -55,3 +55,19 @@ export class Fixture {
     return true;
   }
 }
+
+/** Fake pty: echoes what is written; `emit`/`exit` let a test or scenario script the output. */
+export class FakePty {
+  written: string[] = [];
+  size = [0, 0];
+  killed = false;
+  private d: ((s: string) => void)[] = [];
+  private x: ((e: { exitCode: number }) => void)[] = [];
+  write(s: string) { this.written.push(s); this.emit(s); }
+  resize(c: number, r: number) { this.size = [c, r]; }
+  kill() { this.killed = true; this.exit(0); }
+  onData(cb: (s: string) => void) { this.d.push(cb); }
+  onExit(cb: (e: { exitCode: number }) => void) { this.x.push(cb); }
+  emit(s: string) { for (const f of this.d) f(s); }
+  exit(exitCode: number) { for (const f of this.x) f({ exitCode }); }
+}
