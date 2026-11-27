@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The noble crew: agent avatars</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E1116}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes sway{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-4px) rotate(2deg)}}
+@keyframes breathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.04,0.96)}}
+@keyframes zz{0%{opacity:0;transform:translate(0,0)}40%{opacity:1}100%{opacity:0;transform:translate(10px,-18px)}}
+@keyframes halo{0%{box-shadow:0 0 0 0 rgba(245,165,36,0.45)}100%{box-shadow:0 0 0 10px rgba(245,165,36,0)}}
+@keyframes orbit{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+.st-working{animation:bob 0.7s ease-in-out infinite}
+.st-waiting{animation:sway 1.6s ease-in-out infinite;transform-origin:50% 100%}
+.st-idle{animation:breathe 3.4s ease-in-out infinite;transform-origin:50% 100%}
+.zz{animation:zz 2.4s ease-out infinite}
+.halo{animation:halo 1.6s ease-out infinite}
+.spin{animation:orbit 3.2s linear infinite}
+@keyframes eyeblink{0%,90%,100%{transform:scaleY(1)}94%{transform:scaleY(0.12)}}
+.eyeblink{animation:eyeblink 4.2s ease-in-out infinite;transform-origin:50% 50%}
+</style>
+</helmet>
+<div style="width: 1440px; height: 1470px; box-sizing: border-box; padding: 40px; background: #0E1116; color: #E6EAF0; font-family: Inter, system-ui, sans-serif; font-size: 13px; display: flex; flex-direction: column; gap: 26px">
+
+<div style="display: flex; align-items: flex-end; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #7D8794">Group 18 · the noble gases</span>
+<h1 style="margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.02em">The noble crew</h1>
+<p style="margin: 0; color: #9AA3AF; font-size: 14px; max-width: 760px">Xenon runs the show and drafts every prompt. Five noble gases staff the five session slots. Flat 2D, one shared style: each takes its colour from its gas's discharge glow and its shape from what that gas is known for.</p>
+</div>
+<div style="flex: 1"></div>
+<div role="group" aria-label="Preview status" style="display: flex; align-items: center; gap: 6px">
+<span style="color: #8B95A3; font-size: 12px; margin-right: 4px">Preview status</span>
+<sc-for list="{{statusBtns}}" as="b" hint-placeholder-count="3">
+<button type="button" aria-pressed="{{b.pressed}}" onClick="{{b.pick}}" style="{{b.style}}">{{b.label}}</button>
+</sc-for>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 28px; flex: 1">
+
+<aside aria-label="Group 18" style="display: flex; flex-direction: column; gap: 6px">
+<sc-for list="{{column}}" as="e" hint-placeholder-count="6">
+<div style="{{e.style}}">
+<div style="display: flex; justify-content: space-between; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: #8B95A3"><span>{{e.z}}</span><span>{{e.mass}}</span></div>
+<div style="{{e.symStyle}}">{{e.sym}}</div>
+<div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 12px; font-weight: 500; color: #C2CAD4">{{e.name}}</span><span style="{{e.roleStyle}}">{{e.role}}</span></div>
+</div>
+</sc-for>
+</aside>
+
+<div style="display: flex; flex-direction: column; gap: 20px">
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px">
+<sc-for list="{{cards}}" as="c" hint-placeholder-count="6">
+<article style="{{c.cardStyle}}">
+<div class="{{c.tileCls}}" style="{{c.tileStyle}}">
+<dc-import name="Avatar" agent="{{c.id}}" status="{{c.status}}" size="120" hint-size="120px,120px"></dc-import>
+</div>
+<div style="min-width: 0; display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; align-items: center; gap: 8px">
+<span style="{{c.chip}}">{{c.sym}}</span>
+<span style="font-size: 16px; font-weight: 600">{{c.name}}</span>
+<div style="flex: 1"></div>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #7D8794">{{c.slot}}</span>
+</div>
+<span style="{{c.roleStyle}}">{{c.role}}</span>
+<p style="margin: 0; color: #9AA3AF; font-size: 12.5px; line-height: 1.45">{{c.trait}}</p>
+<div style="display: flex; align-items: center; gap: 8px; margin-top: 2px">
+<span style="{{c.swatch}}"></span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #8B95A3">{{c.config}}</span>
+</div>
+</div>
+</article>
+</sc-for>
+</div>
+
+<section aria-label="Expression sheet" style="display: flex; flex-direction: column; gap: 10px; padding-top: 18px; border-top: 1px solid #1E242C">
+<div style="display: flex; align-items: baseline; gap: 10px">
+<span style="font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #7D8794">State sheet</span>
+<span style="font-size: 12px; color: #8B95A3">flat pill eyes, no expressions · status is carried by motion, the amber badge and closed eyes when idle</span>
+</div>
+<div style="display: grid; grid-template-columns: 110px repeat(6, minmax(0, 1fr)); gap: 8px; align-items: center">
+<span></span>
+<sc-for list="{{exprHead}}" as="h" hint-placeholder-count="6"><span style="{{h.style}}">{{h.label}}</span></sc-for>
+<sc-for list="{{exprRows}}" as="r" hint-placeholder-count="3">
+<span style="{{r.labelStyle}}">{{r.label}}</span>
+<sc-for list="{{r.items}}" as="it" hint-placeholder-count="6">
+<div style="{{it.tile}}"><dc-import name="Avatar" agent="{{it.id}}" status="{{it.status}}" size="84" hint-size="84px,84px"></dc-import></div>
+</sc-for>
+</sc-for>
+</div>
+</section>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; padding-top: 18px; border-top: 1px solid #1E242C">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #7D8794">In a Needs you row</span>
+<div style="display: grid; grid-template-columns: 42px minmax(0, 1fr) auto auto; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 10px; background: #11151B; border: 1px solid #1B2028">
+<div style="width: 42px; height: 42px; border-radius: 11px; background: #0F1318; border: 1px solid #1E242C; box-sizing: border-box; display: flex; align-items: center; justify-content: center">
+<dc-import name="Avatar" agent="ne" status="waiting" size="36" hint-size="36px,36px"></dc-import>
+</div>
+<div style="min-width: 0; display: flex; flex-direction: column; gap: 3px">
+<span style="display: flex; gap: 8px; align-items: center"><b style="font-weight: 600">Neon</b><span style="font-size: 10.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #F7C46A">Question</span><span style="color: #C2CAD4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Add bulk export to candidate list</span></span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11.5px; color: #9AA3AF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">"Include archived candidates on Select all?" (y/n)</span>
+</div>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11.5px; color: #8B95A3">38s</span>
+<span style="height: 30px; padding: 0 12px; border-radius: 6px; border: 1px solid #2C343F; background: #1B2230; display: inline-flex; align-items: center; font-weight: 600; font-size: 12px">Reply</span>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #7D8794">As session tabs</span>
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="6">
+<span style="display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px 0 4px; border-radius: 6px; background: #0F1318; border: 1px solid #1B2028; font-family: 'JetBrains Mono', monospace; font-size: 11.5px; color: #C2CAD4">
+<dc-import name="Avatar" agent="{{t.id}}" status="{{t.status}}" size="26" hint-size="26px,26px"></dc-import>{{t.ref}}</span>
+</sc-for>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1470}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var self = this;
+    var S = this.state || {};
+    var status = S.status || 'working';
+    var LBL = { working: 'Working', waiting: 'Waiting on you', idle: 'Idle' };
+    var E = [
+      { id: 'he', sym: 'He', name: 'Helium', z: '2', mass: '4.003', col: '#FFA07A', rgb: '255,160,122', slot: '⌘1', role: 'Coding agent · slot 1', config: '1s²',
+        trait: 'Lightest of the crew. Floats above the desk with two electrons in tow; quick, cheerful, never sticks around.' },
+      { id: 'ne', sym: 'Ne', name: 'Neon', z: '10', mass: '20.18', col: '#FF5A36', rgb: '255,90,54', slot: '⌘2', role: 'Coding agent · slot 2', config: '[He] 2s² 2p⁶',
+        trait: 'Pure signage energy: a bent glass tube that lights up the moment it needs you.' },
+      { id: 'ar', sym: 'Ar', name: 'Argon', z: '18', mass: '39.95', col: '#A78BFA', rgb: '167,139,250', slot: '⌘3', role: 'Coding agent · slot 3', config: '[Ne] 3s² 3p⁶',
+        trait: 'The gas inside a light bulb. Inert, steady and patient; perfect for careful refactors.' },
+      { id: 'kr', sym: 'Kr', name: 'Krypton', z: '36', mass: '83.80', col: '#5EEAD4', rgb: '94,234,212', slot: '⌘4', role: 'Coding agent · slot 4', config: '[Ar] 3d¹⁰ 4s² 4p⁶',
+        trait: 'Cut like a laser crystal. Sharp, bright flashes of insight; loves a tight diagnosis.' },
+      { id: 'rn', sym: 'Rn', name: 'Radon', z: '86', mass: '(222)', col: '#F472B6', rgb: '244,114,182', slot: '⌘5', role: 'Coding agent · slot 5', config: '[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p⁶',
+        trait: 'Heaviest and a little unstable. A dense core that sheds sparks when the load gets heavy.' },
+      { id: 'xe', sym: 'Xe', name: 'Xenon', z: '54', mass: '131.3', col: '#60A5FA', rgb: '96,165,250', slot: 'host', role: 'Draft agent · read-only', config: '[Kr] 4d¹⁰ 5s² 5p⁶', host: true,
+        trait: 'The conductor and namesake. Reads every ticket, drafts the prompt, and flies on an ion engine.' }
+    ];
+    var waiting = status === 'waiting';
+    var order = ['he', 'ne', 'ar', 'kr', 'xe', 'rn'];
+    var byId = {}; E.forEach(function (e) { byId[e.id] = e; });
+    return {
+      statusBtns: ['working', 'waiting', 'idle'].map(function (k) {
+        var on = status === k;
+        return {
+          label: LBL[k], pressed: on ? 'true' : 'false',
+          pick: function () { self.setState({ status: k }); },
+          style: 'height: 30px; padding: 0 12px; border-radius: 6px; font: inherit; font-size: 12px; cursor: pointer; border: 1px solid ' + (on ? (k === 'waiting' ? '#F5A524' : '#3A4350') : '#2C343F') + '; background: ' + (on ? (k === 'waiting' ? '#2A2110' : '#1B2230') : 'transparent') + '; color: ' + (on ? (k === 'waiting' ? '#F7C46A' : '#E6EAF0') : '#AEB7C2')
+        };
+      }),
+      column: order.map(function (id) {
+        var e = byId[id];
+        return {
+          z: e.z, mass: e.mass, sym: e.sym, name: e.name, role: e.host ? 'host' : e.slot,
+          style: 'display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 8px; background: ' + (e.host ? 'rgba(96,165,250,0.1)' : '#11151B') + '; border: 1px solid ' + (e.host ? 'rgba(96,165,250,0.45)' : '#1B2028') + '; box-shadow: inset 3px 0 0 ' + e.col,
+          symStyle: 'font-size: 26px; font-weight: 700; line-height: 1.1; color: ' + e.col + '',
+          roleStyle: 'font-family: JetBrains Mono, monospace; font-size: 10.5px; color: ' + (e.host ? '#93C5FD' : '#7D8794')
+        };
+      }),
+      cards: E.map(function (e) {
+        return {
+          id: e.id, sym: e.sym, name: e.name, slot: e.slot, role: e.role, trait: e.trait, config: e.config, status: status,
+          tileCls: waiting && !e.host ? 'halo' : '',
+          tileStyle: 'flex: none; width: 140px; height: 140px; border-radius: 26px; display: flex; align-items: center; justify-content: center; background: #0F1318; border: 1px solid ' + (waiting && !e.host ? '#7A5A1A' : '#1E242C'),
+          cardStyle: 'display: flex; gap: 16px; align-items: center; padding: 14px; border-radius: 18px; background: #131820; border: 1px solid ' + (e.host ? 'rgba(96,165,250,0.35)' : '#1E242C'),
+          chip: 'display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 7px; font-weight: 700; font-size: 14px; color: ' + e.col + '; background: rgba(' + e.rgb + ',0.12); border: 1px solid rgba(' + e.rgb + ',0.45)',
+          roleStyle: 'font-size: 11.5px; font-weight: 500; color: ' + (e.host ? '#93C5FD' : '#AEB7C2'),
+          swatch: 'width: 26px; height: 6px; border-radius: 3px; background: ' + e.col + ''
+        };
+      }),
+      exprHead: ['he', 'ne', 'ar', 'kr', 'rn', 'xe'].map(function (id) {
+        var e = byId[id];
+        return { label: e.name, style: 'text-align: center; font-size: 12px; font-weight: 600; color: ' + e.col };
+      }),
+      exprRows: [['working', 'Working', '#9CC2FF'], ['waiting', 'Waiting on you', '#F7C46A'], ['idle', 'Idle', '#AEB7C2']].map(function (st) {
+        return {
+          label: st[1], labelStyle: 'font-size: 12.5px; font-weight: 500; color: ' + st[2],
+          items: ['he', 'ne', 'ar', 'kr', 'rn', 'xe'].map(function (id) {
+            var e = byId[id];
+            return { id: id, status: st[0], tile: 'height: 100px; border-radius: 16px; display: flex; align-items: center; justify-content: center; background: #0F1318; border: 1px solid ' + (st[0] === 'waiting' ? '#5C4A1E' : '#1B2028') };
+          })
+        };
+      }),
+      tabs: [
+        { id: 'he', ref: 'WO-15', status: 'waiting' },
+        { id: 'ne', ref: 'WO-9', status: status },
+        { id: 'ar', ref: 'WO-7', status: 'working' },
+        { id: 'kr', ref: 'free', status: 'idle' },
+        { id: 'rn', ref: 'free', status: 'idle' },
+        { id: 'xe', ref: 'drafting', status: 'working' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

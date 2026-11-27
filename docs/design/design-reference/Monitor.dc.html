@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>xenon-bot agent monitor</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E1116}
+a{color:#9CC2FF}a:hover{color:#C7DCFF}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@keyframes breathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.04,0.96)}}
+@keyframes wave{0%,100%{transform:rotate(10deg)}50%{transform:rotate(-40deg)}}
+@keyframes wiggle{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}
+@keyframes orbit{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes blink{0%{opacity:1}100%{opacity:0.25}}
+@keyframes zz{0%{opacity:0;transform:translate(0,0)}40%{opacity:1}100%{opacity:0;transform:translate(16px,-28px)}}
+@keyframes halo{0%{box-shadow:0 0 0 0 rgba(245,165,36,0.45)}100%{box-shadow:0 0 0 14px rgba(245,165,36,0)}}
+.st-working{animation:bob 0.7s ease-in-out infinite}
+.st-waiting{animation:bob 1.8s ease-in-out infinite}
+.st-idle{animation:breathe 3.4s ease-in-out infinite}
+.leaf{animation:wiggle 2.2s ease-in-out infinite;transform-origin:50% 100%}
+.arm{animation:wave 0.8s ease-in-out infinite;transform-origin:0% 50%}
+.zz{animation:zz 2.4s ease-out infinite}
+.halo{animation:halo 1.6s ease-out infinite}
+.spin{animation:orbit 3.2s linear infinite}
+@keyframes eyeblink{0%,90%,100%{transform:scaleY(1)}94%{transform:scaleY(0.12)}}
+.eyeblink{animation:eyeblink 4.2s ease-in-out infinite;transform-origin:50% 50%}
+</style>
+</helmet>
+<div style="min-height: 1000px; display: flex; flex-wrap: wrap; background: #0E1116; color: #E6EAF0; font-family: Inter, system-ui, sans-serif; font-size: 13px">
+
+<nav aria-label="Main" style="flex: 0 0 64px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 0; background: #0A0D11; border-right: 1px solid #1E242C">
+<div title="xenon" style="width: 44px; height: 44px; border-radius: 10px; background: #12171F; display: flex; align-items: center; justify-content: center; margin-bottom: 10px"><dc-import name="Avatar" agent="xe" status="static" size="40" hint-size="40px,40px"></dc-import></div>
+<a href="#" aria-current="page" aria-label="Agents" style="width: 48px; height: 48px; border-radius: 8px; background: #1B2230; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #E6EAF0; text-decoration: none; font-size: 10px; position: relative">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="10" r="6"/><path d="M9 9.5v.5M15 9.5v.5M6 20c1.5-2.5 3.5-3.5 6-3.5s4.5 1 6 3.5"/></svg>Agents
+<sc-if value="{{hasWaiting}}" hint-placeholder-val="{{ true }}"><span style="position: absolute; top: 4px; right: 6px; min-width: 16px; height: 16px; border-radius: 8px; background: #F5A524; color: #1A1204; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{waitingN}}</span></sc-if></a>
+<a href="Main.dc.html" aria-label="Queue" style="width: 48px; height: 48px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #8B95A3; text-decoration: none; font-size: 10px; position: relative">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Queue</a>
+<a href="A-Session.dc.html" aria-label="Sessions" style="width: 48px; height: 48px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #8B95A3; text-decoration: none; font-size: 10px">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></svg>Sessions</a>
+<a href="Settings.dc.html" aria-label="Projects" style="width: 48px; height: 48px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #8B95A3; text-decoration: none; font-size: 10px">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4-9-4zM3 12l9 4 9-4M3 17l9 4 9-4"/></svg>Projects</a>
+<a href="Settings.dc.html" aria-label="Settings" style="width: 48px; height: 48px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #8B95A3; text-decoration: none; font-size: 10px">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>Settings</a>
+</nav>
+
+<div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 14px 32px; border-bottom: 1px solid #1E242C">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<div style="font-size: 16px; font-weight: 600">Agents</div>
+<div style="color: #8B95A3; font-size: 12px">Plane · Frontend Work</div>
+</div>
+<div style="flex: 1"></div>
+<div title="Session capacity" style="display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 12px; border: 1px solid #262D37; border-radius: 6px">
+<div style="display: flex; gap: 3px" aria-hidden="true"><sc-for list="{{pips}}" as="p" hint-placeholder-count="5"><span style="{{p.s}}"></span></sc-for></div>
+<span><b style="font-weight: 600">3 / 5</b> <span style="color: #8B95A3">running · 0 queued</span></span>
+</div>
+<span style="color: #8B95A3; font-size: 12px">Synced 2m ago</span>
+<button type="button" style="display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 6px; border: 1px solid #2C343F; background: #1B2230; color: #E6EAF0; font: inherit; font-weight: 500; cursor: pointer">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/></svg>Sync <kbd style="font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 0 5px; border: 1px solid #343D49; border-radius: 4px; color: #8B95A3">S</kbd></button>
+<div style="position: relative">
+<button type="button" onClick="{{toggleBell}}" aria-expanded="{{bellOpen}}" aria-label="Notifications, {{unread}} unread" style="position: relative; width: 34px; height: 34px; border-radius: 6px; border: 1px solid #2C343F; background: {{bellBg}}; color: #E6EAF0; display: flex; align-items: center; justify-content: center; cursor: pointer">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2zM10 21h4"/></svg>
+<sc-if value="{{hasUnread}}" hint-placeholder-val="{{ true }}"><span style="position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box; border-radius: 9px; background: #F5A524; color: #1A1204; font-size: 10.5px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{unread}}</span></sc-if>
+</button>
+<sc-if value="{{showBell}}" hint-placeholder-val="{{ false }}">
+<div role="dialog" aria-label="Notifications" style="position: absolute; right: 0; top: 44px; width: 340px; z-index: 5; background: #151A21; border: 1px solid #262D37; border-radius: 12px; box-shadow: 0 16px 40px rgba(0,0,0,0.45); padding: 8px">
+<div style="display: flex; align-items: center; padding: 6px 8px 8px"><span style="font-weight: 600">Notifications</span><div style="flex: 1"></div><button type="button" onClick="{{markAll}}" style="border: 0; background: transparent; color: #9CC2FF; font: inherit; font-size: 12px; cursor: pointer; padding: 0">Mark all read</button></div>
+<sc-for list="{{notes}}" as="n" hint-placeholder-count="4">
+<button type="button" onClick="{{n.read}}" style="{{n.style}}">
+<span style="{{n.dot}}"></span>
+<span style="flex: 1; min-width: 0; text-align: left; display: flex; flex-direction: column; gap: 1px"><span style="{{n.titleStyle}}">{{n.title}}</span><span style="font-size: 11.5px; color: #8B95A3">{{n.body}}</span></span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #7D8794">{{n.ago}}</span>
+</button>
+</sc-for>
+</div>
+</sc-if>
+</div>
+</header>
+
+<main style="flex: 1; width: 100%; max-width: 1180px; margin: 0 auto; box-sizing: border-box; padding: 36px 32px 56px; display: flex; flex-direction: column; gap: 40px">
+
+<section aria-label="Agents" style="display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 14px">
+<h1 style="margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em">{{headline}}</h1>
+<span style="color: #8B95A3; font-size: 13.5px">{{subline}}</span>
+<div style="flex: 1"></div>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11.5px; color: #7D8794">⌘1–5 open agent · click to peek</span>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px">
+<sc-for list="{{agents}}" as="a" hint-placeholder-count="5">
+<button type="button" onClick="{{a.select}}" aria-pressed="{{a.pressed}}" aria-label="{{a.label}}" style="{{a.tileStyle}}">
+<div style="display: flex; align-items: center; width: 100%; gap: 6px">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #7D8794">{{a.key}}</span>
+<div style="flex: 1"></div>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #7D8794">{{a.elapsed}}</span>
+</div>
+<div class="{{a.stageCls}}" style="{{a.stageStyle}}">
+<dc-import name="Avatar" agent="{{a.agent}}" status="{{a.st}}" size="96" hint-size="96px,96px"></dc-import>
+</div>
+<span style="display: flex; align-items: center; gap: 7px"><span style="{{a.symStyle}}">{{a.sym}}</span><span style="font-weight: 600; font-size: 14px; color: {{a.nameColor}}">{{a.name}}</span></span>
+<span style="{{a.statusStyle}}">{{a.status}}</span>
+<div style="display: flex; align-items: center; gap: 6px; margin-top: 4px; min-height: 16px">
+<span style="{{a.projDot}}"></span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #8B95A3">{{a.ref}}</span>
+</div>
+<div style="display: flex; gap: 2px; margin-top: 2px" aria-hidden="true"><sc-for list="{{a.track}}" as="s" hint-placeholder-count="8"><span style="{{s.s}}"></span></sc-for></div>
+<span style="font-size: 11px; color: #7D8794">{{a.ms}}</span>
+</button>
+</sc-for>
+</div>
+
+<sc-if value="{{hasPeek}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 14px 18px; border-radius: 10px; background: #131820; border: 1px solid #1E242C">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11.5px; color: #7D8794">{{peek.who}}</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: {{peek.color}}; flex: 1 1 360px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{peek.line}}</span>
+<sc-if value="{{peek.ask}}" hint-placeholder-val="{{ false }}">
+<button type="button" onClick="{{replyYes}}" style="height: 32px; padding: 0 14px; border-radius: 6px; border: 0; background: #F5A524; color: #1A1204; font: inherit; font-weight: 600; cursor: pointer">y · include</button>
+<button type="button" onClick="{{replyNo}}" style="height: 32px; padding: 0 14px; border-radius: 6px; border: 1px solid #5C4A1E; background: transparent; color: #F7C46A; font: inherit; font-weight: 600; cursor: pointer">n · active only</button>
+</sc-if>
+<a href="A-Session.dc.html" style="font-size: 13px; text-decoration: none">{{peek.link}} →</a>
+</div>
+</sc-if>
+</section>
+
+<section aria-label="Needs you" style="display: flex; flex-direction: column">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; margin-bottom: 12px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 600">Needs you</h2>
+<span style="color: #8B95A3; font-size: 13px">{{needsCount}} items · oldest waiting {{oldest}}</span>
+<div style="flex: 1"></div>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11.5px; color: #7D8794">n next · ↵ act · e open in Plane</span>
+</div>
+<div style="border: 1px solid #1E242C; border-radius: 12px; overflow: hidden">
+<sc-for list="{{needs}}" as="t" hint-placeholder-count="5">
+<div style="{{t.rowStyle}}">
+<div title="{{t.who}}" style="position: relative; width: 40px; height: 40px; border-radius: 11px; background: #0B0E12; border: 1px solid #1E242C; box-sizing: border-box">
+<div style="position: absolute; left: 3px; top: 3px; width: 32px; height: 32px"><dc-import name="Avatar" agent="{{t.agent}}" status="static" size="32" hint-size="32px,32px"></dc-import></div>
+<span style="position: absolute; right: -6px; bottom: -6px; width: 20px; height: 20px; border-radius: 10px; background: #2A2110; border: 2px solid #11151B; display: flex; align-items: center; justify-content: center">
+<sc-if value="{{t.isAsk}}" hint-placeholder-val="{{ false }}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#F7C46A" stroke-width="3" aria-hidden="true"><path d="M9 9a3 3 0 1 1 4 2.8c-.6.3-1 .8-1 1.4V14M12 18v.01"/></svg></sc-if>
+<sc-if value="{{t.isPlan}}" hint-placeholder-val="{{ false }}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#F7C46A" stroke-width="3" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/></svg></sc-if>
+<sc-if value="{{t.isPrompt}}" hint-placeholder-val="{{ false }}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#F7C46A" stroke-width="3" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></sc-if>
+<sc-if value="{{t.isInfo}}" hint-placeholder-val="{{ false }}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#F7C46A" stroke-width="3" aria-hidden="true"><path d="M12 7v6M12 17v.01"/></svg></sc-if>
+</span>
+</div>
+<div style="min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; gap: 8px; min-width: 0">
+<span style="font-weight: 600; color: #E6EAF0; flex: none">{{t.who}}</span>
+<span style="font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #F7C46A; flex: none">{{t.kind}}</span>
+<span style="color: #C2CAD4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{t.title}}</span>
+</div>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9AA3AF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{t.context}}</span>
+</div>
+<div style="display: flex; flex-direction: column; align-items: flex-start; gap: 5px">
+<span style="{{t.badge}}">{{t.code}}</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #8B95A3">{{t.ref}}</span>
+</div>
+<span style="display: inline-flex; align-items: center; gap: 4px" title="Priority {{t.prio}}" aria-label="Priority {{t.prio}}">
+<sc-for list="{{t.bars}}" as="b" hint-placeholder-count="3"><span style="{{b.s}}"></span></sc-for>
+<span style="font-size: 11.5px; color: {{t.prioColor}}; margin-left: 3px">{{t.prio}}</span>
+</span>
+<div style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: {{t.ageColor}}">{{t.ago}}</span>
+<span style="font-size: 11px; color: #7D8794">waiting</span>
+</div>
+<sc-if value="{{t.isButton}}" hint-placeholder-val="{{ false }}">
+<button type="button" onClick="{{t.act}}" style="{{t.actStyle}}">{{t.action}}</button>
+</sc-if>
+<sc-if value="{{t.isLink}}" hint-placeholder-val="{{ true }}">
+<a href="{{t.href}}" style="{{t.actStyle}}">{{t.action}}</a>
+</sc-if>
+</div>
+</sc-for>
+</div>
+</section>
+
+<section aria-label="Latest from Plane" style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 600">Latest from Plane</h2>
+<span style="color: #8B95A3; font-size: 13px">newest first · Frontend Work</span>
+<div style="flex: 1"></div>
+<a href="Main.dc.html" style="font-size: 13px; text-decoration: none">Open queue →</a>
+<a href="#" style="font-size: 13px; text-decoration: none">Plane ↗</a>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px">
+<sc-for list="{{latest}}" as="l" hint-placeholder-count="4">
+<article style="{{l.cardStyle}}">
+<div style="display: flex; align-items: center; gap: 6px">
+<span style="{{l.dot}}"></span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #AEB7C2">{{l.proj}}</span>
+<div style="flex: 1"></div>
+<sc-if value="{{l.fresh}}" hint-placeholder-val="{{ false }}"><span style="font-size: 10px; font-weight: 700; letter-spacing: 0.06em; padding: 1px 6px; border-radius: 4px; background: #152742; color: #9CC2FF">NEW</span></sc-if>
+<span style="font-size: 11.5px; color: #7D8794">{{l.created}}</span>
+</div>
+<div style="display: flex; align-items: center; gap: 8px">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #8B95A3">{{l.ref}}</span>
+<span style="display: inline-flex; align-items: flex-end; gap: 2px" aria-label="Priority {{l.prio}}"><sc-for list="{{l.bars}}" as="b" hint-placeholder-count="3"><span style="{{b.s}}"></span></sc-for></span>
+<span style="font-size: 11px; color: {{l.prioColor}}">{{l.prio}}</span>
+</div>
+<h3 style="margin: 0; font-size: 14px; font-weight: 600; line-height: 1.35; color: #E6EAF0">{{l.title}}</h3>
+<p style="{{l.excerptStyle}}">{{l.excerpt}}</p>
+<div style="display: flex; align-items: center; gap: 8px; margin-top: auto; padding-top: 4px">
+<span style="{{l.stateStyle}}"><span style="{{l.stateDot}}"></span>{{l.state}}</span>
+<div style="flex: 1"></div>
+<sc-if value="{{l.canDraft}}" hint-placeholder-val="{{ false }}">
+<button type="button" onClick="{{l.draft}}" style="height: 28px; padding: 0 10px; border-radius: 6px; border: 1px solid #2C343F; background: #1B2230; color: #E6EAF0; font: inherit; font-size: 12px; font-weight: 500; cursor: pointer">Draft prompt</button>
+</sc-if>
+<sc-if value="{{l.hasLink}}" hint-placeholder-val="{{ true }}">
+<a href="Main.dc.html" style="font-size: 12px; text-decoration: none">View →</a>
+</sc-if>
+</div>
+</article>
+</sc-for>
+</div>
+</section>
+
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1380}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var self = this;
+    var S = this.state || {};
+    var sel = S.sel === undefined ? -1 : S.sel;
+    var reply = S.reply || '';
+    var readSet = S.read || {};
+    var bell = !!S.bell;
+    var replied = !!reply;
+    var COL = { working: '#5B9DFF', waiting: '#F5A524', idle: '#8B95A3' };
+    var P = {
+      ESS: { c: '#2DD4BF', bg: '#123B37', fg: '#7DEBDB', name: 'NHCS_ESS_MSS' },
+      NHC: { c: '#A78BFA', bg: '#2A2245', fg: '#C9B8FF', name: 'NHCS_Frontend' },
+      ATH: { c: '#F472B6', bg: '#3B1C33', fg: '#F9A8D4', name: 'Athenix_Frontend' },
+      KLP: { c: '#A3E635', bg: '#26360F', fg: '#C6F27A', name: 'klip-frontend' },
+      HCP: { c: '#7DD3FC', bg: '#14304A', fg: '#A9E2FD', name: 'HCPlus Mobile' }
+    };
+    var AG = { fern: '#34B27A', bolt: '#6B7A92', mote: '#8B7CF6', orbit: '#3D7BF0' };
+    function track(step, tone) {
+      var cur = { waiting: '#F5A524', working: '#5B9DFF', idle: '#8B95A3' }[tone];
+      return [0, 1, 2, 3, 4, 5, 6, 7].map(function (i) {
+        var gate = i === 2 || i === 4;
+        var bg = step < 0 ? '#1E242C' : i < step ? '#56657A' : i === step ? cur : '#262D37';
+        return { s: 'width: ' + (gate ? 14 : 9) + 'px; height: 4px; border-radius: 2px; background: ' + bg };
+      });
+    }
+
+    var EL = {
+      he: { sym: 'He', name: 'Helium', c: '#FFA07A', rgb: '255,160,122' },
+      ne: { sym: 'Ne', name: 'Neon', c: '#FF5A36', rgb: '255,90,54' },
+      ar: { sym: 'Ar', name: 'Argon', c: '#A78BFA', rgb: '167,139,250' },
+      kr: { sym: 'Kr', name: 'Krypton', c: '#5EEAD4', rgb: '94,234,212' },
+      rn: { sym: 'Rn', name: 'Radon', c: '#F472B6', rgb: '244,114,182' },
+      xe: { sym: 'Xe', name: 'Xenon', c: '#60A5FA', rgb: '96,165,250' }
+    };
+    var raw = [
+      { el: 'he', st: 'waiting', status: 'Plan needs review', ref: 'FRONTENDWO-15', code: 'ATH', step: 4, ms: 'Gate 2 · Plan ready', elapsed: '17m', peek: 'Plan written: 4 steps, 2 risks. Review it in Lavish.', link: 'Open review' },
+      replied
+        ? { el: 'ne', st: 'working', status: 'Edit: ExportButton.vue', ref: 'FRONTENDWO-9', code: 'NHC', step: 3, ms: 'Planning', elapsed: '24m', peek: '● Edit(components/table/ExportButton.vue)', link: 'Open terminal' }
+        : { el: 'ne', st: 'waiting', status: 'Has a question', ref: 'FRONTENDWO-9', code: 'NHC', step: 3, ms: 'Planning', elapsed: '24m', peek: 'Include archived candidates on "Select all"? (y/n)', link: 'Open terminal', ask: true },
+      { el: 'ar', st: 'working', status: 'Bash: bun test', ref: 'FRONTENDWO-7', code: 'KLP', step: 5, ms: 'Shipping', elapsed: '41m', peek: '✓ 182 passed · ◌ 3 running · ThemeToggle.test.tsx', link: 'Open terminal' },
+      { el: 'kr', st: 'idle', status: 'Free, napping', ref: 'next: FRONTENDWO-12', code: 'ESS', step: -1, ms: 'Wakes on Gate 1 approval', elapsed: '', peek: 'Next up: FRONTENDWO-12, prompt ready. Approve it to wake Krypton.', link: 'Review prompt' },
+      { el: 'rn', st: 'idle', status: 'Free, napping', ref: 'no ticket', code: null, step: -1, ms: 'Free slot', elapsed: '', peek: 'Free slot. Radon picks up the next approved ticket.', link: 'Open queue' }
+    ];
+    raw.forEach(function (o) { o.name = EL[o.el].name; });
+    var baseTile = 'display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 12px 12px 14px; border-radius: 14px; font: inherit; color: inherit; ';
+    var agents = raw.map(function (o, i) {
+      var on = sel === i;
+      var w = o.st === 'waiting', e = EL[o.el];
+      return {
+        name: e.name, sym: e.sym, agent: o.el, st: o.st, status: o.status, ref: o.ref, ms: o.ms, elapsed: o.elapsed, key: '⌘' + (i + 1),
+        label: e.name + ', ' + o.status + ', ' + o.ref,
+        pressed: on ? 'true' : 'false',
+        select: function () { self.setState({ sel: on ? -1 : i }); },
+        stageCls: w ? 'halo' : '',
+        stageStyle: 'position: relative; width: 108px; height: 108px; border-radius: 54px; display: flex; align-items: center; justify-content: center; background: ' + (w ? '#17140E' : 'transparent'),
+        symStyle: 'display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 20px; padding: 0 4px; box-sizing: border-box; border-radius: 5px; font-size: 11px; font-weight: 700; color: ' + e.c + '; background: rgba(' + e.rgb + ',0.12); border: 1px solid rgba(' + e.rgb + ',0.4)',
+        nameColor: o.st === 'idle' ? '#AEB7C2' : '#E6EAF0',
+        projDot: o.code ? 'width: 7px; height: 7px; border-radius: 4px; background: ' + P[o.code].c : 'display: none',
+        track: track(o.step, o.st),
+        statusStyle: 'font-size: 12.5px; color: ' + (w ? '#F7C46A; font-weight: 500' : o.st === 'working' ? '#9CC2FF; font-family: JetBrains Mono, monospace; font-size: 12px' : '#8B95A3'),
+        tileStyle: baseTile + 'cursor: pointer; background: ' + (on ? '#161C25' : '#11151B') + '; border: 1px solid ' + (on ? '#3A4350' : w ? '#3D3118' : '#1B2028')
+      };
+    });
+    var waitingN = raw.filter(function (o) { return o.st === 'waiting'; }).length;
+    var workingN = raw.filter(function (o) { return o.st === 'working'; }).length;
+    var p = sel >= 0 && !raw[sel].free ? raw[sel] : null;
+
+    function prioBars(lvl) {
+      return [1, 2, 3].map(function (n) { return { s: 'width: 3px; height: ' + (4 + n * 3) + 'px; border-radius: 1px; background: ' + (n <= lvl ? (lvl === 4 ? '#FF8A87' : '#C2CAD4') : '#2C343F') }; });
+    }
+    var PR = { urgent: [4, 'Urgent', '#FF8A87'], high: [3, 'High', '#E6EAF0'], medium: [2, 'Medium', '#C2CAD4'], none: [0, 'None', '#8B95A3'] };
+    var drafted = !!S.drafted;
+    var needsRaw = [
+      replied ? null : { type: 'ask', kind: 'Question', title: 'Add bulk export to candidate list', context: '"Include archived candidates on Select all?" (y/n)', code: 'NHC', ref: 'FRONTENDWO-9', prio: 'medium', who: 'Neon', agent: 'ne', ago: '38s', action: 'Reply', button: true, act: function () { self.setState({ sel: 1 }); } },
+      { type: 'plan', kind: 'Gate 2', title: 'Course progress bar stuck at 99%', context: 'Plan: 4 steps · 2 risks · touches useCourseProgress.ts', code: 'ATH', ref: 'FRONTENDWO-15', prio: 'urgent', who: 'Helium', agent: 'he', ago: '4m', action: 'Open review ↗', href: '#', strong: true },
+      { type: 'prompt', kind: 'Gate 1', title: 'Leave request form allows end date before start date', context: 'Drafted by Xenon: diagnose-bug · sonnet · confidence high · 1 open question', code: 'ESS', ref: 'FRONTENDWO-12', prio: 'high', who: 'Xenon', agent: 'xe', ago: '11m', action: 'Review prompt', href: 'Ticket-Gate1.dc.html' },
+      { type: 'info', kind: 'Needs info', title: 'Fix approval email + leave balance widget', context: '2 project labels (NHCS_Frontend + NHCS_ESS_MSS): split per repo', code: 'NHC', ref: 'FRONTENDWO-20', prio: 'none', who: 'Xenon', agent: 'xe', ago: '2h', action: 'Post comment', href: 'Ticket-NeedsInfo.dc.html' },
+      { type: 'info', kind: 'Needs info', title: '[Wishlist] Multi language', context: 'Title only, no description · Plane comment drafted', code: 'ESS', ref: 'FRONTENDWO-18', prio: 'none', who: 'Xenon', agent: 'xe', ago: '2h', action: 'Post comment', href: 'Ticket-NeedsInfo.dc.html' }
+    ].filter(Boolean);
+    var needs = needsRaw.map(function (t, i) {
+      var pp = P[t.code], pr = PR[t.prio];
+      var hours = /h$/.test(t.ago);
+      var boltWait = !replied;
+      return {
+        agent: t.agent, kind: t.kind, title: t.title, context: t.context, code: pp.name, ref: t.ref, who: t.who, ago: t.ago, action: t.action, href: t.href || '#',
+        isAsk: t.type === 'ask', isPlan: t.type === 'plan', isPrompt: t.type === 'prompt', isInfo: t.type === 'info',
+        avFern: t.agent === 'fern', avBolt: t.agent === 'bolt', avMote: t.agent === 'mote', avOrbit: t.agent === 'orbit', avDraft: t.agent === 'draft',
+        boltBulb: 'position: absolute; left: 13px; top: -1px; width: 6px; height: 6px; border-radius: 3px; background: ' + (boltWait ? '#F5A524; box-shadow: 0 0 6px #F5A524' : '#5B9DFF'),
+        boltEyeL: 'position: absolute; left: 11px; top: 15px; width: 3px; height: 3px; border-radius: 2px; background: ' + (boltWait ? '#F7C46A' : '#7FD1A8'),
+        boltEyeR: 'position: absolute; left: 18px; top: 15px; width: 3px; height: 3px; border-radius: 2px; background: ' + (boltWait ? '#F7C46A' : '#7FD1A8'),
+        isButton: !!t.button, isLink: !t.button, act: t.act,
+        prio: pr[1], prioColor: pr[2], bars: prioBars(pr[0]),
+        ageColor: hours ? '#F7C46A' : '#C2CAD4',
+        badge: 'font-size: 11px; font-weight: 500; padding: 2px 7px; border-radius: 4px; font-family: JetBrains Mono, monospace; white-space: nowrap; background: ' + pp.bg + '; color: ' + pp.fg,
+        actStyle: 'justify-self: end; height: 32px; padding: 0 12px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; text-decoration: none; font: inherit; font-weight: 600; font-size: 12.5px; cursor: pointer; ' + (t.strong ? 'border: 0; background: #F5A524; color: #1A1204' : 'border: 1px solid #2C343F; background: #1B2230; color: #E6EAF0'),
+        rowStyle: 'display: grid; grid-template-columns: 40px minmax(0, 1fr) 150px 96px 64px 128px; align-items: center; gap: 18px; padding: 14px 18px; background: #11151B;' + (i > 0 ? ' border-top: 1px solid #1B2028;' : '')
+      };
+    });
+
+    var latestRaw = [
+      { ref: 'FRONTENDWO-21', code: 'ESS', prio: 'medium', created: '20m ago', fresh: true, title: 'Attendance summary export', excerpt: 'HR needs a monthly attendance summary per department, exported to Excel in the same layout as the payroll report.', state: drafted ? 'Drafting…' : 'New', tone: drafted ? 'run' : 'idle', canDraft: !drafted },
+      { ref: 'FRONTENDWO-20', code: 'NHC', prio: 'none', created: '2h ago', title: 'Fix approval email + leave balance widget', excerpt: 'Approval email shows the wrong approver name, and the leave balance widget does not refresh after approval.', state: 'Needs info', tone: 'wait' },
+      { ref: 'FRONTENDWO-18', code: 'ESS', prio: 'none', created: '3h ago', title: '[Wishlist] Multi language', excerpt: 'No description in Plane.', empty: true, state: 'Needs info', tone: 'wait' },
+      { ref: 'FRONTENDWO-15', code: 'ATH', prio: 'urgent', created: '5h ago', title: 'Course progress bar stuck at 99%', excerpt: 'Learners who finish every lesson still see 99% on the course card, so the certificate never unlocks.', state: 'Plan ready', tone: 'wait' }
+    ];
+    var TONE = { idle: ['#1E242C', '#C2CAD4', '#8B95A3'], wait: ['#2A2110', '#F7C46A', '#F5A524'], run: ['#152742', '#9CC2FF', '#5B9DFF'], done: ['#1C3B2C', '#9BE3BF', '#3FB27F'] };
+    var latest = latestRaw.map(function (l) {
+      var pp = P[l.code], pr = PR[l.prio], tn = TONE[l.tone];
+      return {
+        ref: l.ref, title: l.title, excerpt: l.excerpt, created: l.created, fresh: !!l.fresh, proj: pp.name, state: l.state,
+        prio: pr[1], prioColor: pr[2], bars: prioBars(pr[0]),
+        canDraft: !!l.canDraft, hasLink: !l.canDraft,
+        draft: function () { self.setState({ drafted: true }); },
+        dot: 'width: 8px; height: 8px; border-radius: 4px; background: ' + pp.c,
+        excerptStyle: 'margin: 0; font-size: 12.5px; line-height: 1.5; color: ' + (l.empty ? '#6F7986; font-style: italic' : '#9AA3AF') + '; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden',
+        stateStyle: 'display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 11px; font-size: 11.5px; font-weight: 500; background: ' + tn[0] + '; color: ' + tn[1],
+        stateDot: 'width: 6px; height: 6px; background: ' + tn[2] + '; border-radius: ' + (l.tone === 'wait' ? '1px; transform: rotate(45deg)' : '3px'),
+        cardStyle: 'display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 12px; background: #11151B; border: 1px solid ' + (l.fresh ? '#1F3A63' : '#1B2028')
+      };
+    });
+
+    var notesRaw = [
+      { id: 'n1', kind: 'wait', title: replied ? 'You answered Neon' : 'Neon asked a question', body: 'FRONTENDWO-9', ago: '38s' },
+      { id: 'n2', kind: 'wait', title: 'Plan ready for review', body: 'FRONTENDWO-15 · Helium', ago: '4m' },
+      { id: 'n3', kind: 'err', title: 'Plane write-back failed', body: 'FRONTENDWO-15 · retry in session', ago: '5m' },
+      { id: 'n4', kind: 'ok', title: 'PR #214 opened', body: 'FRONTENDWO-4 → development', ago: '1h' }
+    ];
+    var unread = notesRaw.filter(function (n) { return !readSet[n.id]; }).length;
+    var dotCol = { wait: '#F5A524', err: '#F0605D', ok: '#3FB27F' };
+    var notes = notesRaw.map(function (n) {
+      var u = !readSet[n.id];
+      return {
+        title: n.title, body: n.body, ago: n.ago,
+        read: function () { var r = Object.assign({}, readSet); r[n.id] = true; self.setState({ read: r }); },
+        dot: 'flex: none; width: 8px; height: 8px; margin-top: 5px; background: ' + (u ? dotCol[n.kind] : '#3A4350') + '; border-radius: ' + (n.kind === 'wait' ? '1px; transform: rotate(45deg)' : '4px'),
+        titleStyle: 'font-size: 13px; font-weight: ' + (u ? '600' : '400') + '; color: ' + (u ? '#E6EAF0' : '#AEB7C2'),
+        style: 'width: 100%; display: flex; align-items: flex-start; gap: 10px; padding: 10px 8px; border: 0; border-radius: 8px; background: transparent; font: inherit; color: inherit; cursor: pointer'
+      };
+    });
+
+    var pipCols = [raw[0].st, raw[1].st, raw[2].st].map(function (s) { return COL[s]; }).concat(['#262D37', '#262D37']);
+    function doReply(v) { self.setState({ reply: v, read: Object.assign({}, readSet, { n1: true }) }); }
+    return {
+      waitingN: String(waitingN), hasWaiting: waitingN > 0,
+      headline: waitingN ? waitingN + (waitingN === 1 ? ' agent needs you' : ' agents need you') : 'All agents are working',
+      subline: workingN + ' working · Krypton and Radon napping in free slots',
+      pips: pipCols.map(function (c) { return { s: 'width: 8px; height: 16px; border-radius: 2px; background: ' + c }; }),
+      agents: agents,
+      hasPeek: !!p,
+      peek: p ? { who: p.name + ' · ' + p.ref, line: p.peek, link: p.link, ask: !!p.ask, color: p.st === 'waiting' ? '#F7C46A' : '#C2CAD4' } : { who: '', line: '', link: '', ask: false, color: '#C2CAD4' },
+      replyYes: function () { doReply('y'); },
+      replyNo: function () { doReply('n'); },
+      needs: needs,
+      needsCount: String(needs.length),
+      oldest: '2h',
+      latest: latest,
+      unread: String(unread), hasUnread: unread > 0,
+      bellOpen: bell ? 'true' : 'false', showBell: bell,
+      bellBg: bell ? '#232B38' : '#1B2230',
+      toggleBell: function () { self.setState({ bell: !bell }); },
+      markAll: function () { self.setState({ read: { n1: true, n2: true, n3: true, n4: true } }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

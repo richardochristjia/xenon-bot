@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Projects and settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E1116}
+a{color:#9CC2FF}a:hover{color:#C7DCFF}
+</style>
+</helmet>
+<div style="min-height: 1080px; display: flex; flex-wrap: wrap; background: #0E1116; color: #E6EAF0; font-family: Inter, system-ui, sans-serif; font-size: 13px">
+<nav aria-label="Main" style="flex: 0 0 64px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 0; background: #0A0D11; border-right: 1px solid #1E242C">
+<div title="xenon" style="width: 44px; height: 44px; border-radius: 10px; background: #12171F; display: flex; align-items: center; justify-content: center; margin-bottom: 10px"><dc-import name="Avatar" agent="xe" status="static" size="40" hint-size="40px,40px"></dc-import></div>
+<a href="Monitor.dc.html" aria-label="Agents" style="width: 48px; height: 48px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #8B95A3; text-decoration: none; font-size: 10px; position: relative">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="10" r="6"/><path d="M9 9.5v.5M15 9.5v.5M6 20c1.5-2.5 3.5-3.5 6-3.5s4.5 1 6 3.5"/></svg>Agents<span style="position: absolute; top: 4px; right: 6px; min-width: 16px; height: 16px; border-radius: 8px; background: #F5A524; color: #1A1204; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center">2</span></a>
+<a href="Main.dc.html" aria-label="Queue" style="width: 48px; height: 48px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #8B95A3; text-decoration: none; font-size: 10px; position: relative">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Queue</a>
+<a href="A-Session.dc.html" aria-label="Sessions" style="width: 48px; height: 48px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #8B95A3; text-decoration: none; font-size: 10px; position: relative">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></svg>Sessions</a>
+<a href="Settings.dc.html" aria-label="Projects" style="width: 48px; height: 48px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #8B95A3; text-decoration: none; font-size: 10px; position: relative">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4-9-4zM3 12l9 4 9-4M3 17l9 4 9-4"/></svg>Projects</a>
+<a href="#" aria-current="page" aria-label="Settings" style="width: 48px; height: 48px; border-radius: 8px; background: #1B2230; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #E6EAF0; text-decoration: none; font-size: 10px; position: relative">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>Settings</a>
+</nav>
+<div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 14px 32px; border-bottom: 1px solid #1E242C">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<div style="font-size: 16px; font-weight: 600">Projects &amp; settings</div>
+<div style="color: #8B95A3; font-size: 12px">Local only · stored in ~/.xenon/config.json</div>
+</div>
+<div style="flex: 1"></div>
+<button type="button" style="display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 6px; border: 1px solid #2C343F; background: #1B2230; color: #E6EAF0; font: inherit; font-weight: 500; cursor: pointer">Run all checks</button>
+</header>
+
+<main style="width: 100%; max-width: 1180px; margin: 0 auto; box-sizing: border-box; padding: 28px 32px 48px; display: flex; flex-direction: column; gap: 32px">
+
+<section aria-label="Connections" style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 600">Connections</h2>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px">
+<sc-for list="{{conns}}" as="c" hint-placeholder-count="3">
+<article style="{{c.card}}">
+<div style="display: flex; align-items: center; gap: 10px">
+<span style="{{c.logo}}">{{c.mono}}</span>
+<div style="display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0"><span style="font-weight: 600">{{c.name}}</span><span style="font-size: 12px; color: #8B95A3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.sub}}</span></div>
+<span style="{{c.pill}}"><span style="{{c.dot}}"></span>{{c.state}}</span>
+</div>
+<dl style="margin: 0; display: grid; grid-template-columns: 96px 1fr; row-gap: 6px; font-size: 12px">
+<sc-for list="{{c.rows}}" as="r" hint-placeholder-count="3"><dt style="color: #8B95A3">{{r.k}}</dt><dd style="margin: 0; font-family: 'JetBrains Mono', monospace; color: #C2CAD4">{{r.v}}</dd></sc-for>
+</dl>
+<div style="display: flex; gap: 8px">
+<button type="button" style="height: 30px; padding: 0 10px; border-radius: 6px; border: 1px solid #2C343F; background: #1B2230; color: #E6EAF0; font: inherit; font-size: 12px; cursor: pointer">{{c.action}}</button>
+<button type="button" style="height: 30px; padding: 0 10px; border-radius: 6px; border: 0; background: transparent; color: #AEB7C2; font: inherit; font-size: 12px; cursor: pointer">Test</button>
+</div>
+</article>
+</sc-for>
+</div>
+</section>
+
+<section aria-label="Registered projects" id="projects" style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 10px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 600">Registered projects</h2>
+<span style="font-size: 12px; color: #8B95A3">one Plane label → one repo</span>
+<div style="flex: 1"></div>
+<button type="button" style="display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 6px; border: 1px solid #2C343F; background: #1B2230; color: #E6EAF0; font: inherit; font-weight: 500; cursor: pointer"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add project</button>
+</div>
+<div style="border: 1px solid #1E242C; border-radius: 12px; overflow-x: auto">
+<table style="width: 100%; min-width: 980px; border-collapse: collapse; font-size: 12.5px">
+<thead>
+<tr style="background: #11151B; color: #8B95A3; text-align: left">
+<th style="padding: 10px 14px; font-weight: 500">Plane label</th>
+<th style="padding: 10px 14px; font-weight: 500">Local repo path</th>
+<th style="padding: 10px 14px; font-weight: 500">Gitea repo</th>
+<th style="padding: 10px 14px; font-weight: 500">Base</th>
+<th style="padding: 10px 14px; font-weight: 500">Health</th>
+<th style="padding: 10px 14px; font-weight: 500; text-align: right"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Actions</span></th>
+</tr>
+</thead>
+<tbody>
+<sc-for list="{{projects}}" as="p" hint-placeholder-count="5">
+<tr style="border-top: 1px solid #1B2028">
+<td style="padding: 12px 14px"><span style="display: inline-flex; align-items: center; gap: 8px"><span style="{{p.dot}}"></span><span style="font-family: 'JetBrains Mono', monospace; color: #E6EAF0">{{p.label}}</span></span><div style="font-size: 11.5px; color: #7D8794; margin-top: 3px; padding-left: 16px">{{p.stack}}</div></td>
+<td style="padding: 12px 14px; font-family: 'JetBrains Mono', monospace; color: #C2CAD4">{{p.path}}</td>
+<td style="padding: 12px 14px; font-family: 'JetBrains Mono', monospace; color: #C2CAD4">{{p.gitea}}</td>
+<td style="padding: 12px 14px; font-family: 'JetBrains Mono', monospace; color: #C2CAD4">development</td>
+<td style="padding: 12px 14px"><div style="display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{p.checks}}" as="h" hint-placeholder-count="3"><span style="{{h.style}}">{{h.label}}</span></sc-for></div></td>
+<td style="padding: 12px 14px; text-align: right; white-space: nowrap"><button type="button" style="height: 28px; padding: 0 10px; border-radius: 6px; border: 1px solid #2C343F; background: transparent; color: #C2CAD4; font: inherit; font-size: 12px; cursor: pointer">Edit</button> <button type="button" aria-label="Remove {{p.label}}" style="height: 28px; padding: 0 10px; border-radius: 6px; border: 0; background: transparent; color: #FF8A87; font: inherit; font-size: 12px; cursor: pointer">Remove</button></td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+<div role="status" style="display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px; background: #221F0C; border: 1px solid #4D4515; color: #EAD776; font-size: 12.5px">
+<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l10 18H2L12 3zM12 10v5M12 18v.5"/></svg>
+Plane check: label <b style="font-family: 'JetBrains Mono', monospace">klip-frontend</b> was not found in Frontend Work. Tickets for it can't be routed until the label exists.
+<div style="flex: 1"></div><a href="#" style="color: #EAD776">Create in Plane ↗</a>
+</div>
+</section>
+
+<section aria-label="Sessions" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px">
+<article style="border: 1px solid #1E242C; border-radius: 12px; background: #11151B; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 2px"><h2 style="margin: 0; font-size: 15px; font-weight: 600">Sessions</h2><span style="font-size: 12px; color: #8B95A3">Each slot has a fixed agent from the noble crew.</span></div>
+<div style="display: flex; align-items: center; gap: 12px">
+<label for="maxs" style="flex: 1">Max concurrent sessions</label>
+<div style="display: flex; align-items: center; border: 1px solid #2C343F; border-radius: 6px; overflow: hidden">
+<button type="button" onClick="{{dec}}" aria-label="Fewer sessions" style="width: 32px; height: 32px; border: 0; background: #1B2230; color: #E6EAF0; font: inherit; font-size: 16px; cursor: pointer">−</button>
+<input id="maxs" type="text" value="{{maxS}}" readonly="readonly" style="width: 40px; height: 32px; border: 0; background: #0B0E12; color: #E6EAF0; text-align: center; font: inherit; font-weight: 600">
+<button type="button" onClick="{{inc}}" aria-label="More sessions" style="width: 32px; height: 32px; border: 0; background: #1B2230; color: #E6EAF0; font: inherit; font-size: 16px; cursor: pointer">+</button>
+</div>
+</div>
+<div style="display: flex; gap: 8px">
+<sc-for list="{{slots}}" as="s" hint-placeholder-count="5">
+<div style="{{s.style}}"><dc-import name="Avatar" agent="{{s.id}}" status="static" size="40" hint-size="40px,40px"></dc-import><span style="font-size: 11px; font-weight: 600">{{s.name}}</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: #7D8794">slot {{s.n}}</span></div>
+</sc-for>
+</div>
+<dl style="margin: 0; display: grid; grid-template-columns: 150px 1fr; row-gap: 8px; font-size: 12.5px">
+<dt style="color: #8B95A3">Worktree root</dt><dd style="margin: 0; font-family: 'JetBrains Mono', monospace; color: #C2CAD4">~/worktrees/xenon</dd>
+<dt style="color: #8B95A3">Branch pattern</dt><dd style="margin: 0; font-family: 'JetBrains Mono', monospace; color: #C2CAD4">xenon/{ref}-{slug}</dd>
+<dt style="color: #8B95A3">Default base branch</dt><dd style="margin: 0; font-family: 'JetBrains Mono', monospace; color: #C2CAD4">development</dd>
+</dl>
+</article>
+<article style="border: 1px solid #1E242C; border-radius: 12px; background: #11151B; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 2px"><h2 style="margin: 0; font-size: 15px; font-weight: 600">Appearance &amp; sync</h2><span style="font-size: 12px; color: #8B95A3">The terminal stays dark in both themes.</span></div>
+<div style="display: flex; align-items: center; gap: 12px">
+<span style="flex: 1">Theme</span>
+<div role="group" aria-label="Theme" style="display: flex; border: 1px solid #2C343F; border-radius: 6px; overflow: hidden">
+<sc-for list="{{themes}}" as="t" hint-placeholder-count="3"><button type="button" aria-pressed="{{t.pressed}}" onClick="{{t.pick}}" style="{{t.style}}">{{t.label}}</button></sc-for>
+</div>
+</div>
+<div style="display: flex; align-items: center; gap: 12px"><span style="flex: 1">Auto-sync with Plane</span><span style="font-family: 'JetBrains Mono', monospace; color: #C2CAD4">off · manual Sync (S)</span></div>
+<div style="display: flex; align-items: center; gap: 12px"><span style="flex: 1">Desktop notification when an agent needs you</span><span style="color: #9BE3BF">On</span></div>
+<div style="display: flex; align-items: center; gap: 12px"><span style="flex: 1">Keyboard shortcuts</span><a href="#">View all (?)</a></div>
+</article>
+</section>
+
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var self = this;
+    var S = this.state || {};
+    var maxS = S.maxS || 5;
+    var theme = S.theme || 'Dark';
+    function pill(ok) {
+      return {
+        pill: 'display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border-radius: 12px; font-size: 11.5px; font-weight: 600; background: ' + (ok ? '#1C3B2C; color: #9BE3BF' : '#3A1818; color: #FFB4B2'),
+        dot: 'width: 7px; height: 7px; border-radius: 4px; background: ' + (ok ? '#3FB27F' : '#F0605D'),
+        state: ok ? 'OK' : 'Error'
+      };
+    }
+    function conn(name, mono, sub, ok, rows, action, logoBg, logoFg) {
+      var p = pill(ok);
+      return {
+        name: name, mono: mono, sub: sub, rows: rows, action: action, pill: p.pill, dot: p.dot, state: p.state,
+        logo: 'width: 34px; height: 34px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; background: ' + logoBg + '; color: ' + logoFg,
+        card: 'border: 1px solid ' + (ok ? '#1E242C' : '#5A2626') + '; border-radius: 12px; background: #11151B; padding: 16px; display: flex; flex-direction: column; gap: 12px'
+      };
+    }
+    function chk(label, ok, warn) {
+      var c = ok ? ['#1C3B2C', '#9BE3BF', '✓ '] : warn ? ['#2A250D', '#EAD776', '! '] : ['#3A1818', '#FFB4B2', '✕ '];
+      return { label: c[2] + label, style: 'display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 11px; font-size: 11px; font-weight: 500; white-space: nowrap; background: ' + c[0] + '; color: ' + c[1] };
+    }
+    function proj(label, color, stack, path, gitea, checks) {
+      return { label: label, stack: stack, path: path, gitea: gitea, checks: checks, dot: 'width: 8px; height: 8px; border-radius: 4px; background: ' + color };
+    }
+    var crew = [['he', 'Helium'], ['ne', 'Neon'], ['ar', 'Argon'], ['kr', 'Krypton'], ['rn', 'Radon']];
+    return {
+      conns: [
+        conn('Plane', 'P', 'Project: Frontend Work', true, [{ k: 'Account', v: 'dev@yourcompany' }, { k: 'Workspace', v: 'your-workspace' }, { k: 'Reachable', v: '142 ms' }], 'Change project', '#1E3A5F', '#93C5FD'),
+        conn('Gitea', 'G', 'Token for PRs and pushes', true, [{ k: 'Host', v: 'gitea.local' }, { k: 'Token', v: 'xen-•••• works' }, { k: 'Scopes', v: 'repo, write:pr' }], 'Replace token', '#1C3B2C', '#9BE3BF'),
+        conn('Claude Code', 'C', 'CLI used for agent sessions', false, [{ k: 'CLI', v: 'claude 2.x found' }, { k: 'Login', v: 'session expired' }, { k: 'Fix', v: 'run claude login' }], 'Open login help', '#2A2245', '#C9B8FF')
+      ],
+      projects: [
+        proj('NHCS_ESS_MSS', '#2DD4BF', 'React + Vite · employee/manager self-service', '~/code/NHCS_ESS_MSS', 'hc/NHCS_ESS_MSS', [chk('repo', true), chk('label', true), chk('gitea', true)]),
+        proj('NHCS_Frontend', '#A78BFA', 'Nuxt 2 · core HR admin', '~/code/NHCS_Frontend', 'hc/NHCS_Frontend', [chk('repo', true), chk('label', true), chk('gitea', true)]),
+        proj('Athenix_Frontend', '#F472B6', 'Nuxt 3 · learning & knowledge', '~/code/Athenix_Frontend', 'hc/Athenix_Frontend', [chk('repo', true), chk('label', true), chk('gitea', true)]),
+        proj('klip-frontend', '#A3E635', 'React 19 + Vite', '~/code/klip-frontend', 'hc/klip-frontend', [chk('repo', true), chk('label missing', false, true), chk('gitea', true)]),
+        proj('HCPlus Mobile', '#7DD3FC', 'Flutter', '~/code/hcplus_mobile', 'hc/hcplus_mobile', [chk('repo', true), chk('label', true), chk('gitea', true)])
+      ],
+      maxS: String(maxS),
+      dec: function () { self.setState({ maxS: Math.max(1, maxS - 1) }); },
+      inc: function () { self.setState({ maxS: Math.min(5, maxS + 1) }); },
+      slots: crew.map(function (c, i) {
+        var on = i < maxS;
+        return { id: c[0], name: c[1], n: String(i + 1), style: 'flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border-radius: 10px; background: #0F1318; border: 1px solid #1B2028;' + (on ? '' : ' opacity: 0.35') };
+      }),
+      themes: ['Dark', 'Light', 'System'].map(function (t) {
+        var on = theme === t;
+        return { label: t, pressed: on ? 'true' : 'false', pick: function () { self.setState({ theme: t }); }, style: 'height: 30px; padding: 0 12px; border: 0; font: inherit; font-size: 12px; cursor: pointer; background: ' + (on ? '#2A3240' : '#0F1318') + '; color: ' + (on ? '#E6EAF0' : '#AEB7C2') };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

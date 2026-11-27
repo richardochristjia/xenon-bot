@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Empty, loading and error states</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E1116}
+a{color:#9CC2FF}a:hover{color:#C7DCFF}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes breathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.04,0.96)}}
+@keyframes zz{0%{opacity:0;transform:translate(0,0)}40%{opacity:1}100%{opacity:0;transform:translate(10px,-18px)}}
+@keyframes orbit{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes shimmer{0%{background-position:-240px 0}100%{background-position:240px 0}}
+@keyframes eyeblink{0%,90%,100%{transform:scaleY(1)}94%{transform:scaleY(0.12)}}
+.st-working{animation:bob 0.7s ease-in-out infinite}
+.st-idle{animation:breathe 3.4s ease-in-out infinite;transform-origin:50% 100%}
+@keyframes sway{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-4px) rotate(2deg)}}
+.st-waiting{animation:sway 1.6s ease-in-out infinite;transform-origin:50% 100%}
+.zz{animation:zz 2.4s ease-out infinite}
+.spin{animation:orbit 3.2s linear infinite}
+.spinfast{animation:orbit 0.9s linear infinite}
+.eyeblink{animation:eyeblink 4.2s ease-in-out infinite;transform-origin:50% 50%}
+.sk{background:linear-gradient(90deg,#171C24 0%,#232A35 50%,#171C24 100%);background-size:480px 100%;animation:shimmer 1.4s linear infinite;border-radius:4px}
+</style>
+</helmet>
+<div style="width: 1440px; height: 1680px; box-sizing: border-box; padding: 40px; background: #0E1116; color: #E6EAF0; font-family: Inter, system-ui, sans-serif; font-size: 13px; display: flex; flex-direction: column; gap: 24px">
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.01em">States: empty, loading and errors</h1>
+<p style="margin: 0; color: #9AA3AF; font-size: 14px">Every state keeps the rail and header. Errors never block the rest of the app; stale data stays visible with a clear label.</p>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px">
+
+<article style="border: 1px solid #1E242C; border-radius: 16px; background: #131820; padding: 18px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: baseline; gap: 8px"><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #7D8794">S1</span><h2 style="margin: 0; font-size: 15px; font-weight: 600">First run · never synced</h2></div>
+<div style="height: 230px; border-radius: 12px; background: #0B0E12; border: 1px solid #1B2028; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px">
+<div style="display: flex; gap: 4px">
+<dc-import name="Avatar" agent="he" status="idle" size="44" hint-size="44px,44px"></dc-import>
+<dc-import name="Avatar" agent="ne" status="idle" size="44" hint-size="44px,44px"></dc-import>
+<dc-import name="Avatar" agent="ar" status="idle" size="44" hint-size="44px,44px"></dc-import>
+<dc-import name="Avatar" agent="kr" status="idle" size="44" hint-size="44px,44px"></dc-import>
+<dc-import name="Avatar" agent="rn" status="idle" size="44" hint-size="44px,44px"></dc-import>
+</div>
+<span style="font-size: 16px; font-weight: 600">Your crew is ready</span>
+<span style="color: #8B95A3; font-size: 12.5px">Sync Frontend Work to pull open tickets.</span>
+<button type="button" style="height: 34px; padding: 0 14px; border-radius: 6px; border: 1px solid #2C343F; background: #1B2230; color: #E6EAF0; font: inherit; font-weight: 600; cursor: pointer">Sync now <kbd style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #8B95A3">S</kbd></button>
+</div>
+<p style="margin: 0; color: #9AA3AF; font-size: 12.5px; line-height: 1.5">Agents page and Queue. Shown until the first successful sync. Crew sleeps; no "Needs you" list.</p>
+</article>
+
+<article style="border: 1px solid #1E242C; border-radius: 16px; background: #131820; padding: 18px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: baseline; gap: 8px"><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #7D8794">S2</span><h2 style="margin: 0; font-size: 15px; font-weight: 600">No open tickets</h2></div>
+<div style="height: 230px; border-radius: 12px; background: #0B0E12; border: 1px solid #1B2028; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px">
+<dc-import name="Avatar" agent="xe" status="idle" size="64" hint-size="64px,64px"></dc-import>
+<span style="font-size: 16px; font-weight: 600">Frontend Work is all clear</span>
+<span style="color: #8B95A3; font-size: 12.5px">No open tickets in Plane · synced 2m ago</span>
+<a href="#" style="font-size: 12.5px">Sync again</a>
+</div>
+<p style="margin: 0; color: #9AA3AF; font-size: 12.5px; line-height: 1.5">Sync succeeded with zero open tickets. Done tickets stay reachable via the Queue's milestone filter.</p>
+</article>
+
+<article style="border: 1px solid #1E242C; border-radius: 16px; background: #131820; padding: 18px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: baseline; gap: 8px"><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #7D8794">S3</span><h2 style="margin: 0; font-size: 15px; font-weight: 600">Syncing</h2></div>
+<div style="height: 230px; border-radius: 12px; background: #0B0E12; border: 1px solid #1B2028; padding: 14px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 10px">
+<span style="color: #8B95A3; font-size: 12px; flex: 1">Pulling from Plane…</span>
+<span style="display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: 6px; border: 1px solid #2C343F; background: #1B2230; font-size: 12px"><svg class="spinfast" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#9CC2FF" stroke-width="2.4" aria-hidden="true"><path d="M20 12a8 8 0 1 1-8-8"/></svg>Syncing 7 / 9</span>
+</div>
+<div style="height: 3px; border-radius: 2px; background: #1E242C; overflow: hidden"><div style="width: 78%; height: 100%; background: #5B9DFF"></div></div>
+<div style="display: flex; flex-direction: column; gap: 12px; padding-top: 4px">
+<div style="display: flex; gap: 10px; align-items: center"><span class="sk" style="width: 32px; height: 32px; border-radius: 9px"></span><div style="flex: 1; display: flex; flex-direction: column; gap: 6px"><span class="sk" style="width: 70%; height: 10px"></span><span class="sk" style="width: 45%; height: 8px"></span></div></div>
+<div style="display: flex; gap: 10px; align-items: center"><span class="sk" style="width: 32px; height: 32px; border-radius: 9px"></span><div style="flex: 1; display: flex; flex-direction: column; gap: 6px"><span class="sk" style="width: 60%; height: 10px"></span><span class="sk" style="width: 38%; height: 8px"></span></div></div>
+<div style="display: flex; gap: 10px; align-items: center"><span class="sk" style="width: 32px; height: 32px; border-radius: 9px"></span><div style="flex: 1; display: flex; flex-direction: column; gap: 6px"><span class="sk" style="width: 66%; height: 10px"></span><span class="sk" style="width: 50%; height: 8px"></span></div></div>
+</div>
+</div>
+<p style="margin: 0; color: #9AA3AF; font-size: 12.5px; line-height: 1.5">Sync button shows progress. Existing rows stay; skeletons only on first load. Sync is disabled while running.</p>
+</article>
+
+<article style="border: 1px solid #1E242C; border-radius: 16px; background: #131820; padding: 18px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: baseline; gap: 8px"><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #7D8794">S4</span><h2 style="margin: 0; font-size: 15px; font-weight: 600">Sync failed</h2></div>
+<div style="height: 230px; border-radius: 12px; background: #0B0E12; border: 1px solid #1B2028; padding: 14px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px">
+<div role="alert" style="display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 8px; background: #2A1515; border: 1px solid #5A2626">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FF8A87" stroke-width="2" aria-hidden="true" style="flex: none; margin-top: 1px"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16v.01"/></svg>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600; color: #FFB4B2">Couldn't reach Plane</span><span style="font-size: 12px; color: #D9A3A1">Timed out after 10s. Showing data from 14 min ago.</span></div>
+<button type="button" style="height: 28px; padding: 0 10px; border-radius: 6px; border: 1px solid #6B2E2E; background: transparent; color: #FFB4B2; font: inherit; font-size: 12px; cursor: pointer">Retry</button>
+</div>
+<div role="alert" style="display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 8px; background: #2A1515; border: 1px solid #5A2626">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FF8A87" stroke-width="2" aria-hidden="true" style="flex: none; margin-top: 1px"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600; color: #FFB4B2">Plane rejected the token (401)</span><span style="font-size: 12px; color: #D9A3A1">Sign in again to keep syncing.</span></div>
+<a href="Settings.dc.html" style="height: 28px; padding: 0 10px; border-radius: 6px; border: 1px solid #6B2E2E; color: #FFB4B2; font-size: 12px; text-decoration: none; display: inline-flex; align-items: center">Reconnect</a>
+</div>
+<span style="font-size: 11.5px; color: #7D8794; font-family: 'JetBrains Mono', monospace">header: "Sync failed · 14m stale" in red text</span>
+</div>
+<p style="margin: 0; color: #9AA3AF; font-size: 12.5px; line-height: 1.5">Banner sits under the header on Agents and Queue. Network error → Retry; auth error → Reconnect in Settings.</p>
+</article>
+
+<article style="border: 1px solid #1E242C; border-radius: 16px; background: #131820; padding: 18px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: baseline; gap: 8px"><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #7D8794">S5</span><h2 style="margin: 0; font-size: 15px; font-weight: 600">Plane check warning</h2></div>
+<div style="height: 230px; border-radius: 12px; background: #0B0E12; border: 1px solid #1B2028; padding: 14px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; align-items: flex-end">
+<span style="display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 6px; background: #221F0C; border: 1px solid #4D4515; color: #EAD776; font-size: 12px; font-weight: 500"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 3l10 18H2L12 3zM12 10v5M12 18v.5"/></svg>Plane check · 1 issue</span>
+<div style="width: 300px; border-radius: 10px; background: #151A21; border: 1px solid #262D37; padding: 12px; display: flex; flex-direction: column; gap: 8px; align-self: flex-end">
+<span style="font-weight: 600; font-size: 12.5px">Label missing in Frontend Work</span>
+<span style="font-size: 12px; color: #AEB7C2; line-height: 1.5"><b style="font-family: 'JetBrains Mono', monospace">klip-frontend</b> is registered here but not found in Plane. Tickets for it can't be routed.</span>
+<div style="display: flex; gap: 8px"><a href="#" style="font-size: 12px">Create in Plane ↗</a><a href="Settings.dc.html" style="font-size: 12px">Edit project</a></div>
+</div>
+</div>
+<p style="margin: 0; color: #9AA3AF; font-size: 12.5px; line-height: 1.5">Yellow + triangle, never amber: amber stays reserved for "waiting on you". Runs after every sync.</p>
+</article>
+
+<article style="border: 1px solid #1E242C; border-radius: 16px; background: #131820; padding: 18px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: baseline; gap: 8px"><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #7D8794">S6</span><h2 style="margin: 0; font-size: 15px; font-weight: 600">Drafting in progress</h2></div>
+<div style="height: 230px; border-radius: 12px; background: #0B0E12; border: 1px solid #1B2028; padding: 14px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 10px">
+<dc-import name="Avatar" agent="xe" status="working" size="40" hint-size="40px,40px"></dc-import>
+<div style="display: flex; flex-direction: column; gap: 1px"><span style="font-weight: 600">Xenon is drafting</span><span style="font-size: 12px; color: #8B95A3">FRONTENDWO-21 · NHCS_ESS_MSS</span></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px">
+<span style="color: #9BE3BF">✓ Read the ticket</span>
+<span style="color: #9CC2FF; font-family: 'JetBrains Mono', monospace">◌ Scanning repo · src/pages/attendance/…</span>
+<span style="color: #6F7986">○ Write the prompt</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 7px"><span class="sk" style="width: 90%; height: 9px"></span><span class="sk" style="width: 76%; height: 9px"></span><span class="sk" style="width: 84%; height: 9px"></span><span class="sk" style="width: 52%; height: 9px"></span></div>
+</div>
+<p style="margin: 0; color: #9AA3AF; font-size: 12.5px; line-height: 1.5">Skeleton draft card on the Ticket page; Approve is disabled until the draft lands. Steps update live.</p>
+</article>
+
+<article style="border: 1px solid #1E242C; border-radius: 16px; background: #131820; padding: 18px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: baseline; gap: 8px"><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #7D8794">S7</span><h2 style="margin: 0; font-size: 15px; font-weight: 600">Session failed</h2></div>
+<div style="height: 230px; border-radius: 12px; background: #0B0E12; border: 1px solid #5A2626; padding: 14px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 10px">
+<dc-import name="Avatar" agent="ar" status="idle" size="40" hint-size="40px,40px"></dc-import>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 1px"><span style="font-weight: 600">Argon · FRONTENDWO-7</span><span style="font-size: 12px; color: #FFB4B2">Failed · ended without a PR · exit 1</span></div>
+<span style="display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 11px; background: #3A1818; color: #FFB4B2; font-size: 11px; font-weight: 600">✕ Failed</span>
+</div>
+<div style="flex: 1; border-radius: 8px; background: #07090C; padding: 8px 10px; font-family: 'JetBrains Mono', monospace; font-size: 11.5px; line-height: 1.55; color: #8B95A3">
+<div>● Bash(bun test)</div><div style="color: #FF8A87">  ⎿ ✗ 3 failed · ReportViewer.print.test.tsx</div><div style="color: #FF8A87">Error: context window exceeded</div>
+</div>
+<div style="display: flex; gap: 8px">
+<button type="button" style="height: 30px; padding: 0 12px; border-radius: 6px; border: 0; background: #E6EAF0; color: #0E1116; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer">Restart session</button>
+<button type="button" style="height: 30px; padding: 0 12px; border-radius: 6px; border: 1px solid #2C343F; background: #1B2230; color: #E6EAF0; font: inherit; font-size: 12px; cursor: pointer">Open terminal history</button>
+</div>
+</div>
+<p style="margin: 0; color: #9AA3AF; font-size: 12.5px; line-height: 1.5">Red is for failure only. Restart reuses the worktree and approved prompt; the slot frees when the session ends.</p>
+</article>
+
+<article style="border: 1px solid #1E242C; border-radius: 16px; background: #131820; padding: 18px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: baseline; gap: 8px"><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #7D8794">S8</span><h2 style="margin: 0; font-size: 15px; font-weight: 600">Plane write-back failed</h2></div>
+<div style="height: 230px; border-radius: 12px; background: #0B0E12; border: 1px solid #1B2028; padding: 14px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px">
+<div style="display: flex; gap: 8px"><span style="color: #7FD1A8">✓</span><span style="flex: 1">State → In Progress</span><span style="font-family: 'JetBrains Mono', monospace; color: #7D8794">10:02</span></div>
+<div style="display: flex; gap: 8px; align-items: center; padding: 8px; border-radius: 6px; background: #2A1515"><span style="color: #FF8A87">✕</span><span style="flex: 1; color: #FFB4B2">Comment: plan ready · 502</span><button type="button" style="height: 24px; padding: 0 8px; border-radius: 4px; border: 1px solid #6B2E2E; background: transparent; color: #FFB4B2; font: inherit; font-size: 11.5px; cursor: pointer">Retry</button></div>
+</div>
+<div role="status" style="margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: #1B2230; border: 1px solid #2C343F; box-shadow: 0 10px 24px rgba(0,0,0,0.4)">
+<span style="width: 8px; height: 8px; border-radius: 4px; background: #F0605D"></span>
+<span style="flex: 1; font-size: 12px">Couldn't post to Plane on FRONTENDWO-15. The session keeps running.</span>
+<a href="#" style="font-size: 12px">Retry</a>
+</div>
+</div>
+<p style="margin: 0; color: #9AA3AF; font-size: 12.5px; line-height: 1.5">Non-blocking: a toast plus a red row in the session's Plane log, and a notification. Auto-retries once.</p>
+</article>
+
+<article style="border: 1px solid #1E242C; border-radius: 16px; background: #131820; padding: 18px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: baseline; gap: 8px"><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #7D8794">S9</span><h2 style="margin: 0; font-size: 15px; font-weight: 600">Reconnecting after reload</h2></div>
+<div style="height: 230px; border-radius: 12px; background: #07090C; border: 1px solid #1B2028; position: relative; overflow: hidden">
+<div style="padding: 12px 14px; font-family: 'JetBrains Mono', monospace; font-size: 11.5px; line-height: 1.6; color: #3A4350">
+<div>● Edit(src/report/ReportViewer.tsx)</div><div>  ⎿ +31 −9</div><div>● Bash(bun test)</div><div>  ⎿ ✓ 182 passed</div><div>◌ ThemeToggle.test.tsx</div>
+</div>
+<div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: rgba(7,9,12,0.65)">
+<svg class="spinfast" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#9CC2FF" stroke-width="2.4" aria-hidden="true"><path d="M20 12a8 8 0 1 1-8-8"/></svg>
+<span style="font-weight: 600">Reconnecting…</span>
+<span style="font-size: 12px; color: #8B95A3">Restoring terminal history</span>
+</div>
+</div>
+<p style="margin: 0; color: #9AA3AF; font-size: 12.5px; line-height: 1.5">The PTY lives on the server. On reattach, replay the scrollback, then show "Reattached · 1,204 lines restored" for 3s.</p>
+</article>
+
+</div>
+
+<article style="border: 1px solid #1E242C; border-radius: 16px; background: #131820; padding: 18px; display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 24px; align-items: center">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: baseline; gap: 8px"><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #7D8794">S10</span><h2 style="margin: 0; font-size: 15px; font-weight: 600">All 5 slots busy, tickets queued</h2></div>
+<p style="margin: 0; color: #9AA3AF; font-size: 12.5px; line-height: 1.5">Approving still works: the ticket becomes "Queued (position n)" and starts on the next free agent. The approve button tells you before you press it.</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 12px; background: #0B0E12; border: 1px solid #1B2028">
+<div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap">
+<div style="display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 12px; border: 1px solid #262D37; border-radius: 6px">
+<div style="display: flex; gap: 3px" aria-hidden="true"><span style="width: 8px; height: 16px; border-radius: 2px; background: #5B9DFF"></span><span style="width: 8px; height: 16px; border-radius: 2px; background: #5B9DFF"></span><span style="width: 8px; height: 16px; border-radius: 2px; background: #F5A524"></span><span style="width: 8px; height: 16px; border-radius: 2px; background: #5B9DFF"></span><span style="width: 8px; height: 16px; border-radius: 2px; background: #5B9DFF"></span></div>
+<span><b>5 / 5</b> <span style="color: #8B95A3">running · 2 queued</span></span>
+</div>
+<div style="display: flex; gap: 2px">
+<dc-import name="Avatar" agent="he" status="working" size="40" hint-size="40px,40px"></dc-import>
+<dc-import name="Avatar" agent="ne" status="working" size="40" hint-size="40px,40px"></dc-import>
+<dc-import name="Avatar" agent="ar" status="waiting" size="40" hint-size="40px,40px"></dc-import>
+<dc-import name="Avatar" agent="kr" status="working" size="40" hint-size="40px,40px"></dc-import>
+<dc-import name="Avatar" agent="rn" status="working" size="40" hint-size="40px,40px"></dc-import>
+</div>
+<div style="flex: 1"></div>
+<span style="display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: 8px; background: #F5A524; color: #1A1204; font-weight: 700; font-size: 12.5px">Approve and queue · position 3</span>
+</div>
+<div style="display: grid; grid-template-columns: 120px minmax(0, 1fr) 180px; gap: 12px; align-items: center; padding: 8px 4px; border-top: 1px solid #1B2028; font-size: 12.5px">
+<span style="font-family: 'JetBrains Mono', monospace; color: #AEB7C2">FRONTENDWO-12</span><span>Leave request form allows end date before start date</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border-radius: 12px; background: #1E242C; color: #C2CAD4; font-size: 11.5px; justify-self: start"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Queued · position 1</span>
+</div>
+<div style="display: grid; grid-template-columns: 120px minmax(0, 1fr) 180px; gap: 12px; align-items: center; padding: 8px 4px; border-top: 1px solid #1B2028; font-size: 12.5px">
+<span style="font-family: 'JetBrains Mono', monospace; color: #AEB7C2">FRONTENDWO-21</span><span>Attendance summary export</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border-radius: 12px; background: #1E242C; color: #C2CAD4; font-size: 11.5px; justify-self: start"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Queued · position 2</span>
+</div>
+</div>
+</article>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1680}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
