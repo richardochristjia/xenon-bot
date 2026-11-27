@@ -45,6 +45,8 @@ export async function writeWorkflow(wt: string, base: string, ref: string) {
 
 export class Sessions {
   private live = new Map<string, RunHandle>();
+  /** refs between the capacity check and their sessions row (worktree prep is async) */
+  private starting = new Set<string>();
   /** pty output listeners (Lavish URL detection); set by server wiring */
   onOutput = new Set<(sid: string, data: string) => void>();
   /** awaited before an exit is judged failed, so a PR created just before exit is seen */
@@ -55,7 +57,7 @@ export class Sessions {
     private prepare: (p: Project, ref: string) => Promise<string> = (p, ref) => ensureWorktree(cfg, p, ref),
   ) {}
 
-  private running = () => (this.db.prepare(`SELECT COUNT(*) n FROM sessions WHERE status IN ${RUNNING}`).get() as any).n as number;
+  private running = () => (this.db.prepare(`SELECT COUNT(*) n FROM sessions WHERE status IN ${RUNNING}`).get() as any).n as number + this.starting.size;
   private project = (labels: string) => this.cfg.projects.find((p) => (JSON.parse(labels) as string[]).includes(p.planeLabel));
 
   async approve(ref: string): Promise<Res> {
@@ -66,6 +68,7 @@ export class Sessions {
     const reason = this.sync.draftBlockReason();
     if (reason) return { status: 409, body: { error: reason } };
     if (t.queue_position) return { status: 200, body: { queuePosition: t.queue_position } };
+    if (this.starting.has(ref)) return { status: 409, body: { error: "already starting" } };
     audit(this.db, "owner", "approve", ref);
     if (this.running() >= this.cfg.maxConcurrent) {
       const n = (this.db.prepare("SELECT COUNT(*) n FROM tickets WHERE queue_position IS NOT NULL").get() as any).n + 1;
@@ -81,18 +84,21 @@ export class Sessions {
   }
 
   private async start(ref: string): Promise<string> {
-    const t = this.db.prepare("SELECT labels FROM tickets WHERE ref = ?").get(ref) as any;
-    const p = this.project(t.labels);
-    if (!p) throw new Blocked("ticket has no registered label");
-    const wt = await this.prepare(p, ref);
-    await syncWorktree(wt, p.baseBranch);
-    await writeWorkflow(wt, p.baseBranch, ref);
-    // a Plane failure is logged and retried by Writeback; it must not delay or fail the session
-    void (async () => {
-      await this.wb.write(ref, "state", { state: "In Progress" });
-      await this.wb.write(ref, "comment", { text: `xenon: started on branch prefix \`xenon/${ref}/\`` });
-    })();
-    return this.launch(ref, wt);
+    this.starting.add(ref);
+    try {
+      const t = this.db.prepare("SELECT labels FROM tickets WHERE ref = ?").get(ref) as any;
+      const p = this.project(t.labels);
+      if (!p) throw new Blocked("ticket has no registered label");
+      const wt = await this.prepare(p, ref);
+      await syncWorktree(wt, p.baseBranch);
+      await writeWorkflow(wt, p.baseBranch, ref);
+      // a Plane failure is logged and retried by Writeback; it must not delay or fail the session
+      void (async () => {
+        await this.wb.write(ref, "state", { state: "In Progress" });
+        await this.wb.write(ref, "comment", { text: `xenon: started on branch prefix \`xenon/${ref}/\`` });
+      })();
+      return this.launch(ref, wt);
+    } finally { this.starting.delete(ref); }
   }
 
   private launch(ref: string, wt: string, resumeSid?: string): string {
