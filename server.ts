@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { parse } from "node:url";
 import next from "next";
 import { WebSocketServer } from "ws";
-import { bindGuard, expandHome, loadConfig, loadEnv } from "./src/server/config.ts";
+import { bindGuard, loadConfig, loadEnv } from "./src/server/config.ts";
 import { openDb } from "./src/server/db.ts";
 import { Auth, clientIp } from "./src/server/auth.ts";
 import { EventBus } from "./src/server/events.ts";
@@ -50,7 +50,6 @@ sessions.onOutput.add((sid, data) => void detectors.onOutput(sid, data).catch(()
 sessions.beforeEnd = (ref) => gitea.check(ref);
 const api = new Api(db, cfg, bus, sync, gitea, notes, { giteaToken: !!env.giteaToken, claudeToken: !!env.claudeOauthToken });
 if (!fixtureMode) { sync.startAutoSync(); detectors.start(); gitea.start(); }
-void expandHome; // used by later phases (worktreeRoot, repoPath)
 
 const app = next({ dev, hostname: cfg.host, port: cfg.port });
 await app.prepare();
@@ -72,6 +71,8 @@ async function readBody(req: IncomingMessage): Promise<any> {
   for await (const c of req) { s += c; if (s.length > 64 * 1024) throw new Error("body too large"); }
   try { return s ? JSON.parse(s) : {}; } catch { return {}; }
 }
+
+const bodyOf = (req: IncomingMessage) => (req.method === "GET" ? {} : readJson(req));
 
 const server = createServer(async (req, res) => {
   const url = parse(req.url ?? "/", true);
@@ -102,12 +103,12 @@ const server = createServer(async (req, res) => {
       if (r) return json(res, r.status, r.body);
     }
     if (path.startsWith("/api/") && !fixture) {
-      const r = await api.handle(req.method ?? "GET", path, req.method === "GET" ? {} : await readJson(req));
+      const r = await api.handle(req.method ?? "GET", path, await bodyOf(req));
       if (r) return json(res, r.status, r.body);
     }
     if (path === "/api/plane-check") return json(res, 200, { check: sync.lastCheck(), blocked: sync.draftBlockReason() });
     if (path.startsWith("/api/tickets/")) {
-      const r = await tickets.handle(req.method ?? "GET", path, req.method === "GET" ? {} : await readJson(req));
+      const r = await tickets.handle(req.method ?? "GET", path, await bodyOf(req));
       if (r) return json(res, r.status, r.body);
     }
     const retry = path.match(/^\/api\/writebacks\/(\d+)\/retry$/);
@@ -121,7 +122,7 @@ const server = createServer(async (req, res) => {
       return json(res, hooks.handle(hook[1], Array.isArray(token) ? token[0] : token, await readJson(req)), {});
     }
     if (path.startsWith("/api/sessions/")) {
-      const r = await sessions.handle(req.method ?? "GET", path, req.method === "GET" ? {} : await readJson(req));
+      const r = await sessions.handle(req.method ?? "GET", path, await bodyOf(req));
       if (r) return json(res, r.status, r.body);
     }
     if (path === "/api/state") return json(res, 200, { ...(fixture?.state() ?? api.state()), me: auth.session(req)?.displayName });

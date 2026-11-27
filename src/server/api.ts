@@ -50,7 +50,7 @@ export class Api {
         id: s.id, ticketRef: s.ref, slot: s.slot, status: s.status, currentTool: s.current_tool,
         lastOutputLine: this.previews.get(s.id) ?? "", worktreePath: s.worktree, startedAt: s.started_at, endedAt: s.ended_at,
       })),
-      projects: this.cfg.projects.map((p) => ({ ...p, health: this.health(p) })),
+      projects: this.projects(),
       connections: { planeCheck: this.sync.lastCheck(), planeBlocked: this.sync.draftBlockReason(), gitea: this.conn.giteaToken, claude: this.conn.claudeToken },
       notifications: this.notes.list(),
       unread: this.notes.unread(),
@@ -58,6 +58,8 @@ export class Api {
       lastSync: this.setting("last_sync") ?? null,
     };
   }
+
+  private projects() { return this.cfg.projects.map((p) => ({ ...p, health: this.health(p) })); }
 
   private health(p: Config["projects"][number]) {
     return { repoFound: existsSync(expandHome(p.repoPath)), labelInPlane: !this.sync.lastCheck()?.missingLabels.includes(p.planeLabel) };
@@ -87,7 +89,7 @@ export class Api {
     if (s && method === "GET") { const r = this.session(s[1]); return r ? ok(r) : { status: 404, body: { error: "not_found" } }; }
     const rt = path.match(/^\/api\/tickets\/([^/]+)\/retarget$/);
     if (rt && method === "POST") return this.gitea.retarget(rt[1]);
-    if (path === "/api/projects" && method === "GET") return ok({ projects: this.cfg.projects.map((p) => ({ ...p, health: this.health(p) })) });
+    if (path === "/api/projects" && method === "GET") return ok({ projects: this.projects() });
     if (path === "/api/checks" && method === "POST") {
       return ok({ projects: this.cfg.projects.map((p) => ({ planeLabel: p.planeLabel, ...this.health(p) })), giteaReachable: await this.gitea.reachable(), planeCheck: this.sync.lastCheck(), claude: await this.claude() });
     }
