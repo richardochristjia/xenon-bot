@@ -1,0 +1,18 @@
+# Copy to /etc/systemd/system/xenon.service, adjust User and paths, then:
+#   systemctl daemon-reload && systemctl enable --now xenon
+[Unit]
+Description=xenon-bot
+After=network-online.target
+
+[Service]
+User=xenon
+WorkingDirectory=/opt/xenon-bot
+# Secrets only (GITEA_TOKEN, CLAUDE_CODE_OAUTH_TOKEN, XENON_COOKIE_SECRET); never set XENON_FIXTURE or ANTHROPIC_API_KEY
+EnvironmentFile=/opt/xenon-bot/.env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/npm start
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

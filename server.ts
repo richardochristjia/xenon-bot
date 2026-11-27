@@ -23,6 +23,7 @@ import { Gitea } from "./src/server/gitea.ts";
 import { Notifications } from "./src/server/notifications.ts";
 import { Api } from "./src/server/api.ts";
 
+try { process.loadEnvFile(); } catch { /* no .env */ }
 const cfg = loadConfig();
 const guard = bindGuard(cfg);
 if (guard) { console.error(guard); process.exit(2); }

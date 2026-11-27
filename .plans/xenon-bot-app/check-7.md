@@ -1,0 +1,2 @@
+- Plan says `xenon doctor` checks the Playwright chromium and Plane auth; code: `Plane` wrapper has no auth call (src/server/plane.ts) and `.env` is never loaded (server.ts), so doctor and server both call `process.loadEnvFile()`; plane auth user id is matched loosely in the JSON (shape unverified, risk noted).
+- Plan assumes a built app for the service; `next build` fails in this env, so the unit runs `npm start` (tsx server.ts, which builds nothing) and README says to run `npm run build` on the server.

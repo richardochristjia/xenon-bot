@@ -44,9 +44,9 @@
 - [x] States S1–S10 per `States.dc.html` and keyboard shortcuts per HANDOFF §9
 
 ## Server readiness
-- [ ] `src/server/doctor.ts` + `bin/xenon.ts` (`xenon doctor`) with OK/FAIL lines and fix hints
-- [ ] `deploy/xenon.service` and `deploy/nginx.example.conf` (app + `lavish.<domain>`, WebSocket upgrade, behind the login)
-- [ ] `README.md`: laptop run, server setup steps, config and `.env` reference
+- [x] `src/server/doctor.ts` + `bin/xenon.ts` (`xenon doctor`) with OK/FAIL lines and fix hints
+- [x] `deploy/xenon.service` and `deploy/nginx.example.conf` (app + `lavish.<domain>`, WebSocket upgrade, behind the login)
+- [x] `README.md`: laptop run, server setup steps, config and `.env` reference
 
 ## Verification
 - [ ] AC1: Sync ordering (waiting, running, priority, updated_at)
