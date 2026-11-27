@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>xenon-bot Session, direction A</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E1116}
+a{color:#9CC2FF}a:hover{color:#C7DCFF}
+</style>
+</helmet>
+<div style="min-height: 980px; display: flex; flex-wrap: wrap; background: #0E1116; color: #E6EAF0; font-family: Inter, system-ui, sans-serif; font-size: 13px">
+
+<nav aria-label="Main" style="flex: 0 0 64px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 0; background: #0A0D11; border-right: 1px solid #1E242C">
+<div title="xenon" style="width: 44px; height: 44px; border-radius: 10px; background: #12171F; display: flex; align-items: center; justify-content: center; margin-bottom: 10px"><dc-import name="Avatar" agent="xe" status="static" size="40" hint-size="40px,40px"></dc-import></div>
+<a href="Monitor.dc.html" aria-label="Agents" style="width: 48px; height: 48px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #8B95A3; text-decoration: none; font-size: 10px; position: relative">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="10" r="6"/><path d="M9 9.5v.5M15 9.5v.5M6 20c1.5-2.5 3.5-3.5 6-3.5s4.5 1 6 3.5"/></svg>Agents<span style="position: absolute; top: 4px; right: 6px; min-width: 16px; height: 16px; border-radius: 8px; background: #F5A524; color: #1A1204; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center">2</span></a>
+<a href="Main.dc.html" aria-label="Queue" style="width: 48px; height: 48px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #8B95A3; text-decoration: none; font-size: 10px; position: relative">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Queue</a>
+<a href="#" aria-current="page" aria-label="Sessions" style="width: 48px; height: 48px; border-radius: 8px; background: #1B2230; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #E6EAF0; text-decoration: none; font-size: 10px; position: relative">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></svg>Sessions</a>
+<a href="Settings.dc.html" aria-label="Projects" style="width: 48px; height: 48px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #8B95A3; text-decoration: none; font-size: 10px; position: relative">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4-9-4zM3 12l9 4 9-4M3 17l9 4 9-4"/></svg>Projects</a>
+<a href="Settings.dc.html" aria-label="Settings" style="width: 48px; height: 48px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #8B95A3; text-decoration: none; font-size: 10px; position: relative">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>Settings</a>
+</nav>
+
+<div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+
+<div role="tablist" aria-label="Running sessions" style="display: flex; align-items: stretch; gap: 0; height: 44px; border-bottom: 1px solid #1E242C; background: #0A0D11; overflow-x: auto">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="3">
+<button type="button" role="tab" aria-selected="{{t.selected}}" style="{{t.style}}">
+<dc-import name="Avatar" agent="{{t.agent}}" status="static" size="24" hint-size="24px,24px"></dc-import>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px">{{t.ref}}</span>
+<span style="color: #8B95A3; font-size: 12px; max-width: 190px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{t.label}}</span>
+<kbd style="font-family: 'JetBrains Mono', monospace; font-size: 10.5px; padding: 0 4px; border: 1px solid #2C343F; border-radius: 3px; color: #7D8794">{{t.key}}</kbd>
+</button>
+</sc-for>
+<div style="flex: 1"></div>
+<button type="button" style="display: flex; align-items: center; gap: 6px; padding: 0 14px; border: 0; border-left: 1px solid #1E242C; background: transparent; color: #AEB7C2; font: inherit; font-size: 12px; cursor: pointer">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg>Split view <kbd style="font-family: 'JetBrains Mono', monospace; font-size: 10.5px; padding: 0 4px; border: 1px solid #2C343F; border-radius: 3px; color: #7D8794">⌘\</kbd></button>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 20px; border-bottom: 1px solid #1E242C">
+<span style="display: inline-flex; align-items: center; gap: 8px"><dc-import name="Avatar" agent="he" status="static" size="30" hint-size="30px,30px"></dc-import><span style="font-weight: 600">Helium</span></span>
+<span style="font-family: 'JetBrains Mono', monospace; color: #AEB7C2; font-size: 12px">FRONTENDWO-15</span>
+<span style="font-size: 10.5px; font-weight: 600; padding: 2px 6px; border-radius: 4px; background: #3B1C33; color: #F9A8D4; font-family: 'JetBrains Mono', monospace">ATH</span>
+<h1 style="margin: 0; font-size: 15px; font-weight: 600">Course progress bar stuck at 99%</h1>
+<div style="flex: 1"></div>
+<span style="display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 13px; background: #2A2110; border: 1px solid #5C4A1E; color: #F7C46A; font-size: 12px; font-weight: 600">
+<svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l10 10-10 10L2 12z"/></svg>Milestone: Plan ready (Gate 2)</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 13px; background: #1E242C; color: #AEB7C2; font-size: 12px">
+<span style="width: 7px; height: 7px; border-radius: 4px; background: #AEB7C2"></span>Session: idle</span>
+<span style="color: #7D8794; font-size: 12px">last output 4m ago</span>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; flex: 1 1 auto">
+
+<main style="flex: 999 1 560px; min-width: 0; padding: 14px; display: flex; flex-direction: column">
+<div style="flex: 1; min-height: 760px; border-radius: 8px; background: #07090C; border: 1px solid #1E242C; display: flex; flex-direction: column; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 12px; border-bottom: 1px solid #161B22; color: #7D8794; font-family: 'JetBrains Mono', monospace; font-size: 11.5px">
+<span>claude · ~/worktrees/xenon/FRONTENDWO-15-progress-99</span>
+<div style="flex: 1"></div>
+<span>132×44</span>
+</div>
+<div style="flex: 1; padding: 12px 16px; font-family: 'JetBrains Mono', monospace; font-size: 13px; line-height: 1.6; overflow: auto">
+<sc-for list="{{lines}}" as="l" hint-placeholder-count="20">
+<div style="{{l.s}}">{{l.t}}</div>
+</sc-for>
+<div style="display: flex; align-items: center; gap: 8px; margin-top: 6px"><span style="color: #F7C46A">&gt;</span><span style="width: 8px; height: 16px; background: #E6EAF0"></span></div>
+</div>
+</div>
+</main>
+
+<aside aria-label="Session details" style="flex: 1 1 320px; max-width: 380px; border-left: 1px solid #1E242C; background: #11151B; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+
+<section style="border: 1px solid #5C4A1E; border-radius: 8px; overflow: hidden; background: #171410">
+<div style="display: flex; align-items: center; gap: 8px; padding: 10px 12px">
+<span style="display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 11px; background: #F5A524; color: #1A1204; font-size: 11px; font-weight: 700">
+<svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l10 10-10 10L2 12z"/></svg>Review waiting</span>
+<span style="color: #D9C49A; font-size: 12px">Lavish plan page</span>
+</div>
+<div role="img" aria-label="Static thumbnail of the plan page" style="height: 130px; margin: 0 12px; border-radius: 4px; background: #F4F2EC; padding: 12px; display: flex; flex-direction: column; gap: 7px">
+<div style="width: 50%; height: 9px; border-radius: 2px; background: #2B2B2B"></div>
+<div style="width: 90%; height: 5px; border-radius: 2px; background: #B8B4AA"></div>
+<div style="width: 80%; height: 5px; border-radius: 2px; background: #B8B4AA"></div>
+<div style="display: flex; gap: 6px; margin-top: 4px"><div style="flex: 1; height: 46px; border-radius: 3px; background: #E3DFD4"></div><div style="flex: 1; height: 46px; border-radius: 3px; background: #E3DFD4"></div></div>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; padding: 10px 12px">
+<span style="color: #8B95A3; font-size: 11.5px; flex: 1">Opened 4m ago · preview only</span>
+<a href="#" style="height: 32px; padding: 0 12px; border-radius: 6px; background: #F5A524; color: #1A1204; display: flex; align-items: center; gap: 6px; font-weight: 600; text-decoration: none; font-size: 12.5px">Open review ↗</a>
+</div>
+</section>
+
+<section>
+<h2 style="margin: 0 0 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #8B95A3">Milestones</h2>
+<ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column">
+<sc-for list="{{timeline}}" as="m" hint-placeholder-count="8">
+<li style="display: grid; grid-template-columns: 16px 1fr auto; gap: 10px; align-items: start; min-height: 26px">
+<div style="display: flex; flex-direction: column; align-items: center; height: 100%"><span style="{{m.dot}}"></span><span style="{{m.line}}"></span></div>
+<span style="{{m.label}}">{{m.name}}</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #7D8794">{{m.time}}</span>
+</li>
+</sc-for>
+</ol>
+</section>
+
+<section style="display: grid; grid-template-columns: 64px 1fr; row-gap: 6px; font-size: 12px; padding: 12px; border: 1px solid #1E242C; border-radius: 8px">
+<span style="color: #8B95A3">Branch</span><span style="font-family: 'JetBrains Mono', monospace; color: #C2CAD4; word-break: break-all">xenon/FRONTENDWO-15-progress-99</span>
+<span style="color: #8B95A3">Repo</span><span style="font-family: 'JetBrains Mono', monospace; color: #C2CAD4">Athenix_Frontend</span>
+<span style="color: #8B95A3">Base</span><span style="font-family: 'JetBrains Mono', monospace; color: #C2CAD4">development</span>
+</section>
+
+<section style="padding: 12px; border: 1px dashed #2C343F; border-radius: 8px; color: #8B95A3; font-size: 12px; display: flex; align-items: center; gap: 8px">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M6 8.5v7M18 15.5V10a3 3 0 0 0-3-3h-4"/></svg>
+Pull request appears here once the agent opens one.
+</section>
+
+<section>
+<h2 style="margin: 0 0 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #8B95A3">Plane write-back</h2>
+<div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px">
+<div style="display: grid; grid-template-columns: 14px 1fr auto; gap: 8px; align-items: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#7FD1A8" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg><span>State → In Progress</span><span style="font-family: 'JetBrains Mono', monospace; color: #7D8794; font-size: 11px">10:02</span></div>
+<div style="display: grid; grid-template-columns: 14px 1fr auto; gap: 8px; align-items: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#7FD1A8" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg><span>Comment: session started</span><span style="font-family: 'JetBrains Mono', monospace; color: #7D8794; font-size: 11px">10:02</span></div>
+<div style="display: grid; grid-template-columns: 14px 1fr auto; gap: 8px; align-items: center; padding: 8px; margin: 0 -8px; border-radius: 6px; background: #2A1515"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FF8A87" stroke-width="3" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span style="color: #FFB4B2">Comment: plan ready failed · 502</span><button type="button" style="height: 24px; padding: 0 8px; border-radius: 4px; border: 1px solid #6B2E2E; background: transparent; color: #FFB4B2; font: inherit; font-size: 11.5px; cursor: pointer">Retry</button></div>
+</div>
+</section>
+
+</aside>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":980}}'>
+class Component extends DCLogic {
+  renderVals() {
+    function tab(ref, label, color, key, sel, diamond, agent) {
+      return {
+        agent: agent, ref: ref, label: label, key: key, selected: sel ? 'true' : 'false',
+        dot: 'width: 8px; height: 8px; background: ' + color + '; border-radius: ' + (diamond ? '1px; transform: rotate(45deg)' : '4px'),
+        style: 'display: flex; align-items: center; gap: 8px; padding: 0 14px; border: 0; border-right: 1px solid #1E242C; font: inherit; color: #E6EAF0; cursor: pointer; white-space: nowrap; background: ' + (sel ? '#0E1116; box-shadow: inset 0 2px 0 #F5A524' : 'transparent')
+      };
+    }
+    var c = { dim: '#7D8794', txt: '#C9D1DB', ok: '#7FD1A8', tool: '#9CC2FF', acc: '#F7C46A', head: '#E6EAF0' };
+    function L(t, col, extra) { return { t: t, s: 'white-space: pre; color: ' + col + (extra ? '; ' + extra : '') }; }
+    var lines = [
+      L('✻ Session FRONTENDWO-15 · skill diagnose-bug · model opus', c.dim),
+      L(' ', c.dim),
+      L('● Read(src/components/course/ProgressBar.vue)', c.tool),
+      L('  ⎿ 142 lines', c.dim),
+      L('● Grep("completedLessons", src/)', c.tool),
+      L('  ⎿ 6 matches in 4 files', c.dim),
+      L('● Read(src/composables/useCourseProgress.ts)', c.tool),
+      L(' ', c.dim),
+      L('Root cause: progress is computed as floor(done / total * 100),', c.txt),
+      L('and the final quiz is counted in `total` but never marked done', c.txt),
+      L('when it has no questions. So 199/200 → 99% forever.', c.txt),
+      L(' ', c.dim),
+      L('● Bash(bun test useCourseProgress)', c.tool),
+      L('  ⎿ ✓ 11 passed  ✗ 0 failed', c.ok),
+      L(' ', c.dim),
+      L('Plan written. I opened it as a review page:', c.txt),
+      L('  1. Exclude empty quizzes from `total`', c.txt),
+      L('  2. Round with Math.round, clamp to 100 when all done', c.txt),
+      L('  3. Add regression tests for 199/200 and empty quiz', c.txt),
+      L('  4. Backfill: none needed (computed client-side)', c.txt),
+      L(' ', c.dim),
+      L('Review the plan in Lavish, then reply "approve" or leave notes.', c.acc, 'font-weight: 600')
+    ];
+    var ms = [
+      ['New', '09:41', 'done'], ['Drafting', '09:42', 'done'], ['Prompt ready · Gate 1', '09:55', 'done'],
+      ['Planning', '10:02', 'done'], ['Plan ready · Gate 2', '10:19', 'cur'], ['Shipping', '', 'todo'],
+      ['PR open', '', 'todo'], ['Done', '', 'todo']
+    ];
+    var timeline = ms.map(function (m, i) {
+      var st = m[2];
+      var dotCol = st === 'done' ? '#56657A' : st === 'cur' ? '#F5A524' : 'transparent';
+      return {
+        name: m[0], time: m[1],
+        dot: 'width: 10px; height: 10px; margin-top: 3px; flex: none; background: ' + dotCol + '; border: 1.5px solid ' + (st === 'todo' ? '#3A4350' : dotCol) + '; box-sizing: border-box; border-radius: ' + (st === 'cur' ? '1px; transform: rotate(45deg)' : '5px'),
+        line: i === ms.length - 1 ? 'display: none' : 'width: 1.5px; flex: 1; min-height: 12px; background: ' + (st === 'done' ? '#3A4350' : '#232A33'),
+        label: 'font-size: 12.5px; color: ' + (st === 'cur' ? '#F7C46A; font-weight: 600' : st === 'done' ? '#C2CAD4' : '#7D8794')
+      };
+    });
+    return {
+      tabs: [
+        tab('FRONTENDWO-15', 'Helium · review waiting', '#F5A524', '⌘1', true, true, 'he'),
+        tab('FRONTENDWO-9', 'Neon · waiting on you', '#F5A524', '⌘2', false, true, 'ne'),
+        tab('FRONTENDWO-7', 'Argon · bun test', '#5B9DFF', '⌘3', false, false, 'ar')
+      ],
+      lines: lines,
+      timeline: timeline
+    };
+  }
+}
+</script>
+</body>
+</html>

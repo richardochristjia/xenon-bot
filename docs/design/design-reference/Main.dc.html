@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>xenon-bot Queue, direction A</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E1116}
+a{color:#9CC2FF}a:hover{color:#C7DCFF}
+</style>
+</helmet>
+<div style="min-height: 980px; display: flex; flex-wrap: wrap; background: #0E1116; color: #E6EAF0; font-family: Inter, system-ui, sans-serif; font-size: 13px">
+
+<nav aria-label="Main" style="flex: 0 0 64px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 0; background: #0A0D11; border-right: 1px solid #1E242C">
+<div title="xenon" style="width: 44px; height: 44px; border-radius: 10px; background: #12171F; display: flex; align-items: center; justify-content: center; margin-bottom: 10px"><dc-import name="Avatar" agent="xe" status="static" size="40" hint-size="40px,40px"></dc-import></div>
+<a href="Monitor.dc.html" aria-label="Agents" style="width: 48px; height: 48px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #8B95A3; text-decoration: none; font-size: 10px; position: relative">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="10" r="6"/><path d="M9 9.5v.5M15 9.5v.5M6 20c1.5-2.5 3.5-3.5 6-3.5s4.5 1 6 3.5"/></svg>Agents<span style="position: absolute; top: 4px; right: 6px; min-width: 16px; height: 16px; border-radius: 8px; background: #F5A524; color: #1A1204; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center">2</span></a>
+<a href="#" aria-current="page" aria-label="Queue" style="width: 48px; height: 48px; border-radius: 8px; background: #1B2230; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #E6EAF0; text-decoration: none; font-size: 10px; position: relative">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Queue</a>
+<a href="A-Session.dc.html" aria-label="Sessions" style="width: 48px; height: 48px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #8B95A3; text-decoration: none; font-size: 10px; position: relative">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></svg>Sessions</a>
+<a href="Settings.dc.html" aria-label="Projects" style="width: 48px; height: 48px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #8B95A3; text-decoration: none; font-size: 10px; position: relative">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4-9-4zM3 12l9 4 9-4M3 17l9 4 9-4"/></svg>Projects</a>
+<a href="Settings.dc.html" aria-label="Settings" style="width: 48px; height: 48px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #8B95A3; text-decoration: none; font-size: 10px; position: relative">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>Settings</a>
+</nav>
+
+<div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 14px 24px; border-bottom: 1px solid #1E242C">
+<div style="display: flex; flex-direction: column; gap: 2px; margin-right: 8px">
+<div style="font-size: 16px; font-weight: 600">Queue</div>
+<div style="color: #8B95A3; font-size: 12px">Plane · Frontend Work · 9 open</div>
+</div>
+<label style="flex: 1 1 260px; max-width: 420px; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; border: 1px solid #262D37; border-radius: 6px; background: #12161C; color: #8B95A3">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+<span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search tickets</span>
+<input type="text" placeholder="Search ref or title" style="flex: 1; min-width: 0; background: transparent; border: 0; outline: none; color: #E6EAF0; font: inherit">
+<kbd style="font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 1px 6px; border: 1px solid #2C343F; border-radius: 4px; color: #8B95A3">/</kbd>
+</label>
+<div style="flex: 1 1 0"></div>
+<div title="Session capacity" style="display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 12px; border: 1px solid #262D37; border-radius: 6px">
+<div style="display: flex; gap: 3px" aria-hidden="true">
+<span style="width: 8px; height: 16px; border-radius: 2px; background: #5B9DFF"></span>
+<span style="width: 8px; height: 16px; border-radius: 2px; background: #5B9DFF"></span>
+<span style="width: 8px; height: 16px; border-radius: 2px; background: #5B9DFF"></span>
+<span style="width: 8px; height: 16px; border-radius: 2px; background: #262D37"></span>
+<span style="width: 8px; height: 16px; border-radius: 2px; background: #262D37"></span>
+</div>
+<span><b style="font-weight: 600">3 / 5</b> <span style="color: #8B95A3">running · 0 queued</span></span>
+</div>
+<div style="display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; border-radius: 6px; color: #7FD1A8; font-size: 12px">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>Labels OK
+</div>
+<div style="display: flex; align-items: center; gap: 10px">
+<span style="color: #8B95A3; font-size: 12px">Synced 2m ago</span>
+<button type="button" style="display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 6px; border: 1px solid #2C343F; background: #1B2230; color: #E6EAF0; font: inherit; font-weight: 500; cursor: pointer">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/></svg>Sync
+<kbd style="font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 0 5px; border: 1px solid #343D49; border-radius: 4px; color: #8B95A3">S</kbd>
+</button>
+</div>
+</header>
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 24px; border-bottom: 1px solid #1E242C">
+<button type="button" aria-pressed="false" style="display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: 15px; border: 1px solid #5C4A1E; background: #2A2110; color: #F7C46A; font: inherit; font-weight: 500; cursor: pointer">
+<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l10 10-10 10L2 12z"/></svg>Waiting on me only · 5</button>
+<span style="width: 1px; height: 20px; background: #262D37; margin: 0 4px"></span>
+<sc-for list="{{projects}}" as="p" hint-placeholder-count="5">
+<button type="button" style="display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 15px; border: 1px solid #262D37; background: transparent; color: #C2CAD4; font: inherit; font-size: 12px; cursor: pointer">
+<span style="{{p.dot}}"></span>{{p.name}}</button>
+</sc-for>
+<span style="width: 1px; height: 20px; background: #262D37; margin: 0 4px"></span>
+<button type="button" style="display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 6px; border: 1px solid #262D37; background: transparent; color: #C2CAD4; font: inherit; font-size: 12px; cursor: pointer">Milestone: All
+<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+<div style="flex: 1 1 0"></div>
+<span style="color: #7D8794; font-size: 12px; font-family: 'JetBrains Mono', monospace">j/k move · ↵ open · n next waiting · a approve</span>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; flex: 1 1 auto; min-height: 0">
+
+<main style="flex: 999 1 640px; min-width: 0; overflow-x: auto">
+<div style="min-width: 900px; padding: 8px 0 24px">
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+<section aria-label="{{g.label}}">
+<div style="{{g.headStyle}}">
+<span style="{{g.mark}}"></span>{{g.label}}<span style="color: #7D8794; font-weight: 400">{{g.count}}</span>
+</div>
+<sc-for list="{{g.rows}}" as="t" hint-placeholder-count="3">
+<a href="{{t.href}}" style="{{t.rowStyle}}">
+<div title="{{t.prioLabel}}" aria-label="Priority {{t.prioLabel}}" style="display: flex; align-items: flex-end; gap: 2px; height: 14px">
+<sc-if value="{{t.urgent}}" hint-placeholder-val="{{ false }}">
+<span style="width: 14px; height: 14px; border-radius: 3px; background: #4A1E1E; color: #FF8A87; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center">!</span>
+</sc-if>
+<sc-if value="{{t.notUrgent}}" hint-placeholder-val="{{ true }}">
+<sc-for list="{{t.bars}}" as="b" hint-placeholder-count="3"><span style="{{b.s}}"></span></sc-for>
+</sc-if>
+</div>
+<div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #AEB7C2">{{t.ref}}</div>
+<div style="min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; gap: 8px; min-width: 0">
+<span style="{{t.badge}}">{{t.code}}</span>
+<span style="font-weight: 500; color: #E6EAF0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{t.title}}</span>
+</div>
+<div style="font-family: 'JetBrains Mono', monospace; font-size: 11.5px; color: #8B95A3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{t.preview}}</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="{{t.msStyle}}">{{t.milestone}}</span>
+<div style="display: flex; gap: 2px" aria-hidden="true"><sc-for list="{{t.track}}" as="s" hint-placeholder-count="8"><span style="{{s.s}}"></span></sc-for></div>
+</div>
+<div style="display: flex; align-items: center; gap: 6px; min-width: 0">
+<sc-if value="{{t.hasAgent}}" hint-placeholder-val="{{ false }}"><span title="{{t.agentName}}" style="flex: none; display: flex"><dc-import name="Avatar" agent="{{t.agent}}" status="static" size="26" hint-size="26px,26px"></dc-import></span></sc-if>
+<sc-if value="{{t.hasChip}}" hint-placeholder-val="{{ true }}">
+<span style="{{t.chipStyle}}"><span style="{{t.chipDot}}"></span>{{t.chip}}</span>
+</sc-if>
+</div>
+<div style="color: #8B95A3; font-size: 12px; text-align: right; font-family: 'JetBrains Mono', monospace">{{t.ago}}</div>
+</a>
+</sc-for>
+</section>
+</sc-for>
+</div>
+</main>
+
+<aside aria-label="Selected ticket" style="flex: 1 1 340px; max-width: 400px; border-left: 1px solid #1E242C; background: #11151B; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: center; gap: 8px">
+<span style="font-family: 'JetBrains Mono', monospace; color: #AEB7C2; font-size: 12px">FRONTENDWO-15</span>
+<span style="font-size: 11px; font-weight: 600; padding: 2px 6px; border-radius: 4px; background: #3B1C33; color: #F9A8D4; font-family: 'JetBrains Mono', monospace">ATH</span>
+<span style="font-size: 11px; font-weight: 600; padding: 2px 6px; border-radius: 4px; background: #4A1E1E; color: #FF8A87">Urgent</span>
+<div style="flex: 1"></div>
+<a href="#" style="font-size: 12px">Plane ↗</a>
+</div>
+<h2 style="margin: 0; font-size: 18px; font-weight: 600; line-height: 1.3">Course progress bar stuck at 99%</h2>
+<div style="display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 8px; background: #2A2110; border: 1px solid #5C4A1E">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="#F5A524" aria-hidden="true"><path d="M12 2l10 10-10 10L2 12z"/></svg>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-weight: 600; color: #F7C46A">Gate 2 · Plan ready</span>
+<span style="color: #D9C49A; font-size: 12px">The agent's plan is waiting for your review.</span>
+</div>
+</div>
+<div style="border: 1px solid #262D37; border-radius: 8px; overflow: hidden">
+<div style="height: 150px; background: #F4F2EC; padding: 14px; display: flex; flex-direction: column; gap: 8px" role="img" aria-label="Static thumbnail of the Lavish plan page">
+<div style="width: 55%; height: 10px; border-radius: 2px; background: #2B2B2B"></div>
+<div style="width: 85%; height: 6px; border-radius: 2px; background: #B8B4AA"></div>
+<div style="width: 78%; height: 6px; border-radius: 2px; background: #B8B4AA"></div>
+<div style="display: flex; gap: 8px; margin-top: 6px">
+<div style="flex: 1; height: 54px; border-radius: 4px; background: #E3DFD4"></div>
+<div style="flex: 1; height: 54px; border-radius: 4px; background: #E3DFD4"></div>
+</div>
+<div style="width: 60%; height: 6px; border-radius: 2px; background: #B8B4AA"></div>
+</div>
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: #151A21">
+<span style="font-size: 12px; color: #C2CAD4">Plan · 4 files · 2 risks</span>
+<span style="font-size: 11px; color: #7D8794">preview only</span>
+</div>
+</div>
+<div style="display: flex; gap: 8px">
+<a href="#" style="flex: 1; height: 38px; border-radius: 6px; background: #F5A524; color: #1A1204; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; text-decoration: none">Open review ↗ <kbd style="font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 0 5px; border: 1px solid #A06A10; border-radius: 4px">o</kbd></a>
+<a href="A-Session.dc.html" style="flex: 1; height: 38px; border-radius: 6px; border: 1px solid #2C343F; background: #1B2230; color: #E6EAF0; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 500; text-decoration: none">Go to session <kbd style="font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 0 5px; border: 1px solid #343D49; border-radius: 4px; color: #8B95A3">↵</kbd></a>
+</div>
+<dl style="margin: 0; display: grid; grid-template-columns: 96px 1fr; row-gap: 8px; font-size: 12px">
+<dt style="color: #8B95A3">Session</dt><dd style="margin: 0; display: flex; align-items: center; gap: 6px"><span style="width: 8px; height: 8px; border-radius: 4px; background: #8B95A3"></span>Idle · waiting for plan approval</dd>
+<dt style="color: #8B95A3">Branch</dt><dd style="margin: 0; font-family: 'JetBrains Mono', monospace; color: #C2CAD4; word-break: break-all">xenon/FRONTENDWO-15-progress-99</dd>
+<dt style="color: #8B95A3">Repo</dt><dd style="margin: 0; font-family: 'JetBrains Mono', monospace; color: #C2CAD4">Athenix_Frontend → development</dd>
+<dt style="color: #8B95A3">Skill</dt><dd style="margin: 0; font-family: 'JetBrains Mono', monospace; color: #C2CAD4">diagnose-bug</dd>
+<dt style="color: #8B95A3">Last activity</dt><dd style="margin: 0">4 min ago</dd>
+</dl>
+</aside>
+
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":980}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var P = {
+      ESS: { c: '#2DD4BF', bg: '#123B37', fg: '#7DEBDB', name: 'NHCS_ESS_MSS' },
+      NHC: { c: '#A78BFA', bg: '#2A2245', fg: '#C9B8FF', name: 'NHCS_Frontend' },
+      ATH: { c: '#F472B6', bg: '#3B1C33', fg: '#F9A8D4', name: 'Athenix_Frontend' },
+      KLP: { c: '#A3E635', bg: '#26360F', fg: '#C6F27A', name: 'klip-frontend' },
+      HCP: { c: '#7DD3FC', bg: '#14304A', fg: '#A9E2FD', name: 'HCPlus Mobile' }
+    };
+    var MS = ['New', 'Drafting', 'Prompt ready', 'Planning', 'Plan ready', 'Shipping', 'PR open', 'Done'];
+    var tone = { wait: '#F5A524', run: '#5B9DFF', done: '#3FB27F', idle: '#8B95A3' };
+    function row(o) {
+      var p = P[o.code];
+      var lvl = { urgent: 4, high: 3, medium: 2, low: 1, none: 0 }[o.prio];
+      var cur = tone[o.tone];
+      var track = MS.map(function (m, i) {
+        var gate = i === 2 || i === 4;
+        var bg = i < o.step ? '#56657A' : (i === o.step ? cur : '#262D37');
+        var ring = gate && i > o.step ? 'box-shadow: inset 0 0 0 1px #6B5423;' : '';
+        return { s: 'width: ' + (gate ? 18 : 12) + 'px; height: 6px; border-radius: 2px; background: ' + bg + ';' + ring };
+      });
+      var bars = [1, 2, 3].map(function (n) {
+        return { s: 'width: 3px; height: ' + (4 + n * 3) + 'px; border-radius: 1px; background: ' + (n <= lvl ? '#C2CAD4' : '#2C343F') };
+      });
+      var chipBg = { wait: '#3A2C0F', run: '#152742', idle: '#1E242C' }[o.chipTone] || '#1E242C';
+      var chipFg = { wait: '#F7C46A', run: '#9CC2FF', idle: '#AEB7C2' }[o.chipTone] || '#AEB7C2';
+      var waitingRow = o.tone === 'wait';
+      return {
+        href: /Gate 1/.test(o.ms) ? 'Ticket-Gate1.dc.html' : /Needs info/.test(o.ms) ? 'Ticket-NeedsInfo.dc.html' : 'A-Session.dc.html', ref: o.ref, title: o.title, code: o.code, preview: o.preview, ago: o.ago, milestone: o.ms,
+        prioLabel: o.prio, urgent: lvl === 4, notUrgent: lvl !== 4, bars: bars, track: track,
+        badge: 'font-size: 10.5px; font-weight: 600; padding: 2px 6px; border-radius: 4px; background: ' + p.bg + '; color: ' + p.fg + '; font-family: JetBrains Mono, monospace; flex: none',
+        msStyle: 'font-size: 12px; font-weight: 500; color: ' + (waitingRow ? '#F7C46A' : '#C2CAD4'),
+        hasChip: !!o.chip, chip: o.chip, hasAgent: !!o.agent, agent: o.agent || 'he', agentName: { he: 'Helium', ne: 'Neon', ar: 'Argon' }[o.agent] || '',
+        chipStyle: 'display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border-radius: 12px; font-size: 11.5px; font-weight: 500; white-space: nowrap; background: ' + chipBg + '; color: ' + chipFg + '; font-family: ' + (o.chipTone === 'run' ? 'JetBrains Mono, monospace' : 'Inter, sans-serif'),
+        chipDot: 'width: 7px; height: 7px; border-radius: 4px; background: ' + chipFg + (o.chipTone === 'wait' ? '; transform: rotate(45deg); border-radius: 1px' : ''),
+        rowStyle: 'display: grid; grid-template-columns: 22px 116px minmax(0, 1fr) 190px 220px 52px; align-items: center; gap: 14px; padding: 10px 24px; text-decoration: none; color: inherit; border-bottom: 1px solid #171C23;' + (o.sel ? ' background: #161C25; box-shadow: inset 3px 0 0 #F5A524;' : '')
+      };
+    }
+    var waiting = [
+      row({ ref: 'FRONTENDWO-15', title: 'Course progress bar stuck at 99%', code: 'ATH', prio: 'urgent', ms: 'Gate 2 · Plan ready', step: 4, tone: 'wait', chip: 'Review waiting', chipTone: 'wait', preview: 'Plan page ready · 4 files, 2 risks · open in Lavish', ago: '4m', sel: true, agent: 'he' }),
+      row({ ref: 'FRONTENDWO-12', title: 'Leave request form allows end date before start date', code: 'ESS', prio: 'high', ms: 'Gate 1 · Prompt ready', step: 2, tone: 'wait', preview: 'Draft · diagnose-bug · confidence high · 3 files read', ago: '11m' }),
+      row({ ref: 'FRONTENDWO-9', title: 'Add bulk export to candidate list', code: 'NHC', prio: 'medium', ms: 'Planning', step: 3, tone: 'wait', chip: 'Waiting on you', chipTone: 'wait', preview: '? Should the export include archived candidates? (y/n)', ago: '38s', agent: 'ne' }),
+      row({ ref: 'FRONTENDWO-20', title: 'Fix approval email + leave balance widget', code: 'NHC', prio: 'none', ms: 'Needs info', step: 1, tone: 'wait', preview: 'Blocked · 2 project labels (NHCS_Frontend + NHCS_ESS_MSS) · split per repo', ago: '2h' }),
+      row({ ref: 'FRONTENDWO-18', title: '[Wishlist] Multi language', code: 'ESS', prio: 'none', ms: 'Needs info', step: 1, tone: 'wait', preview: 'Blocked · title only, no description · comment drafted', ago: '2h' })
+    ];
+    var running = [
+      row({ ref: 'FRONTENDWO-7', title: 'Dark mode for report viewer', code: 'KLP', prio: 'none', ms: 'Shipping', step: 5, tone: 'run', chip: 'Bash: bun test', chipTone: 'run', preview: '✓ 182 passed  ◌ 3 running  src/report/ThemeToggle.test.tsx', ago: '6s', agent: 'ar' })
+    ];
+    var rest = [
+      row({ ref: 'FRONTENDWO-4', title: 'Clock-in button double submits on slow network', code: 'HCP', prio: 'high', ms: 'PR open', step: 6, tone: 'done', preview: 'PR #214 → development · link posted to Plane', ago: '1h' }),
+      row({ ref: 'FRONTENDWO-21', title: 'Attendance summary export', code: 'ESS', prio: 'medium', ms: 'New', step: 0, tone: 'idle', preview: 'Not drafted yet', ago: '20m' }),
+      row({ ref: 'FRONTENDWO-2', title: 'Update KLIP footer links', code: 'KLP', prio: 'low', ms: 'Done', step: 7, tone: 'done', preview: 'PR #198 merged', ago: '3d' })
+    ];
+    function head(color) {
+      return 'display: flex; align-items: center; gap: 8px; padding: 18px 24px 8px; font-size: 11.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: ' + color;
+    }
+    return {
+      projects: Object.keys(P).map(function (k) { return { name: P[k].name, dot: 'width: 8px; height: 8px; border-radius: 4px; background: ' + P[k].c }; }),
+      groups: [
+        { label: 'Waiting on you', count: '5', rows: waiting, headStyle: head('#F7C46A'), mark: 'width: 9px; height: 9px; background: #F5A524; transform: rotate(45deg); border-radius: 1px' },
+        { label: 'Running', count: '1', rows: running, headStyle: head('#9CC2FF'), mark: 'width: 8px; height: 8px; border-radius: 4px; background: #5B9DFF' },
+        { label: 'Everything else', count: '3', rows: rest, headStyle: head('#AEB7C2'), mark: 'width: 8px; height: 8px; border-radius: 4px; border: 1.5px solid #8B95A3; box-sizing: border-box' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
