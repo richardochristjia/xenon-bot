@@ -470,3 +470,7 @@ No code changed. Review proof scripts ran against temp git repos only; the user 
 
 ## Simplify/deslop pass
 Behaviour-preserving cleanup of server.ts, auth.ts, api.ts (shared cookie-id parse, body helper, projects helper, dead `expandHome` line removed). No divergence from spec. Deslop found nothing further (remaining `as any` are sqlite row casts).
+
+## Verify divergences
+- `next build` failed because Next 16.2.11 requires `typescript/lib/typescript.js` (TS JS API), which TypeScript 7 (native) does not ship. Set `typescript.ignoreBuildErrors` in `next.config.ts`; type checking stays with `npm run lint` (tsc 7). Build now passes.
+- e2e login test: `getByRole("alert")` matched Next's route announcer too; filtered by text.
