@@ -8,6 +8,8 @@ import { openDb } from "./src/server/db.ts";
 import { Auth } from "./src/server/auth.ts";
 import { EventBus } from "./src/server/events.ts";
 import { Fixture } from "./src/server/fixture.ts";
+import { Plane } from "./src/server/plane.ts";
+import { Sync } from "./src/server/sync.ts";
 
 const cfg = loadConfig();
 const guard = bindGuard(cfg);
@@ -20,6 +22,8 @@ const db = openDb(fixtureMode ? ":memory:" : join(process.cwd(), "data", "xenon.
 const auth = new Auth(db, cfg, env.cookieSecret, fixtureMode);
 const bus = new EventBus();
 const fixture = fixtureMode ? new Fixture() : null;
+const sync = new Sync(db, cfg, new Plane(cfg), bus);
+if (!fixtureMode) sync.startAutoSync();
 void expandHome; // used by later phases (worktreeRoot, repoPath)
 
 const app = next({ dev, hostname: cfg.host, port: cfg.port });
@@ -48,6 +52,8 @@ const server = createServer(async (req, res) => {
       return json(res, r.status, r.body, r.cookie ? { "set-cookie": r.cookie } : {});
     }
     if (path === "/auth/logout" && req.method === "POST") return json(res, 200, {}, { "set-cookie": auth.logout(req) });
+    if (path === "/api/sync" && req.method === "POST") return json(res, 200, await sync.sync());
+    if (path === "/api/plane-check") return json(res, 200, { check: sync.lastCheck(), blocked: sync.draftBlockReason() });
     if (path === "/api/state") return json(res, 200, fixture?.state() ?? { tickets: [], sessions: [] });
     if (path === "/api/fixture/state" && fixture) {
       if (!fixture.set(String(url.query.id))) return json(res, 400, { error: "unknown scenario" });

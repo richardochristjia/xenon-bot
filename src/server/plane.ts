@@ -1,0 +1,37 @@
+import { execFile } from "node:child_process";
+import { expandHome, type Config } from "./config.ts";
+
+export class PlaneError extends Error {
+  constructor(public code: string, message: string) { super(message); }
+}
+
+export interface PlaneIssue {
+  id: string; reference: string; title: string; state: string; priority: string | null;
+  url: string; body_html: string | null; labels: string[];
+  assignees: { id: string; display_name: string }[]; updated_at: string;
+}
+
+/** Wrapper around the `plane` CLI: always `--json`, always the configured profile. */
+export class Plane {
+  constructor(private cfg: Config, private bin = process.env.PLANE_BIN ?? "plane") {}
+
+  private run(args: string[]): Promise<any> {
+    const { project, workspace, profile } = this.cfg.plane;
+    const env = { ...process.env, PLANE_CLI_PROFILE: expandHome(profile) };
+    return new Promise((resolve, reject) => {
+      execFile(this.bin, ["--json", ...args, "--project", project, "--workspace", workspace], { env, maxBuffer: 32 * 1024 * 1024 },
+        (err, stdout, stderr) => {
+          let out: any;
+          try { out = JSON.parse(stdout); } catch { /* not JSON */ }
+          if (out?.error) return reject(new PlaneError(String(out.error.code ?? "error"), String(out.error.message ?? "")));
+          if (err) return reject(new PlaneError("exec", (stderr || err.message).trim()));
+          if (out === undefined) return reject(new PlaneError("bad_json", "plane returned non-JSON output"));
+          resolve(out);
+        });
+    });
+  }
+
+  issues = async (): Promise<PlaneIssue[]> => (await this.run(["issues", "list", "--all"])).issues ?? [];
+  labels = async (): Promise<string[]> => ((await this.run(["labels", "list"])).labels ?? []).map((l: any) => l.name);
+  members = async (): Promise<{ id: string; display_name: string }[]> => (await this.run(["projects", "members"])).members ?? [];
+}

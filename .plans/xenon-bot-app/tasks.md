@@ -8,11 +8,11 @@
 - [x] `src/server/fixture.ts`: fixture mode with HANDOFF sample data and S1–S10 toggle
 
 ## Plane sync and queue model
-- [ ] `src/server/plane.ts`: `plane` CLI wrapper with `PLANE_CLI_PROFILE`, JSON parsing, error envelope mapping
-- [ ] `src/server/sync.ts`: Sync (issues, labels, members), upsert with first_seen_at, changed_since_draft, archive Done/Cancelled, sync events
-- [ ] Plane check: missing labels and foreign Frontend Work members; block drafting while a foreign member exists
-- [ ] Default sort and waiting-on-you derivation (HANDOFF §3) in `src/lib/domain.ts`
-- [ ] Auto-sync timer (off by default) that never drafts
+- [x] `src/server/plane.ts`: `plane` CLI wrapper with `PLANE_CLI_PROFILE`, JSON parsing, error envelope mapping
+- [x] `src/server/sync.ts`: Sync (issues, labels, members), upsert with first_seen_at, changed_since_draft, archive Done/Cancelled, sync events
+- [x] Plane check: missing labels and foreign Frontend Work members; block drafting while a foreign member exists
+- [x] Default sort and waiting-on-you derivation (HANDOFF §3) in `src/lib/domain.ts`
+- [x] Auto-sync timer (off by default) that never drafts
 
 ## Draft agent and gate 1
 - [ ] `src/server/worktree.ts`: create detached worktree from fetched `origin/<base>` under `worktreeRoot`
