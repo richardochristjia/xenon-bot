@@ -41,3 +41,15 @@
 - deploy/nginx.example.conf: the login cookie has no Domain (src/server/auth.ts:28), so the lavish.<domain> host cannot see it and auth_request will always 401. Check: log in, open Open review on the server; fix by adding Domain=<parent> to the cookie or serving Lavish under the app host.
 - `xenon doctor` matches the owner id by substring in `plane --json auth status` output and checks Gitea via GET /api/v1/repos/<owner>/<repo>; both shapes unverified (src/server/doctor.ts). Check: run `npm run doctor` on the server.
 - axe scan and e2e run only in dark theme against fixture data on Chromium (e2e/app.spec.ts); light theme contrast, S-state banners and real terminal output are unchecked. Check: repeat the axe scan with data-theme=light.
+
+## Risks from review
+- Terminal WS and session input accept any Origin (A5); HMR socket unauthenticated outside production (A6); skipped tickets reappear after sync (A4); concurrency cap raceable (A2, A3). Scratch server on 127.0.0.1:4777 from the security proof was targeted for kill.
+
+- Blast radius (review step): B1 tracked .agents/workflow.json blocks restarts (sessions.ts:38); B2 info/exclude is the user main checkout shared one (sessions.ts:39); B3 merged-to-wrong-base PR still sets Plane Done (gitea.ts:96). Details in review.md "Blast radius".
+
+## Risks from falsify
+- A6 HMR socket unauthenticated in non-production runs (left open); B1 tracked workflow.json blocks restarts, none of the configured repos track it (left open); B3 wrong-base merge sets Plane Done per spec (left open).
+- A4 fix: a skipped ticket that later goes to Done/Cancelled in Plane and is then reopened comes back (its skip is lost once it passes through Done) (src/server/sync.ts).
+- A5 fix: opening the app on any origin other than publicUrl (e.g. 127.0.0.1 when publicUrl says localhost, or a second hostname behind nginx) gets 403 on login, every POST and both WebSockets (server.ts). Check: open the server URL exactly as configured.
+- A1 fix: the login rate limit trusts X-Real-IP from any loopback peer; another local process can spoof it (single-owner host, low). Needs `proxy_set_header X-Real-IP` in the real nginx config, not only the example.
+- The fixture-server test (tests/ac-server.test.ts) starts `next dev` in this checkout; a concurrent `npm run dev` may clash on the .next/dev lock. It sets NODE_ENV=development, because under vitest's NODE_ENV=test Next appended `.next/dev/dev/types/**/*.ts` to tsconfig.json.
