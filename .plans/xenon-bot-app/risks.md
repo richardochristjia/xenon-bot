@@ -8,3 +8,9 @@
 - Wait-start for "oldest wait first" falls back to updated_at (src/lib/domain.ts); no waiting_since column. Check in the UI phase.
 - Plane check before the first Sync is unknown and does not block drafting (src/server/sync.ts draftBlockReason). Check: approve flow phase must also call it.
 - Sync's PR/merged check (plan step 5) is deferred to the gitea phase.
+- Draft SDK option names (`tools`, `permissionMode: "dontAsk"`, `outputFormat`, `settingSources: []`) come from sdk.d.ts and were never run against the real SDK (src/server/draft.ts). Check: Draft prompt on a real ticket; confirm only Read/Grep/Glob run and a structured result returns.
+- Draft agent cannot run `plane issues view`; the ticket text is inlined from Sync data (body_html is raw HTML). Check: a ticket with a rich description.
+- Draft reuses an existing worktree without re-fetching; Approve (sessions phase) must sync 1 before use (src/server/worktree.ts).
+- `plane issues state/comment` argv (`--state`, `--body-file`, trailing --project) is unverified against the real binary (src/server/plane.ts). Check: Post to Plane on a test ticket.
+- Writeback retry waits 5 s inside the request for POST /comment, so the owner's click can take ~5 s on failure (src/server/writeback.ts).
+- Skip only sets archived=1 locally; no milestone value for it. Check in the UI phase.

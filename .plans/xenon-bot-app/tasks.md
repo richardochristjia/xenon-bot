@@ -15,10 +15,10 @@
 - [x] Auto-sync timer (off by default) that never drafts
 
 ## Draft agent and gate 1
-- [ ] `src/server/worktree.ts`: create detached worktree from fetched `origin/<base>` under `worktreeRoot`
-- [ ] `src/server/draft.ts`: label rule before any SDK call, SDK query with read-only tools/structured output/allowlisted env, `[Bug]` rule, draft events
-- [ ] Ticket API: get, prompt autosave, draft, redraft, skip, comment (Post to Plane via `--body-file`)
-- [ ] `src/server/writeback.ts`: Plane state/comment with log rows, one auto-retry, manual retry endpoint
+- [x] `src/server/worktree.ts`: create detached worktree from fetched `origin/<base>` under `worktreeRoot`
+- [x] `src/server/draft.ts`: label rule before any SDK call, SDK query with read-only tools/structured output/allowlisted env, `[Bug]` rule, draft events
+- [x] Ticket API: get, prompt autosave, draft, redraft, skip, comment (Post to Plane via `--body-file`)
+- [x] `src/server/writeback.ts`: Plane state/comment with log rows, one auto-retry, manual retry endpoint
 
 ## Sessions
 - [ ] Approve flow: Plane check gate, cap/queue with positions, sync 1 (fetch, clean/commit-free check, checkout origin/development), workflow.json + info/exclude, write-back, slot pick
