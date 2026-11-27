@@ -10,3 +10,5 @@ coverage/
 next-env.d.ts
 *.tsbuildinfo
 xenon.config.json
+test-results/
+playwright-report/

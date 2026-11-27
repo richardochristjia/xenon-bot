@@ -12,6 +12,7 @@ import { FakePty } from "../src/server/fixture.ts";
 import { Hooks } from "../src/server/hooks.ts";
 import { HostRunner } from "../src/server/runner.ts";
 import { Sessions } from "../src/server/sessions.ts";
+import { listAudit } from "../src/server/audit.ts";
 
 const sh = (cwd: string, ...a: string[]) => execFileSync("git", a, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 const tmp = () => mkdtempSync(join(tmpdir(), "xenon-s-"));
@@ -117,6 +118,7 @@ describe("cap and queue (AC8)", () => {
     expect(s.row("SELECT status FROM sessions WHERE ref='FRONTENDWO-1'").status).toBe("failed"); // exit without PR
     s.ptys[1].exit(0);
     await wait(() => s.spawned.length === 3);
+    expect((listAudit(s.db) as any[]).map((r) => r.action)).toEqual(expect.arrayContaining(["approve", "session.start", "session.stop"])); // AC20
     expect(s.spawned[2].args).toContain("FRONTENDWO-3");
   });
 });
