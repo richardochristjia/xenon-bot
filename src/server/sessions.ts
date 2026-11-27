@@ -45,6 +45,10 @@ export async function writeWorkflow(wt: string, base: string, ref: string) {
 
 export class Sessions {
   private live = new Map<string, RunHandle>();
+  /** pty output listeners (Lavish URL detection); set by server wiring */
+  onOutput = new Set<(sid: string, data: string) => void>();
+  /** awaited before an exit is judged failed, so a PR created just before exit is seen */
+  beforeEnd?: (ref: string) => Promise<void>;
   constructor(
     private db: DB, private cfg: Config, private sync: Sync, private wb: Writeback, private runner: SessionRunner,
     private bus: EventBus, private o: { dataDir: string; port: number },
@@ -107,6 +111,7 @@ export class Sessions {
     }, (code) => this.onExit(sid, code));
     this.live.set(sid, h);
     h.onData((data) => {
+      for (const f of this.onOutput) f(sid, data);
       const line = data.replace(ANSI, "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean).pop();
       if (line) this.bus.emit({ type: "session.preview", id: sid, line });
     });
@@ -115,10 +120,11 @@ export class Sessions {
     return sid;
   }
 
-  private onExit(sid: string, code: number) {
+  private async onExit(sid: string, code: number) {
     const tail = this.live.get(sid)?.scrollback().slice(-65536) ?? null;
     this.live.delete(sid);
     const s = this.db.prepare("SELECT ref FROM sessions WHERE id = ?").get(sid) as any;
+    if (this.beforeEnd) await this.beforeEnd(s.ref).catch(() => {});
     const t = this.db.prepare("SELECT pr, milestone FROM tickets WHERE ref = ?").get(s.ref) as any;
     const failed = !t.pr && t.milestone !== "done";
     this.db.prepare("UPDATE sessions SET status=?, ended_at=?, scrollback_tail=?, current_tool=NULL WHERE id=?")

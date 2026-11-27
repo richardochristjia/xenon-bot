@@ -22,6 +22,7 @@ export class Sync {
       const [issues, labels, members] = [await this.plane.issues(), await this.plane.labels(), await this.plane.members()];
       this.upsert(issues);
       const check = this.planeCheck(labels, members);
+      this.db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('last_sync', ?)").run(new Date().toISOString());
       this.bus.emit({ type: "sync.finished", count: issues.length, planeCheck: check });
       return { ok: true };
     } catch (e) {

@@ -28,10 +28,10 @@
 - [x] `/ws/terminal/:id`: scrollback replay on connect, input, resize
 
 ## Milestones, Lavish, PRs and notifications
-- [ ] `src/server/detectors.ts`: plan_ready, shipping, Lavish URL detection, 3 s tick
-- [ ] `src/server/thumbnail.ts`: Playwright screenshot to `data/thumbs/<sid>.png`, public URL rewrite
-- [ ] `src/server/gitea.ts`: PR lookup by head prefix, wrongBase, Retarget PATCH, merged → done on Sync, PR link write-back
-- [ ] `src/server/notifications.ts` and `src/server/api.ts` routes from HANDOFF §10 plus audit log and checks
+- [x] `src/server/detectors.ts`: plan_ready, shipping, Lavish URL detection, 3 s tick
+- [x] `src/server/thumbnail.ts`: Playwright screenshot to `data/thumbs/<sid>.png`, public URL rewrite
+- [x] `src/server/gitea.ts`: PR lookup by head prefix, wrongBase, Retarget PATCH, merged → done on Sync, PR link write-back
+- [x] `src/server/notifications.ts` and `src/server/api.ts` routes from HANDOFF §10 plus audit log and checks
 
 ## UI
 - [ ] App shell: rail, header, capacity meter, Sync button, Plane check pill, notification bell, toasts, theme (dark/light/system), fonts
