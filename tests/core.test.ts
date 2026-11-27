@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { bindGuard, validateConfig } from "../src/server/config.ts";
 import { openDb } from "../src/server/db.ts";
-import { Auth } from "../src/server/auth.ts";
+import { Auth, clientIp } from "../src/server/auth.ts";
 import { audit, listAudit } from "../src/server/audit.ts";
 import { EventBus } from "../src/server/events.ts";
 import { Fixture, fixtureApi, SCENARIOS } from "../src/server/fixture.ts";
@@ -82,6 +82,13 @@ describe("auth", () => {
     const before = calls;
     expect((await auth.login("3.3.3.3", "owner")).status).toBe(429);
     expect(calls).toBe(before);
+  });
+  it("rate-limit key is X-Real-IP only from the loopback proxy (AC18)", () => {
+    const req = (peer: string, real?: string) => ({ socket: { remoteAddress: peer }, headers: real ? { "x-real-ip": real } : {} }) as any;
+    expect(clientIp(req("127.0.0.1", "1.2.3.4"))).toBe("1.2.3.4");
+    expect(clientIp(req("::ffff:127.0.0.1", "1.2.3.4"))).toBe("1.2.3.4");
+    expect(clientIp(req("127.0.0.1"))).toBe("127.0.0.1");
+    expect(clientIp(req("5.6.7.8", "1.2.3.4"))).toBe("5.6.7.8");
   });
   it("gate: 401 for api, redirect for pages, open for login and hooks (AC17)", () => {
     const { auth } = make();

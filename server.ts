@@ -6,7 +6,7 @@ import next from "next";
 import { WebSocketServer } from "ws";
 import { bindGuard, expandHome, loadConfig, loadEnv } from "./src/server/config.ts";
 import { openDb } from "./src/server/db.ts";
-import { Auth } from "./src/server/auth.ts";
+import { Auth, clientIp } from "./src/server/auth.ts";
 import { EventBus } from "./src/server/events.ts";
 import { Fixture, fixtureApi, fixtureTerminal } from "./src/server/fixture.ts";
 import { Plane } from "./src/server/plane.ts";
@@ -75,8 +75,7 @@ const server = createServer(async (req, res) => {
   try {
     if (!auth.gate(req, res, path)) return;
     if (path === "/auth/login" && req.method === "POST") {
-      const ip = req.socket.remoteAddress ?? "unknown";
-      const r = await auth.login(ip, (await readJson(req)).token);
+      const r = await auth.login(clientIp(req), (await readJson(req)).token);
       return json(res, r.status, r.body, r.cookie ? { "set-cookie": r.cookie } : {});
     }
     if (path === "/auth/logout" && req.method === "POST") return json(res, 200, {}, { "set-cookie": auth.logout(req) });
