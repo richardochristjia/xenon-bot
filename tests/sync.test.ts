@@ -7,6 +7,7 @@ import { openDb } from "../src/server/db.ts";
 import { EventBus, type XenonEvent } from "../src/server/events.ts";
 import { Plane } from "../src/server/plane.ts";
 import { Sync } from "../src/server/sync.ts";
+import { Tickets } from "../src/server/tickets.ts";
 import { sortQueue, waitingOnYou, type QueueItem } from "../src/lib/domain.ts";
 
 const cfg = () => validateConfig(JSON.parse(readFileSync("xenon.config.example.json", "utf8")));
@@ -86,6 +87,17 @@ describe("sync (AC2, AC21, AC23)", () => {
     const r = db.prepare("SELECT changed_since_draft c, first_seen_at f, milestone m FROM tickets").get() as any;
     expect([r.c, r.f, r.m]).toEqual([1, seen, "new"]);
     expect((db.prepare("SELECT COUNT(*) n FROM drafts").get() as any).n).toBe(1);
+  });
+  it("keeps a skipped ticket archived; a Done ticket reopened in Plane comes back", async () => {
+    const { s, db, sync } = setup(data([issue("FRONTENDWO-1"), issue("FRONTENDWO-2", { state: "Done" })]));
+    await sync.sync();
+    await new Tickets(db, sync, {} as never, {} as never, {} as never).handle("POST", "/api/tickets/FRONTENDWO-1/skip", {});
+    await sync.sync();
+    const archived = () => (db.prepare("SELECT ref, archived FROM tickets ORDER BY ref").all() as any[]).map((r) => r.archived);
+    expect(archived()).toEqual([1, 1]);
+    s.set(data([issue("FRONTENDWO-1"), issue("FRONTENDWO-2")]));
+    await sync.sync();
+    expect(archived()).toEqual([1, 0]);
   });
   it("maps auth_error to kind auth", async () => {
     const { events, sync } = setup({ error: { code: "auth_error", message: "nope" } });
