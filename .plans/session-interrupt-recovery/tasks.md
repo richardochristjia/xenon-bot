@@ -28,8 +28,8 @@
 - [x] AC3: `POST /resume` returns 200 on `failed`/`interrupted`, 409 on live or `ended` rows and when no slot is free
 - [x] AC4: a resumed session is `waiting_on_you`; `shipping` milestone is kept; `failed` becomes `planning`
 - [x] AC5: exactly one notification per interrupted session at boot ("resumed after server restart" / "interrupted by server restart")
-- [ ] AC6: fixture e2e S7 and S11 show the Resume and Start over buttons
-- [ ] AC7: `npm test`, `npm run lint`, `npm run e2e` and `npm run build` pass
+- [x] AC6: fixture e2e S7 and S11 show the Resume and Start over buttons
+- [ ] AC7: `npm test`, `npm run lint`, `npm run e2e` and `npm run build` pass (open: in-repo `npm test` and `npm run e2e` blocked by the pid 88395 dev server on port 4600; both pass in a scratch copy on port 4611; lint and build pass)
 - [x] Record Updates: (1) review the complete implementation; (2a) if it matches the planned Record Updates in plan.md, append those exact three `(sessions)` entries to `.agents/RECORD.md`; (2b) if the implementation diverged, do not write a wrong entry, and report the divergence in the final summary
 
 ## Manual checks
