@@ -1,20 +1,14 @@
 "use client";
 import Link from "next/link";
-import { Avatar, AGENTS, type AgentId } from "@/components/Avatar";
+import { Avatar, AGENTS } from "@/components/Avatar";
 import { PageHeader } from "@/components/Shell";
 import { Skeleton } from "@/components/parts";
 import { ProjectBadge, projectOf, StatusChip } from "@/components/ui";
-import { ago, AGENT_BY_SLOT, ticketOf, useXenon, type Session } from "@/lib/store";
-
-const LIVE = ["working", "waiting_on_you", "idle"];
-const agentOf = (s: Session): AgentId => AGENT_BY_SLOT[s.slot - 1] ?? "he";
+import { ago, agentOf, LIVE, newestPerTicket, ticketOf, useXenon } from "@/lib/store";
 
 export default function Sessions() {
   const { state, loaded, error, refresh } = useXenon();
-  // sessions arrive newest first, so the first row per ticket is the newest
-  const byRef = new Map<string, Session>();
-  for (const s of state.sessions) if (!byRef.has(s.ticketRef)) byRef.set(s.ticketRef, s);
-  const rows = [...byRef.values()].sort((a, b) => Number(!LIVE.includes(a.status)) - Number(!LIVE.includes(b.status)));
+  const rows = [...newestPerTicket(state.sessions).values()].sort((a, b) => Number(!LIVE.includes(a.status)) - Number(!LIVE.includes(b.status)));
   const live = rows.filter((s) => LIVE.includes(s.status)).length, labels = state.projects.map((p) => p.planeLabel);
   return (
     <>

@@ -140,7 +140,15 @@ export function XenonProvider({ children }: { children: ReactNode }) {
 
 // ---- shared helpers for screens ----
 export const AGENT_BY_SLOT = ["he", "ne", "ar", "kr", "rn"] as const;
-export const liveSession = (s: XState, slot: number) => s.sessions.find((x) => x.slot === slot && ["working", "waiting_on_you", "idle"].includes(x.status));
+export const LIVE = ["working", "waiting_on_you", "idle"];
+export const agentOf = (s: Session): (typeof AGENT_BY_SLOT)[number] => AGENT_BY_SLOT[s.slot - 1] ?? "he";
+export const liveSession = (s: XState, slot: number) => s.sessions.find((x) => x.slot === slot && LIVE.includes(x.status));
+// sessions arrive newest first, so the first row per ticket is the newest
+export function newestPerTicket(sessions: Session[]): Map<string, Session> {
+  const byRef = new Map<string, Session>();
+  for (const s of sessions) if (!byRef.has(s.ticketRef)) byRef.set(s.ticketRef, s);
+  return byRef;
+}
 export const ticketOf = (s: XState, ref: string) => s.tickets.find((t) => t.ref === ref);
 
 export function ago(iso?: string | null, now = Date.now()): string {

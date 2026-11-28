@@ -22,19 +22,19 @@ export default function Projects() {
           </section>
         )}
         {loaded && !!state.projects.length && (
-        <section aria-label="Registered projects">
-          <div className="tablewrap"><table className="tbl">
-            <thead><tr><th>Plane label</th><th>Local repo path</th><th>Gitea repo</th><th>Base</th><th>Health</th><th>Actions</th></tr></thead>
-            <tbody>{state.projects.map((p) => (
-              <tr key={p.planeLabel}>
-                <td><ProjectDot label={p.planeLabel} /> <b>{p.planeLabel}</b> <span className="muted">{projectColor(p.planeLabel).stack}</span></td>
-                <td className="mono">{p.repoPath}</td><td className="mono">{p.giteaRepo}</td><td className="mono">{p.baseBranch}</td>
-                <td><Health ok={!!p.health?.repoFound} label="repo" /> <Health ok={!!p.health?.labelInPlane} warn label={p.health?.labelInPlane ? "label" : "label missing"} /></td>
-                <td><button type="button" className="btn small" disabled title="Edit projects in the config file">Edit</button> <button type="button" className="btn small" disabled title="Edit projects in the config file">Remove</button></td>
-              </tr>))}</tbody>
-          </table></div>
-          {!!check?.missingLabels.length && <div className="banner warn" role="alert">Plane check: {check.missingLabels.map((l) => `label ${l} was not found in Frontend Work`).join("; ")}. Tickets for it can&apos;t be routed until the label exists.</div>}
-        </section>
+          <section aria-label="Registered projects">
+            <div className="tablewrap"><table className="tbl">
+              <thead><tr><th>Plane label</th><th>Local repo path</th><th>Gitea repo</th><th>Base</th><th>Health</th><th>Actions</th></tr></thead>
+              <tbody>{state.projects.map((p) => (
+                <tr key={p.planeLabel}>
+                  <td><ProjectDot label={p.planeLabel} /> <b>{p.planeLabel}</b> <span className="muted">{projectColor(p.planeLabel).stack}</span></td>
+                  <td className="mono">{p.repoPath}</td><td className="mono">{p.giteaRepo}</td><td className="mono">{p.baseBranch}</td>
+                  <td><Health ok={!!p.health?.repoFound} label="repo" /> <Health ok={!!p.health?.labelInPlane} warn label={p.health?.labelInPlane ? "label" : "label missing"} /></td>
+                  <td><button type="button" className="btn small" disabled title="Edit projects in the config file">Edit</button> <button type="button" className="btn small" disabled title="Edit projects in the config file">Remove</button></td>
+                </tr>))}</tbody>
+            </table></div>
+            {!!check?.missingLabels.length && <div className="banner warn" role="alert">Plane check: {check.missingLabels.map((l) => `label ${l} was not found in Frontend Work`).join("; ")}. Tickets for it can&apos;t be routed until the label exists.</div>}
+          </section>
         )}
       </main>
     </>

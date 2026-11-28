@@ -3,17 +3,15 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import "@xterm/xterm/css/xterm.css";
-import { Avatar, AGENTS, type AgentId } from "@/components/Avatar";
+import { Avatar, AGENTS } from "@/components/Avatar";
 import { PageHeader } from "@/components/Shell";
 import { Terminal } from "@/components/Terminal";
 import { Timeline } from "@/components/parts";
 import { Kbd, MilestoneLabel, ProjectBadge, projectOf, StatusChip } from "@/components/ui";
-import { ago, AGENT_BY_SLOT, json, ticketOf, useXenon, type Session, type Ticket } from "@/lib/store";
+import { ago, agentOf, json, LIVE, newestPerTicket, ticketOf, useXenon, type Session, type Ticket } from "@/lib/store";
 
 interface Detail { session: { id: string; worktree?: string }; pr: Ticket["pr"]; wrongBase: boolean; review: Ticket["review"]; writebacks: { id: number; kind: string; payload: string; ok: number; error?: string; at: string }[] }
-const LIVE = ["working", "waiting_on_you", "idle"];
 const RELAUNCHABLE = ["failed", "interrupted"];
-const agentOf = (s: Session): AgentId => AGENT_BY_SLOT[s.slot - 1] ?? "he";
 const tabLabel = (s: Session) => `${AGENTS[agentOf(s)].name} · ${s.status === "waiting_on_you" ? "waiting on you" : s.status === "working" ? s.currentTool ?? "working" : s.status}`;
 const summary = (w: Detail["writebacks"][number]) => { const p = json<Record<string, string>>(w.payload, {}); return w.kind === "state" ? `State → ${p.state ?? ""}` : `Comment: ${(p.text ?? "").slice(0, 40)}`; };
 
@@ -25,8 +23,7 @@ export default function SessionPage() {
   useEffect(() => setActive(params.ref), [params.ref]);
 
   // one tab per live session, plus the session this URL names even when it has ended; newest row per ticket
-  const byRef = new Map<string, Session>();
-  for (const s of state.sessions) if (!byRef.has(s.ticketRef)) byRef.set(s.ticketRef, s);
+  const byRef = newestPerTicket(state.sessions);
   const tabs = [...byRef.values()].filter((s) => LIVE.includes(s.status) || s.ticketRef === params.ref).sort((a, b) => a.slot - b.slot);
   const cur = byRef.get(active), t = ticketOf(state, active);
   const sid = cur?.id, status = cur?.status;

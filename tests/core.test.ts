@@ -102,7 +102,7 @@ describe("auth", () => {
     expect(run("/")).toEqual({ ok: false, status: 302 });
     expect(run("/queue")).toEqual({ ok: false, status: 302 });
     for (const p of ["/login", "/auth/login", "/internal/hooks/abc", "/icon.svg"]) expect(run(p).ok).toBe(true);
-  for (const p of ["/icon.svg.map", "/settings", "/sessions"]) expect(run(p)).toEqual({ ok: false, status: 302 });
+    for (const p of ["/icon.svg.map", "/settings", "/sessions"]) expect(run(p)).toEqual({ ok: false, status: 302 });
   });
 });
 
