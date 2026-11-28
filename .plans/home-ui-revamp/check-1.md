@@ -1,0 +1,2 @@
+- Plan holds at the pinned default-branch snapshot: Issue serialization and Plane adapter own JSON fields; existing loopback list/view test checks update time and plain output.
+- Build scope overrides companion PR delivery: local commit and patch only. Sibling supplies Git objects read-only.

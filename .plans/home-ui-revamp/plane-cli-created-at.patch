@@ -1,0 +1,113 @@
+From 4bf5131ec751710dae04f9aec03f30d3de26f591 Mon Sep 17 00:00:00 2001
+From: Richardo <richardochristjia@gmail.com>
+Date: Sun, 29 Nov 2026 00:59:26 +0700
+Subject: [PATCH] feat(issues): preserve Plane creation time in JSON
+
+---
+ src/features/issues/adapters/plane_issues.rs | 25 +++++++++++++++++++-
+ src/features/issues/application/testing.rs   |  1 +
+ src/shared/domain/model.rs                   |  2 ++
+ tests/cli.rs                                 |  5 +++-
+ 4 files changed, 31 insertions(+), 2 deletions(-)
+
+diff --git a/src/features/issues/adapters/plane_issues.rs b/src/features/issues/adapters/plane_issues.rs
+index 145680e..ea6da94 100644
+--- a/src/features/issues/adapters/plane_issues.rs
++++ b/src/features/issues/adapters/plane_issues.rs
+@@ -2,9 +2,10 @@
+ //! `PlaneClient`. Owns its own endpoint calls and wire→domain parsing; project/state resolution is
+ //! delegated to the cross-slice `ProjectResolver` the composition root injects.
+ 
+-use std::collections::HashMap;
++use std::{collections::HashMap, sync::LazyLock};
+ 
+ use anyhow::{Context, Result};
++use regex::Regex;
+ use reqwest::header::{CONTENT_TYPE, HeaderMap, HeaderName, HeaderValue};
+ use serde_json::{Value, json};
+ 
+@@ -973,10 +974,32 @@ fn parse_issue(v: &Value, project: &Project) -> Result<Issue> {
+         priority: optional_string(v, ["priority"]),
+         labels: parse_label_names(v),
+         assignees: parse_assignees(v),
++        created_at: optional_string(v, ["created_at"]).filter(|s| valid_created_at(s)),
+         updated_at: optional_string(v, ["updated_at"]),
+     })
+ }
+ 
++fn valid_created_at(value: &str) -> bool {
++    static TIMESTAMP: LazyLock<Regex> = LazyLock::new(|| {
++        Regex::new(r"\A([0-9]{4})-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\.[0-9]+)?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])\z").unwrap()
++    });
++    let Some(c) = TIMESTAMP.captures(value) else {
++        return false;
++    };
++    let year = c[1].parse::<u16>().unwrap();
++    let max_day = match &c[2] {
++        "02" if year.is_multiple_of(4)
++            && (!year.is_multiple_of(100) || year.is_multiple_of(400)) =>
++        {
++            29
++        }
++        "02" => 28,
++        "04" | "06" | "09" | "11" => 30,
++        _ => 31,
++    };
++    c[3].parse::<u8>().unwrap() <= max_day
++}
++
+ /// Label names, only when every label arrived expanded; bare ids are omitted, not shown as names.
+ fn parse_label_names(v: &Value) -> Option<Vec<String>> {
+     v.get("labels")?
+diff --git a/src/features/issues/application/testing.rs b/src/features/issues/application/testing.rs
+index 3b5ce6a..802b8f0 100644
+--- a/src/features/issues/application/testing.rs
++++ b/src/features/issues/application/testing.rs
+@@ -31,6 +31,7 @@ pub(crate) fn issue(reference: &str, state: &str) -> Issue {
+         priority: None,
+         labels: None,
+         assignees: None,
++        created_at: None,
+         updated_at: None,
+     }
+ }
+diff --git a/src/shared/domain/model.rs b/src/shared/domain/model.rs
+index c083a33..6c84820 100644
+--- a/src/shared/domain/model.rs
++++ b/src/shared/domain/model.rs
+@@ -77,6 +77,8 @@ pub(crate) struct Issue {
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub(crate) assignees: Option<Vec<IssueAssignee>>,
+     #[serde(skip_serializing_if = "Option::is_none")]
++    pub(crate) created_at: Option<String>,
++    #[serde(skip_serializing_if = "Option::is_none")]
+     pub(crate) updated_at: Option<String>,
+ }
+ 
+diff --git a/tests/cli.rs b/tests/cli.rs
+index 8606a4c..22f803f 100644
+--- a/tests/cli.rs
++++ b/tests/cli.rs
+@@ -2414,7 +2414,8 @@ async fn issue_fields_json_omit_email_and_text_output_is_unchanged() {
+     .await;
+     let item = json!({
+         "id":"i-1","sequence_id":1,"name":"Fix it","state":"st-1","url":"http://plane/CLI-1",
+-        "priority":"urgent","updated_at":"2026-11-20T10:34:46Z",
++        "priority":"urgent","created_at":"2026-11-18T08:15:00.123456+00:00",
++        "updated_at":"2026-11-20T10:34:46Z","description_html":"<p>Full body</p>",
+         "labels":[{"id":"l-1","name":"bug"}],
+         "assignees":[{"id":"user-1","display_name":"Felix","email":"felix@example.com"}]
+     });
+@@ -2477,7 +2478,9 @@ async fn issue_fields_json_omit_email_and_text_output_is_unchanged() {
+         i["assignees"],
+         json!([{"id":"user-1","display_name":"Felix"}])
+     );
++    assert_eq!(i["created_at"], "2026-11-18T08:15:00.123456+00:00");
+     assert_eq!(i["updated_at"], "2026-11-20T10:34:46Z");
++    assert_eq!(i["body_html"], "<p>Full body</p>");
+     assert_eq!(i["reference"], "CLI-1");
+ 
+     let view = plane(&profile, &server.uri())
+-- 
+2.50.1 (Apple Git-155)
+

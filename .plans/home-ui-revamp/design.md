@@ -1,0 +1,15 @@
+## Design
+- Plan folder: .plans/home-ui-revamp/
+- Mode: redesign · kind: app
+- Look: existing system and supplied handoff palette · dark reference with light/system preserved · Inter + JetBrains Mono · source `~/Downloads/01 · Agents (home)-html.zip` and `~/Downloads/HOME-PAGE.md`
+- Direction: desktop honeycomb, compact phone roster · “Who needs me?” · not a marketing hero
+- Representation: attention → headline and outline/diamond/icon/text; capacity → pips and count; progress → milestone segments; waiting work → request cards; source tickets → filterable list; latest output → one wrapping peek
+- Hierarchy: L1 waiting headline · L2 agent/request title · L3 age, priority and project
+- Type roles: L1 26/600 · L2 14–16/500–700 · L3 11–13/400–600; mono for refs, keys and output
+- Spacing map: approved 1.05 hex grid; 20–22px card padding; 40px section gap; 44px touch targets on phone
+- Components: shared rail/header/buttons/avatars/badges/track; home AgentStage, agent cell/roster, peek, request card, ticket row and filters
+- Allowances: hex focus is drawn outside clipped shape; approved decorative lattice/sparks are hidden from assistive tech; reduce motion stops decorative and avatar animation; artboard is not a mobile mock
+- Widths: 1440,1280,1024,820,768,390. 1440/1280: 236×272 hexes and stage columns, Needs you 440px beside feed at 1440. 1024/820: side panels below stage and lower sections stack. 768/390: same peek/actions through compact roster; header and rows reflow.
+- States: never synced; no open tickets; nothing waiting; empty filtered results; loading with preserved rows; failed/stale/auth; disabled seats; full/queued; drafting; failed/interrupted with recovery; signed-out login.
+- Before: .plans/home-ui-revamp/taste/before · authenticated S10 production fixture; reference in .plans/home-ui-revamp/taste/reference · 390px baseline width 554px vs 480px reference; generic checker raw 73 FAIL / 71 WARN on fixture snapshot, including page-only rules (not app verdict).
+- Gate (app): capture production fixture at all target widths and compare to export on desktop/roster criteria on phone; run consistency.mjs with app flags from design-forge modes/app.md, evaluate app-relevant failures; no clipped text, overlap or off-viewport actions, no overflow; axe pass, contrast ≥4.5:1, reduced motion, shared navigation unaffected. Use isolated fixture and temp Chrome profile. Report any page-only checker exclusions and reasons, not a claimed pass on raw output.
