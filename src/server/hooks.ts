@@ -40,7 +40,7 @@ export class Hooks {
     else if (ev === "Stop" || ev === "Notification") status = "waiting_on_you";
     else if (ev === "SessionEnd") status = "ended";
     if (!status) return 200;
-    this.db.prepare("UPDATE sessions SET status = ?, current_tool = ?, last_event = ? WHERE id = ?").run(status, tool, ev, sid);
+    this.db.prepare("UPDATE sessions SET status = ?, current_tool = ?, last_event = ?, prompted = prompted OR ? WHERE id = ?").run(status, tool, ev, ev === "UserPromptSubmit" ? 1 : 0, sid);
     this.bus.emit({ type: "session.status", id: sid, status, currentTool: tool });
     return 200;
   }

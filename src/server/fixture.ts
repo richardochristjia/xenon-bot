@@ -1,6 +1,6 @@
-// Fixture mode (XENON_FIXTURE=1): in-memory fakes so every screen state S1-S10 is reachable
+// Fixture mode (XENON_FIXTURE=1): in-memory fakes so every screen state S1-S11 is reachable
 // without Plane, Gitea or Claude. Sample data follows HANDOFF §14; the UI phase extends it.
-export const SCENARIOS = ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10"] as const;
+export const SCENARIOS = ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10", "S11"] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
 const T = (ref: string, title: string, milestone: string, priority = "none", labels = ["klip-frontend"]) => ({
@@ -41,6 +41,7 @@ export function fixtureState(id: Scenario): FixtureState {
     case "S5": s.planeCheck.missingLabels = ["Athenix_Frontend"]; s.projects[2].health.labelInPlane = false; break;
     case "S6": s.tickets[0].milestone = "drafting"; break;
     case "S7": s.sessions[0].status = "failed"; s.tickets[1].milestone = "failed"; break;
+    case "S11": s.sessions[0].status = "interrupted"; break;
     case "S8": s.banner = { kind: "writeback_failed" }; break;
     case "S9": s.banner = { kind: "reconnecting" }; break;
     case "S10":

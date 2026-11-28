@@ -114,6 +114,13 @@ describe("gitea", () => {
 });
 
 describe("notifications", () => {
+  it("session.recovered adds one row and suppresses the resume's waiting_on_you", () => {
+    const s = setup(), n = new Notifications(s.db, s.bus);
+    s.bus.emit({ type: "session.recovered", id: "s1", resumed: true });
+    s.bus.emit({ type: "session.status", id: "s1", status: "waiting_on_you" });
+    s.bus.emit({ type: "session.recovered", id: "s1", resumed: false });
+    expect(n.list().map((x) => x.message).reverse()).toEqual(["T-1 resumed after server restart", "T-1 interrupted by server restart"]);
+  });
   it("one notification per waiting_on_you, mark all read", () => {
     const s = setup(), hooks = new Hooks(s.db, s.bus), n = new Notifications(s.db, s.bus);
     for (const ev of ["Stop", "Notification", "Stop"]) hooks.handle("s1", "tok", { hook_event_name: ev });

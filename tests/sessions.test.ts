@@ -10,6 +10,7 @@ import { openDb } from "../src/server/db.ts";
 import { EventBus } from "../src/server/events.ts";
 import { FakePty } from "../src/server/fixture.ts";
 import { Hooks } from "../src/server/hooks.ts";
+import { Notifications } from "../src/server/notifications.ts";
 import { HostRunner, sanitizeBrief } from "../src/server/runner.ts";
 import { Sessions } from "../src/server/sessions.ts";
 import { listAudit } from "../src/server/audit.ts";
@@ -129,11 +130,11 @@ describe("prefill (AC4-AC8)", () => {
   it("skips the prefill on resume", async () => {
     const s = await start();
     const sid = s.row("SELECT id FROM sessions").id;
+    s.db.prepare("UPDATE sessions SET prompted=1").run();
     s.sessions.recover();
-    s.sessions.resume(sid);
     s.ptys[1].emit(PASTE_ON);
     expect(s.ptys[1].written).toEqual([]);
-    expect(s.row("SELECT status FROM sessions").status).toBe("working");
+    expect(s.row("SELECT status FROM sessions WHERE id=?", sid).status).toBe("waiting_on_you");
   });
 });
 
@@ -237,15 +238,98 @@ describe("quick reply and terminal (AC11, AC12)", () => {
   });
 });
 
-describe("recovery", () => {
-  it("marks stale running rows interrupted and resumes with --resume", async () => {
-    const s = setup();
-    s.ticket("FRONTENDWO-1");
-    const sid = ((await s.sessions.approve("FRONTENDWO-1")).body as any).sessionId;
+describe("recovery and resume", () => {
+  const running = async (s: ReturnType<typeof setup>, n: number, prompted = 1) => {
+    for (let i = 1; i <= n; i++) { s.ticket(`FRONTENDWO-${i}`); await s.sessions.approve(`FRONTENDWO-${i}`); }
+    s.db.prepare("UPDATE sessions SET prompted=?, started_at=ref").run(prompted); // deterministic start order
+    return (s.db.prepare("SELECT id FROM sessions ORDER BY ref").all() as any[]).map((r) => r.id as string);
+  };
+  const post = (s: ReturnType<typeof setup>, sid: string, a = "resume") => s.sessions.handle("POST", `/api/sessions/${sid}/${a}`, {});
+
+  it("1: resumes prompted rows with --resume up to the cap", async () => {
+    const s = setup(), ids = await running(s, 2);
     s.sessions.recover();
-    expect(s.row("SELECT status FROM sessions").status).toBe("interrupted");
-    expect((await s.sessions.handle("POST", `/api/sessions/${sid}/resume`, {}))?.status).toBe(200);
+    expect(s.spawned.slice(2).map((p) => p.args.slice(0, 2))).toEqual(ids.map((id) => ["--resume", id]));
+    expect(s.row("SELECT COUNT(*) n FROM sessions WHERE status='interrupted'").n).toBe(0);
+    expect(existsSync(s.spawned[2].args[3])).toBe(true);
+  });
+  it("2: an unprompted row restarts fresh with the prefill and ends the old row", async () => {
+    const s = setup(), [sid] = await running(s, 1, 0);
+    s.sessions.recover();
+    expect(s.spawned[1].args).toContain("--session-id");
+    expect(s.spawned.every((p) => !p.args.includes("--resume"))).toBe(true);
+    s.ptys[1].emit("\x1b[?2004h");
+    expect(s.ptys[1].written.join("")).toContain("do FRONTENDWO-1");
+    expect(s.row("SELECT status FROM sessions WHERE id=?", sid).status).toBe("ended");
+  });
+  it("3: only the oldest rows resume when over the cap", async () => {
+    const s = setup(), ids = await running(s, 2);
+    s.db.prepare("INSERT INTO tickets (ref,title,labels,first_seen_at) VALUES ('T-3','t','[]','t')").run();
+    s.db.prepare("INSERT INTO sessions (id,ref,slot,status,hook_token,worktree,started_at,prompted) VALUES ('zz','T-3',3,'working','k','/x','zzz',1)").run();
+    s.sessions.recover();
+    expect(s.spawned.slice(2).map((p) => p.args[1])).toEqual(ids);
+    expect(s.row("SELECT status FROM sessions WHERE id='zz'").status).toBe("interrupted");
+  });
+  it("4: queued tickets start after recovery fills what it can", async () => {
+    const s = setup(2), [sid] = await running(s, 1);
+    s.ticket("FRONTENDWO-9");
+    s.db.prepare("UPDATE tickets SET queue_position=1 WHERE ref='FRONTENDWO-9'").run();
+    s.sessions.recover();
+    await wait(() => s.spawned.length === 3);
     expect(s.spawned[1].args.slice(0, 2)).toEqual(["--resume", sid]);
-    expect(existsSync(s.spawned[1].args[3])).toBe(true);
+    expect(s.spawned[2].args).toContain("FRONTENDWO-9");
+  });
+  it("5: failed prompted row resumes as waiting_on_you and planning", async () => {
+    const s = setup(), [sid] = await running(s, 1);
+    s.ptys[0].exit(1);
+    await wait(() => s.row("SELECT status FROM sessions").status === "failed");
+    expect(s.row("SELECT milestone m FROM tickets").m).toBe("failed");
+    expect((await post(s, sid))?.status).toBe(200);
+    expect(s.spawned[1].args.slice(0, 2)).toEqual(["--resume", sid]);
+    expect(s.row("SELECT status FROM sessions").status).toBe("waiting_on_you");
+    expect(s.row("SELECT milestone m FROM tickets").m).toBe("planning");
+  });
+  it("10: one notification per interrupted session at boot", async () => {
+    const s = setup(1), ids = await running(s, 1);
+    s.ticket("FRONTENDWO-2");
+    s.db.prepare("INSERT INTO sessions (id,ref,slot,status,hook_token,worktree,started_at,prompted) VALUES ('zz','FRONTENDWO-2',3,'working','k','/x','zzz',1)").run();
+    const n = new Notifications(s.db, s.bus);
+    s.sessions.recover();
+    expect(n.list().map((x) => x.message).sort()).toEqual(["FRONTENDWO-1 resumed after server restart", "FRONTENDWO-2 interrupted by server restart"]);
+    expect(ids).toHaveLength(1);
+  });
+  it("6: a shipping milestone survives resume", async () => {
+    const s = setup(), [sid] = await running(s, 1);
+    s.db.prepare("UPDATE sessions SET status='interrupted'").run();
+    s.db.prepare("UPDATE tickets SET milestone='shipping'").run();
+    expect((await post(s, sid))?.status).toBe(200);
+    expect(s.row("SELECT milestone m FROM tickets").m).toBe("shipping");
+  });
+  it("7: live, ended and no-slot rows give 409", async () => {
+    const s = setup(1), [sid] = await running(s, 1);
+    expect((await post(s, sid))?.status).toBe(409); // live
+    s.db.prepare("UPDATE sessions SET status='ended'").run();
+    expect((await post(s, sid))?.status).toBe(409);
+    s.db.prepare("UPDATE sessions SET status='failed'").run();
+    s.ticket("FRONTENDWO-2");
+    await s.sessions.approve("FRONTENDWO-2"); // takes the only slot
+    expect((await post(s, sid))?.status).toBe(409);
+  });
+  it("8: UserPromptSubmit sets prompted, other hooks do not", async () => {
+    const s = setup(), [sid] = await running(s, 1, 0);
+    const tok = s.row("SELECT hook_token t FROM sessions").t, h = new Hooks(s.db, s.bus);
+    h.handle(sid, tok, { hook_event_name: "Notification" });
+    expect(s.row("SELECT prompted p FROM sessions").p).toBe(0);
+    h.handle(sid, tok, { hook_event_name: "UserPromptSubmit" });
+    expect(s.row("SELECT prompted p FROM sessions").p).toBe(1);
+  });
+  it("9: Start over on a failed row makes a new row with the prefill and ends the old one", async () => {
+    const s = setup(), [sid] = await running(s, 1);
+    s.ptys[0].exit(1);
+    await wait(() => s.row("SELECT status FROM sessions").status === "failed");
+    expect((await post(s, sid, "restart"))?.status).toBe(200);
+    expect(s.spawned[1].args).toContain("--session-id");
+    expect(s.row("SELECT status FROM sessions WHERE id=?", sid).status).toBe("ended");
+    expect(s.row("SELECT COUNT(*) n FROM sessions").n).toBe(2);
   });
 });

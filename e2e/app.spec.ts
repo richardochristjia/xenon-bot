@@ -168,11 +168,21 @@ test("Shortcuts: ?, S, n, cmd+1 and escape", async ({ page }) => {
   await expect(async () => { await page.keyboard.press("Control+1"); await expect(page).toHaveURL(/\/sessions\/FRONTENDWO-/, { timeout: 1000 }); }).toPass();
 });
 
-test("States S1 to S10 render", async ({ page }) => {
+test("States S1 to S11 render", async ({ page }) => {
   await login(page);
-  for (const id of ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10"]) {
+  for (const id of ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10", "S11"]) {
     await page.request.get(`/api/fixture/state?id=${id}`);
     await page.goto("/queue");
     await expect(page.getByRole("heading", { name: "Queue", level: 1 })).toBeVisible();
+  }
+});
+
+test("S7 failed and S11 interrupted sessions offer Resume and Start over", async ({ page }) => {
+  await login(page);
+  for (const id of ["S7", "S11"]) {
+    await page.request.get(`/api/fixture/state?id=${id}`);
+    await page.goto("/sessions/FRONTENDWO-13");
+    await expect(page.getByRole("button", { name: "Resume", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Start over", exact: true })).toBeVisible();
   }
 });

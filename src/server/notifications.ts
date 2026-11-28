@@ -11,6 +11,11 @@ export class Notifications {
         this.last.set(String(e.id), String(e.status));
         // one per entry into waiting_on_you: repeated Notification hooks do not stack
         if (e.status === "waiting_on_you" && prev !== "waiting_on_you") this.add("waiting", this.ref(e.id), "is waiting on you");
+      } else if (e.type === "session.recovered") {
+        const id = String(e.id);
+        // the resume's own waiting_on_you must not add a second row
+        if (e.resumed) this.last.set(id, "waiting_on_you");
+        this.add(e.resumed ? "waiting" : "error", this.ref(id), e.resumed ? "resumed after server restart" : "interrupted by server restart");
       } else if (e.type === "session.ended" && e.failed) this.add("error", this.ref(e.id), "session ended without a PR");
       else if (e.type === "draft.failed" && typeof e.ref === "string" && typeof e.message === "string") this.add("error", e.ref, e.message);
       else if (e.type === "pr.opened") this.add("success", String(e.ref), "PR opened");
