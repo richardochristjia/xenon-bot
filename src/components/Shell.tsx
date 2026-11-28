@@ -115,7 +115,7 @@ export function Bell() {
           {state.notifications.map((n) => (
             <button type="button" key={n.id} className={`note${n.read ? "" : " unread"}`} onClick={() => void read(n.id)}>
               <i className={n.kind === "waiting" ? "diamond amber" : `dot ${n.kind === "error" || n.kind === "writeback_failed" ? "red" : n.kind === "success" ? "green" : ""}`} />
-              <span><b>{n.title}</b>{n.body && <span className="muted"> {n.body}</span>}</span>
+              <span><b>{n.message ?? n.title}</b>{n.body && <span className="muted"> {n.body}</span>}</span>
               <span className="muted mono">{ago(n.at ?? n.createdAt)}</span>
             </button>
           ))}

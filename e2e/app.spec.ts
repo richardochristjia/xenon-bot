@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
 import WebSocket from "ws";
 
 test.describe.configure({ mode: "serial" });
@@ -47,6 +47,45 @@ test("Agents screen", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Latest from Plane" })).toBeVisible();
   await expect(page.getByText("FRONTENDWO-17").first()).toBeVisible();
   await axe(page);
+});
+
+test("draft failure shows one error toast and stays in Notifications after reload", async ({ page }) => {
+  await login(page);
+  const ref = "FRONTENDWO-15";
+  const reason = "Claude usage limit reached. Try again after 9:30pm (Asia/Jakarta).";
+  const message = `${ref} ${reason}`;
+  const note = { id: 2, kind: "error", ref, message, read: false, createdAt: new Date().toISOString() };
+  const legacy = { id: 1, kind: "waiting", title: "Session update", body: "Waiting on you", read: true };
+  let failed = false, events: WebSocketRoute | undefined;
+  await page.routeWebSocket("/ws/events", (ws) => { events = ws; });
+  await page.route("/api/state", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), notifications: failed ? [note, legacy] : [legacy], unread: failed ? 1 : 0 } });
+  });
+  await page.route(`/api/tickets/${ref}/draft`, async (route) => {
+    expect(route.request().method()).toBe("POST");
+    await route.fulfill({ json: { milestone: "drafting" } });
+    failed = true;
+    events?.send(JSON.stringify({ type: "draft.failed", ref, message: reason }));
+    events?.send(JSON.stringify({ type: "notification.created", notification: note }));
+  });
+
+  await page.goto(`/tickets/${ref}`);
+  await expect.poll(() => !!events).toBe(true);
+  await page.getByRole("button", { name: "Draft prompt" }).click();
+  await expect(page.locator(".toast.error").getByText(message, { exact: true })).toBeVisible();
+  await expect(page.locator(".toast")).toHaveCount(1);
+
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Queue" }).click();
+  const bell = page.getByRole("button", { name: "Notifications, 1 unread" });
+  await expect(bell).toBeVisible();
+  await page.reload();
+  await bell.click();
+  const notifications = page.getByRole("dialog", { name: "Notifications" });
+  await expect(notifications.getByText(message, { exact: true })).toHaveCount(1);
+  await expect(notifications.getByText("Session update", { exact: true })).toBeVisible();
+  await expect(notifications.getByText("Waiting on you", { exact: true })).toBeVisible();
+  await expect(page.locator(".toast")).toHaveCount(0);
 });
 
 test("Queue screen, j/k selection and search", async ({ page }) => {

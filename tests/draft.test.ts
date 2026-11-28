@@ -1,10 +1,11 @@
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { validateConfig } from "../src/server/config.ts";
 import { openDb } from "../src/server/db.ts";
-import { EventBus } from "../src/server/events.ts";
+import { EventBus, type XenonEvent } from "../src/server/events.ts";
+import { Notifications } from "../src/server/notifications.ts";
 import { Plane } from "../src/server/plane.ts";
 import { Sync } from "../src/server/sync.ts";
 import { Draft, type DraftResult } from "../src/server/draft.ts";
@@ -16,24 +17,32 @@ const result = (o: Partial<DraftResult> = {}): DraftResult => ({ kind: "prompt",
   openQuestions: [], filesLookedAt: ["a.ts"], prompt: "do FRONTENDWO-1", planeComment: "", ...o });
 
 function setup(labels: string[], title = "Fix it", out: Partial<DraftResult> = {}) {
-  const c = cfg(), db = openDb(":memory:"), bus = new EventBus(), calls: any[] = [];
+  const c = cfg(), db = openDb(":memory:"), bus = new EventBus(), calls: any[] = [], events: XenonEvent[] = [];
+  const notes = new Notifications(db, bus);
+  bus.on((e) => events.push(e));
   db.prepare("INSERT INTO tickets (ref,title,labels,first_seen_at,updated_at) VALUES ('FRONTENDWO-1',?,?,?,?)")
     .run(title, JSON.stringify(labels), "t", "2026-01-01T00:00:00Z");
-  const queryFn = (p: any) => { calls.push(p); return (async function* () { yield { type: "result", subtype: "success", structured_output: result(out) }; })(); };
+  const messages: unknown[] = [{ type: "result", subtype: "success", structured_output: result(out) }];
+  const queryFn = (p: any) => { calls.push(p); return (async function* () { yield* messages; })(); };
   const draft = new Draft(db, c, { cookieSecret: "x".repeat(20), claudeOauthToken: "tok" }, bus, queryFn, async () => "/wt");
-  return { db, draft, calls, c, bus };
+  return { db, draft, calls, c, bus, events, messages, notes };
 }
 const row = (db: any) => db.prepare("SELECT * FROM drafts WHERE ref='FRONTENDWO-1'").get();
 const milestone = (db: any) => db.prepare("SELECT milestone FROM tickets").get().milestone;
+const assistantRateLimit = (text?: string) => ({ type: "assistant", error: "rate_limit", message: { content: text ? [{ type: "text", text }] : [] } });
+const limitEvent = (status: "rejected" | "allowed_warning", resetsAt?: number) => ({ type: "rate_limit_event", rate_limit_info: { status, resetsAt } });
+const noOutput = { type: "result", subtype: "success" };
+const failureOf = (message: string) => ({ type: "draft.failed", ref: "FRONTENDWO-1", message });
 
 describe("label rule (AC3)", () => {
   it("0 labels: needs_info, no SDK call", async () => {
-    const { db, draft, calls } = setup([]);
+    const { db, draft, calls, notes } = setup([]);
     await draft.draft("FRONTENDWO-1");
     expect(calls).toHaveLength(0);
     expect(row(db)).toMatchObject({ kind: "needs_info", block_kind: "no_label" });
     expect(row(db).plane_comment).toMatch(/^Add one of: NHCS_ESS_MSS/);
     expect(milestone(db)).toBe("needs_info");
+    expect(notes.list()).toEqual([]);
   });
   it("2+ labels: split comment, no SDK call", async () => {
     const { db, draft, calls } = setup(["klip-frontend", "NHCS_Frontend"]);
@@ -57,10 +66,11 @@ describe("draft agent", () => {
     expect(row(db).skill).toBe("diagnose-bug");
     expect(milestone(db)).toBe("prompt_ready");
   });
-  it("empty prompt becomes needs_info", async () => {
-    const { db, draft } = setup(["klip-frontend"], "x", { prompt: "  " });
+  it("empty prompt becomes needs_info without an error notification", async () => {
+    const { db, draft, notes } = setup(["klip-frontend"], "x", { prompt: "  " });
     await draft.draft("FRONTENDWO-1");
     expect(milestone(db)).toBe("needs_info");
+    expect(notes.list()).toEqual([]);
   });
   it("read-only tools, worktree cwd, env without ANTHROPIC_API_KEY (AC5)", async () => {
     process.env.ANTHROPIC_API_KEY = "secret"; process.env.XENON_TEST_SECRET = "s";
@@ -86,6 +96,77 @@ describe("draft agent", () => {
     const bad = new Draft(db, cfg(), { cookieSecret: "x" }, new EventBus(), () => (async function* () { yield { type: "result", subtype: "error_max_turns" }; })(), async () => "/wt");
     await expect(bad.draft("FRONTENDWO-1")).rejects.toThrow(/error_max_turns/);
     expect(milestone(db)).toBe("new");
+  });
+});
+
+describe("draft failure notifications", () => {
+  it("uses the assistant rate-limit reset despite a success result without output, and permits retry", async () => {
+    const { db, draft, events, messages, notes } = setup(["klip-frontend"]);
+    const [success] = messages;
+    messages.splice(0, 1, assistantRateLimit("You've hit your 5-hour limit · resets 9:30pm (Asia/Jakarta)"), noOutput);
+    const message = "Claude usage limit reached. Try again after 9:30pm (Asia/Jakarta).";
+
+    await expect(draft.draft("FRONTENDWO-1")).rejects.toThrow(message);
+    expect(row(db)).toBeUndefined();
+    expect(milestone(db)).toBe("new");
+    expect(events.filter((e) => e.type === "draft.failed")).toEqual([failureOf(message)]);
+    expect(events.some((e) => e.type === "draft.ready")).toBe(false);
+    const [note] = notes.list();
+    expect(notes.list()).toEqual([expect.objectContaining({ kind: "error", ref: "FRONTENDWO-1", message: `FRONTENDWO-1 ${message}`, read: false })]);
+    expect(events.filter((e) => e.type === "notification.created")).toEqual([{ type: "notification.created", notification: note }]);
+
+    messages.splice(0, messages.length, success);
+    await draft.draft("FRONTENDWO-1");
+    expect(milestone(db)).toBe("prompt_ready");
+    expect(row(db)).toMatchObject({ kind: "prompt" });
+    expect(notes.list()).toEqual([note]);
+  });
+
+  it("prefers the rejected SDK rate-limit event's reset timestamp", async () => {
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-01-01T12:00:00Z"));
+    try {
+      const { draft, messages, events } = setup(["klip-frontend"]);
+      const reset = Date.parse("2026-01-01T13:30:00Z") / 1000;
+      messages.splice(0, 1, limitEvent("rejected", reset), assistantRateLimit("You've hit your 5-hour limit · resets 9:30pm (Asia/Jakarta)"), noOutput);
+      await expect(draft.draft("FRONTENDWO-1")).rejects.toThrow("Claude usage limit reached.");
+      expect(events.filter((e) => e.type === "draft.failed")).toEqual([failureOf("Claude usage limit reached. Try again after Jan 1, 1:30 PM UTC.")]);
+    } finally { clock.mockRestore(); }
+  });
+
+  it.each([
+    ["missing assistant reset", assistantRateLimit()],
+    ["invalid assistant time", assistantRateLimit("You've hit your 5-hour limit · resets 19:99pm (Asia/Jakarta)")],
+    ["invalid assistant zone", assistantRateLimit("You've hit your 5-hour limit · resets 9:30pm (private/worktree)")],
+    ["unexpected assistant suffix", assistantRateLimit("You've hit your 5-hour limit · resets 9:30pm (Asia/Jakarta) /private/worktree")],
+    ["missing event reset", limitEvent("rejected")],
+    ["invalid event reset", limitEvent("rejected", Number.MAX_SAFE_INTEGER)],
+  ])("does not show %s", async (_name, signal) => {
+    const { draft, messages, events } = setup(["klip-frontend"]);
+    messages.splice(0, 1, signal, noOutput);
+    await expect(draft.draft("FRONTENDWO-1")).rejects.toThrow("Claude usage limit reached. Try again later.");
+    expect(events.filter((e) => e.type === "draft.failed")).toEqual([failureOf("Claude usage limit reached. Try again later.")]);
+  });
+
+  it("does not fail a valid structured result after a nonblocking usage warning", async () => {
+    const { db, draft, messages, notes } = setup(["klip-frontend"]);
+    messages.unshift(limitEvent("allowed_warning", Math.floor(Date.now() / 1000) + 3600));
+    await draft.draft("FRONTENDWO-1");
+    expect(milestone(db)).toBe("prompt_ready");
+    expect(notes.list()).toEqual([]);
+  });
+
+  it("gives safe retry copy for an SDK failure after a nonblocking warning", async () => {
+    const { draft, messages, events } = setup(["klip-frontend"]);
+    messages.splice(0, 1, limitEvent("allowed_warning"), { type: "result", subtype: "error_during_execution", errors: ["provider diagnostics"] });
+    await expect(draft.draft("FRONTENDWO-1")).rejects.toThrow("error_during_execution");
+    expect(events.filter((e) => e.type === "draft.failed")).toEqual([failureOf("Couldn't draft this ticket. Try Draft prompt again.")]);
+  });
+
+  it("does not expose worktree or Git diagnostics", async () => {
+    const { db, c, bus, events } = setup(["klip-frontend"]);
+    const draft = new Draft(db, c, { cookieSecret: "x" }, bus, undefined, async () => { throw new Error("fatal: git worktree /private/repo"); });
+    await expect(draft.draft("FRONTENDWO-1")).rejects.toThrow("fatal: git worktree /private/repo");
+    expect(events.filter((e) => e.type === "draft.failed")).toEqual([failureOf("Couldn't draft this ticket. Try Draft prompt again.")]);
   });
 });
 

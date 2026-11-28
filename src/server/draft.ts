@@ -36,6 +36,30 @@ export function draftEnv(src: NodeJS.ProcessEnv, env: Env): Record<string, strin
   return out;
 }
 
+class DraftUsageLimitError extends Error {
+  constructor(reset?: string) {
+    super(`Claude usage limit reached. Try again ${reset ? `after ${reset}` : "later"}.`);
+  }
+}
+
+function rateLimitEventReset(seconds: unknown): string | undefined {
+  if (typeof seconds !== "number" || !Number.isSafeInteger(seconds)) return;
+  const reset = seconds * 1000, now = Date.now();
+  if (reset <= now || reset > now + 32 * 24 * 60 * 60 * 1000) return;
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "UTC", timeZoneName: "short",
+  }).format(Math.ceil(reset / 60_000) * 60_000);
+}
+
+function assistantRateLimitReset(text: unknown): string | undefined {
+  if (typeof text !== "string" || text.length > 128) return;
+  const match = /^You've hit your (?:\d{1,2}-hour|weekly) limit · resets ((?:1[0-2]|[1-9])(?::[0-5]\d)?(?:am|pm)) \(([A-Za-z][A-Za-z0-9_+-]*(?:\/[A-Za-z0-9_+-]+)*)\)$/.exec(text.trim());
+  if (!match) return;
+  const [, time, timeZone] = match;
+  try { new Intl.DateTimeFormat("en", { timeZone }); } catch { return; }
+  return `${time} (${timeZone})`;
+}
+
 export class Draft {
   constructor(private db: DB, private cfg: Config, private env: Env, private bus: EventBus,
     private queryFn: QueryFn = sdkQuery as unknown as QueryFn, private ensureWt = ensureWorktree) {}
@@ -63,7 +87,8 @@ export class Draft {
     } catch (e) {
       // back to new so the owner can retry; the error shows as a toast
       this.db.prepare("UPDATE tickets SET milestone='new' WHERE ref = ?").run(ref);
-      this.bus.emit({ type: "draft.failed", ref, message: (e as Error).message });
+      const message = e instanceof DraftUsageLimitError ? e.message : "Couldn't draft this ticket. Try Draft prompt again.";
+      this.bus.emit({ type: "draft.failed", ref, message });
       throw e;
     }
   }
@@ -74,17 +99,33 @@ Repo: ${p.giteaRepo} (${p.stack}), base branch ${p.baseBranch}.
 Title: ${t.title}
 Description:
 ${t.body_html || "(none)"}`;
-    let out: unknown;
-    for await (const m of this.queryFn({ prompt, options: {
-      cwd, systemPrompt: SYSTEM, tools: DRAFT_TOOLS, allowedTools: DRAFT_TOOLS, permissionMode: "dontAsk", maxTurns: 30,
-      settingSources: [], env: draftEnv(process.env, this.env), outputFormat: { type: "json_schema", schema: SCHEMA } } })) {
-      if (m.type === "result") {
-        if (m.subtype !== "success" || !m.structured_output) throw new Error(`draft agent failed: ${m.subtype}`);
-        out = m.structured_output;
+    let out: unknown, usageLimited = false;
+    let eventReset: string | undefined, assistantReset: string | undefined;
+    try {
+      for await (const m of this.queryFn({ prompt, options: {
+        cwd, systemPrompt: SYSTEM, tools: DRAFT_TOOLS, allowedTools: DRAFT_TOOLS, permissionMode: "dontAsk", maxTurns: 30,
+        settingSources: [], env: draftEnv(process.env, this.env), outputFormat: { type: "json_schema", schema: SCHEMA } } })) {
+        if (m.type === "rate_limit_event" && m.rate_limit_info?.status === "rejected") {
+          usageLimited = true;
+          eventReset = rateLimitEventReset(m.rate_limit_info.resetsAt) ?? eventReset;
+        } else if (m.type === "assistant" && m.error === "rate_limit") {
+          usageLimited = true;
+          if (Array.isArray(m.message?.content)) {
+            for (const block of m.message.content) {
+              if (block?.type === "text") assistantReset ??= assistantRateLimitReset(block.text);
+            }
+          }
+        } else if (m.type === "result") {
+          if (m.subtype !== "success" || !m.structured_output) throw new Error(`draft agent failed: ${m.subtype}`);
+          out = m.structured_output;
+        }
       }
+      if (!out) throw new Error("draft agent returned no result");
+      return out as DraftResult;
+    } catch (e) {
+      if (usageLimited) throw new DraftUsageLimitError(eventReset ?? assistantReset);
+      throw e;
     }
-    if (!out) throw new Error("draft agent returned no result");
-    return out as DraftResult;
   }
 
   private save(t: any, r: DraftResult, blockKind: string | null = null) {
