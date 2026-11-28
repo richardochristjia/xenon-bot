@@ -10,7 +10,7 @@ import { openDb } from "../src/server/db.ts";
 import { EventBus } from "../src/server/events.ts";
 import { FakePty } from "../src/server/fixture.ts";
 import { Hooks } from "../src/server/hooks.ts";
-import { HostRunner } from "../src/server/runner.ts";
+import { HostRunner, sanitizeBrief } from "../src/server/runner.ts";
 import { Sessions } from "../src/server/sessions.ts";
 import { listAudit } from "../src/server/audit.ts";
 
@@ -88,18 +88,58 @@ describe("approve flow", () => {
     expect(await b.sessions.approve("FRONTENDWO-1")).toMatchObject({ status: 409, body: { error: "foreign member" } });
   });
 
-  it("spawns claude with session id, settings (6 hooks), model, first prompt and the exact env (AC9)", async () => {
+  it("spawns claude with session id, settings (6 hooks), model, no argv prompt and the exact env (AC9)", async () => {
     const s = setup();
     s.ticket("FRONTENDWO-1");
     const r: any = await s.sessions.approve("FRONTENDWO-1");
     const { file, args, opts } = s.spawned[0];
     expect(file).toBe("claude");
     expect(args.slice(0, 2)).toEqual(["--session-id", r.body.sessionId]);
-    expect(args.slice(4, 8)).toEqual(["--model", "opus", "-n", "FRONTENDWO-1"]);
-    expect(args[8]).toBe("/forge do FRONTENDWO-1");
+    expect(args.slice(4)).toEqual(["--model", "opus", "-n", "FRONTENDWO-1"]); // no prompt in argv (AC4)
     const settings = JSON.parse(readFileSync(args[3], "utf8"));
     expect(Object.keys(settings.hooks)).toEqual(["UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop", "Notification", "SessionEnd"]);
     expect(opts.env).toEqual({ TERM: "xterm-256color", PATH: "/bin", HOME: "/h", GITEA_TOKEN: "g" });
+  });
+});
+
+describe("prefill (AC4-AC8)", () => {
+  const PASTE_ON = "\x1b[?2004h";
+  const start = async (brief = "do FRONTENDWO-1") => {
+    const s = setup();
+    s.ticket("FRONTENDWO-1");
+    s.db.prepare("UPDATE drafts SET prompt = ?").run(brief);
+    await s.sessions.approve("FRONTENDWO-1");
+    return s;
+  };
+  it("writes /forge then the bracketed-paste brief after ?2004h, once, never \\r", async () => {
+    const s = await start();
+    expect(s.ptys[0].written).toEqual([]);
+    s.ptys[0].emit(PASTE_ON);
+    s.ptys[0].emit(PASTE_ON);
+    expect(s.ptys[0].written).toEqual(["/forge ", "\x1b[200~do FRONTENDWO-1\x1b[201~"]);
+    expect(s.ptys[0].written.join("")).not.toContain("\r");
+  });
+  it("sanitises the brief: ESC, CR and C1 removed, newline and tab kept", async () => {
+    const s = await start("a\x1b[201~\rb\n\tc\x85d\x7f");
+    s.ptys[0].emit(PASTE_ON);
+    expect(s.ptys[0].written[1]).toBe("\x1b[200~a[201~b\n\tcd\x1b[201~");
+    expect(sanitizeBrief("x\x00\x1b\r\x9fy\n\t")).toBe("xy\n\t");
+  });
+  it("skips the prefill when the trust dialog is on screen", async () => {
+    const s = await start();
+    s.ptys[0].emit("Do you trust this folder?\r\n");
+    s.ptys[0].emit(PASTE_ON);
+    s.ptys[0].emit(PASTE_ON);
+    expect(s.ptys[0].written).toEqual([]);
+  });
+  it("skips the prefill on resume", async () => {
+    const s = await start();
+    const sid = s.row("SELECT id FROM sessions").id;
+    s.sessions.recover();
+    s.sessions.resume(sid);
+    s.ptys[1].emit(PASTE_ON);
+    expect(s.ptys[1].written).toEqual([]);
+    expect(s.row("SELECT status FROM sessions").status).toBe("working");
   });
 });
 
@@ -149,6 +189,8 @@ describe("hooks (AC10)", () => {
     const post = (p: object, t = token) => hooks.handle(sid, t, p);
     expect(post({ hook_event_name: "Stop" }, "wrong")).toBe(401);
     expect(hooks.handle("nope", token, {})).toBe(401);
+    expect(s.row("SELECT status FROM sessions").status).toBe("waiting_on_you"); // AC8: waits for Enter
+    expect(post({ hook_event_name: "UserPromptSubmit" })).toBe(200);
     expect(s.row("SELECT status FROM sessions").status).toBe("working");
     expect(post({ hook_event_name: "Stop" })).toBe(200);
     expect(s.row("SELECT status FROM sessions").status).toBe("waiting_on_you");

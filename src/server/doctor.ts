@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { expandHome, LOOPBACK, validateConfig, type Config } from "./config.ts";
 
 export interface Check { name: string; ok: boolean; hint: string }
@@ -22,6 +23,15 @@ export async function doctor(raw: unknown, env = process.env, fetchFn: typeof fe
   add("claude CLI", (await sh(claude, ["--version"], undefined, env)).code === 0, "install Claude Code and put `claude` on PATH");
   add("claude auth", !!env.CLAUDE_CODE_OAUTH_TOKEN || existsSync(expandHome("~/.claude/.credentials.json")) || existsSync(expandHome("~/.claude.json")),
     "run `claude setup-token` and set CLAUDE_CODE_OAUTH_TOKEN in .env");
+  let trusted = false;
+  try {
+    const projects = JSON.parse(readFileSync(expandHome(env.CLAUDE_CONFIG ?? "~/.claude.json"), "utf8")).projects ?? {};
+    for (let d = expandHome(cfg.worktreeRoot); !trusted; d = dirname(d)) {
+      trusted = projects[d]?.hasTrustDialogAccepted === true;
+      if (dirname(d) === d) break;
+    }
+  } catch { /* no or unreadable config: untrusted */ }
+  add("worktree root trusted", trusted, `run \`claude\` once in ${cfg.worktreeRoot} and accept the trust prompt, so sessions start without the dialog`);
   add("ANTHROPIC_API_KEY absent", !env.ANTHROPIC_API_KEY, "unset ANTHROPIC_API_KEY so sessions bill the Claude plan");
   add("plane CLI", (await sh(plane, ["--version"], undefined, env)).code === 0, "install plane-cli (>= f953eb9) and put `plane` on PATH");
   const auth = await sh(plane, ["--json", "auth", "status"], undefined, { ...env, PLANE_CLI_PROFILE: expandHome(cfg.plane.profile) });
