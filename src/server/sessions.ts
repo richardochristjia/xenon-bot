@@ -110,15 +110,16 @@ export class Sessions {
     // a fresh session waits for the human to press Enter on the prefilled brief; UserPromptSubmit then sets working
     // an interactive resume also waits for input; no hook fires until the human types
     const status = "waiting_on_you";
-    if (resumeSid) this.db.prepare("UPDATE sessions SET status=?, slot=?, hook_token=?, ended_at=NULL, current_tool=NULL WHERE id=?").run(status, slot, token, sid);
-    else this.db.prepare("INSERT INTO sessions (id, ref, slot, status, hook_token, worktree, started_at) VALUES (?,?,?,?,?,?,?)").run(sid, ref, slot, status, token, wt, now);
-    // a resume keeps milestones such as shipping; only a failed ticket goes back to planning
-    this.db.prepare("UPDATE tickets SET milestone = CASE WHEN ? = 0 OR milestone = 'failed' THEN 'planning' ELSE milestone END, queue_position=NULL WHERE ref=?").run(resumeSid ? 1 : 0, ref);
     const settingsPath = writeSettings(join(this.o.dataDir, "sessions"), sid, token, this.o.port);
     const h = this.runner.start({
       sid, cwd: wt, settingsPath, model: d.model ?? "sonnet", ref, resume: !!resumeSid,
       prefill: resumeSid ? undefined : `/forge ${d.prompt}`,
     }, (code) => this.onExit(sid, code));
+    // written only once the pty exists, so a failed spawn leaves the DB as it was
+    if (resumeSid) this.db.prepare("UPDATE sessions SET status=?, slot=?, hook_token=?, ended_at=NULL, current_tool=NULL WHERE id=?").run(status, slot, token, sid);
+    else this.db.prepare("INSERT INTO sessions (id, ref, slot, status, hook_token, worktree, started_at) VALUES (?,?,?,?,?,?,?)").run(sid, ref, slot, status, token, wt, now);
+    // a resume keeps milestones such as shipping; only a failed ticket goes back to planning
+    this.db.prepare("UPDATE tickets SET milestone = CASE WHEN ? = 0 OR milestone = 'failed' THEN 'planning' ELSE milestone END, queue_position=NULL WHERE ref=?").run(resumeSid ? 1 : 0, ref);
     this.live.set(sid, h);
     h.onData((data) => {
       for (const f of this.onOutput) f(sid, data);
@@ -163,10 +164,10 @@ export class Sessions {
     this.db.prepare(`UPDATE sessions SET status='interrupted', ended_at=? WHERE status IN ${RUNNING}`).run(new Date().toISOString());
     for (const id of ids) {
       const resumed = this.running() < this.cfg.maxConcurrent;
-      // emitted first so Notifications can suppress the resume's own waiting_on_you row
+      // emitted first: the bus is synchronous, so Notifications must see it before the resume's waiting_on_you (matched by ticket, since a fresh restart gets a new id)
       this.bus.emit({ type: "session.recovered", id, resumed });
       if (!resumed) continue;
-      try { this.resume(id); } catch { /* e.g. worktree gone: the row stays interrupted, boot continues */ }
+      try { this.resume(id); } catch { /* e.g. worktree gone: launch wrote nothing, so the row stays interrupted and boot continues */ }
     }
     void this.startNext();
   }
@@ -183,8 +184,10 @@ export class Sessions {
   restart(sid: string): Res {
     const { s, err } = this.relaunchable(sid);
     if (err) return err;
+    const sessionId = this.launch(s.ref, s.worktree);
+    // only after a successful launch, so a failed one leaves the old row resumable
     this.db.prepare("UPDATE sessions SET status='ended', ended_at=COALESCE(ended_at, ?) WHERE id=?").run(new Date().toISOString(), sid);
-    return { status: 200, body: { sessionId: this.launch(s.ref, s.worktree) } };
+    return { status: 200, body: { sessionId } };
   }
 
   /** Continue the same conversation; a row Claude never got a prompt for has none, so it starts fresh. */

@@ -317,3 +317,7 @@ Exactly one row per event. Do not add any other row for recovery. The normal `wa
 - Running `claude --session-id U`, typing the local command `/cost`, killing it, then `--resume U` gives the same error. So the flag must come from `UserPromptSubmit`.
 - SIGHUP ends `claude`, so the ptys die with the server.
 - Not probed: whether a resumed interactive session idles at its prompt, because that needs a paid call. It is covered by a manual check.
+
+## Divergences (fix round)
+
+- Fix 2 (falsify.md, unprompted row gives two notifications) was ruled as "resume first, then emit `session.recovered` and suppress by the new session id". The event bus is synchronous, so `launch()` writes "is waiting on you" before `resume()` returns. Applying that order in a probe still produced 2 rows. Instead, `recover()` still emits before resuming, and Notifications tracks the last status per ticket ref instead of per session id. The fresh restart's new id then matches the suppression (src/server/notifications.ts).
