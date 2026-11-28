@@ -7,7 +7,7 @@
 
 - [x] Replace `RunOpts.firstPrompt` with `prefill`, and drop the argv prompt in `src/server/runner.ts`
 - [x] Add `sanitizeBrief()` (strip C0, DEL and C1 except `\n` and `\t`)
-- [x] On the first `\x1b[?2004h`, write `/forge ` then the bracketed-paste brief once. Never write `\r`. Skip when trust-dialog text is seen or on resume
+- [x] On the first `\x1b[?2004h`, write `/forge ` then the bracketed-paste brief once. Never write `\r`. Skip on resume. ~~Skip when trust-dialog text is seen~~ (cut, see plan.md Divergences)
 - [x] In `src/server/sessions.ts`, `launch()` passes `prefill: "/forge " + prompt` and starts a fresh session as `waiting_on_you`
 
 ## Doctor, UI and fixture
@@ -19,7 +19,7 @@
 ## Tests
 
 - [x] Update `tests/draft.test.ts` (no skill, remove the `[Bug]` test, assert system prompt and schema)
-- [x] Update `tests/sessions.test.ts` (argv, prefill order, no `\r`, sanitising, trust skip, resume skip, write-once, status `waiting_on_you` then `working`)
+- [x] Update `tests/sessions.test.ts` (argv, prefill order, no `\r`, sanitising, ~~trust skip~~ (cut), resume skip, write-once, status `waiting_on_you` then `working`)
 - [x] Add trust-check cases to `tests/doctor.test.ts`
 
 ## Verification
@@ -30,7 +30,7 @@
 - [x] AC4: a fresh launch passes no argv prompt, and `prefill` is `/forge <prompt>`
 - [x] AC5: after `?2004h` the runner writes `/forge ` then the bracketed-paste brief, never `\r`
 - [x] AC6: control characters are removed from the brief, except `\n` and `\t`
-- [x] AC7: no prefill on trust-dialog text or on resume
+- [x] AC7: no prefill on resume (trust-dialog part cut, see plan.md Divergences)
 - [x] AC8: a new session is `waiting_on_you` until `UserPromptSubmit`, then `working`
 - [x] AC9: doctor trust check fails for an untrusted root and passes for a trusted root or a trusted parent
 - [x] AC10: no "Skill" row on the ticket page, and `npm run lint && npm test && npm run build` pass

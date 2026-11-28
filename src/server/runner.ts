@@ -54,12 +54,10 @@ export class HostRunner implements SessionRunner {
       if (buf.length > SCROLLBACK_BYTES) buf = buf.slice(buf.length - SCROLLBACK_BYTES);
       for (const s of subs) s(d);
       if (pending && buf.includes(PASTE_ON)) {
-        pending = false; // once per launch; the trust dialog also sends ?2004h, so skip it then
-        if (!/trust this folder/i.test(buf)) {
-          const i = o.prefill!.indexOf(" ") + 1; // "/forge " typed first, then the brief pasted
-          pty.write(o.prefill!.slice(0, i));
-          pty.write(`\x1b[200~${sanitizeBrief(o.prefill!.slice(i))}\x1b[201~`);
-        }
+        pending = false; // once per launch
+        const i = o.prefill!.indexOf(" ") + 1; // "/forge " typed first, then the brief pasted
+        pty.write(o.prefill!.slice(0, i));
+        pty.write(`\x1b[200~${sanitizeBrief(o.prefill!.slice(i))}\x1b[201~`);
       }
     });
     pty.onExit((e) => onExit(e.exitCode));
