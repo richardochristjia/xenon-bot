@@ -204,6 +204,23 @@ test("Sessions and Projects: failed load shows Retry", async ({ page }) => {
   }
 });
 
+test("Sessions and Projects: skeleton before load, never an empty state", async ({ page }) => {
+  await login(page, "S1");
+  await page.route("**/api/state", async (r) => { await new Promise((f) => setTimeout(f, 1500)); await r.continue(); });
+  for (const path of ["/sessions", "/projects"]) {
+    await page.goto(path);
+    await expect(page.locator("main .sk").first()).toBeVisible();
+    await expect(page.getByText("No sessions yet")).toHaveCount(0);
+    await expect(page.getByText(/didn't load/)).toHaveCount(0);
+  }
+});
+
+test("Signed-in pages carry the icon link", async ({ page }) => {
+  await login(page, "S1");
+  await page.goto("/sessions");
+  expect(await page.locator('link[rel="icon"]').first().getAttribute("href")).toMatch(/^\/icon\.svg/);
+});
+
 test("Favicon is public, other pages stay gated", async ({ browser }) => {
   const ctx = await browser.newContext({ baseURL: "http://127.0.0.1:4600" });
   const r = await ctx.request.get("/icon.svg");
