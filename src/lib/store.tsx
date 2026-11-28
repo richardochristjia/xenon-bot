@@ -67,6 +67,7 @@ export function XenonProvider({ children }: { children: ReactNode }) {
     try {
       const r = await fetch("/api/state");
       if (r.status === 401) { location.href = "/login"; return; }
+      if (!r.ok) throw new Error(String(r.status));
       setState(normalize(await r.json())); setError(false); setLoaded(true);
     } catch { setError(true); setLoaded(true); } // keep stale data, never blank the screen
   }, []);

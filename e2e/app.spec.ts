@@ -195,7 +195,7 @@ test("Projects: rail, rows, banner (S1, S5)", async ({ page }) => {
 
 test("Sessions and Projects: failed load shows Retry", async ({ page }) => {
   await login(page, "S1");
-  await page.route("**/api/state", (r) => r.fulfill({ status: 500, body: "" }));
+  await page.route("**/api/state", (r) => r.fulfill({ status: 500, contentType: "application/json", body: '{"error":"internal"}' }));
   for (const [path, h] of [["/sessions", "Sessions didn't load"], ["/projects", "Projects didn't load"]]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { name: h })).toBeVisible();
