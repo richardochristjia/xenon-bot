@@ -2,3 +2,7 @@
 - The 204px viewport offset in `.panes` (src/app/globals.css) assumes header, tabs, ticket bar and grid padding; the failed-session banner or a taller ticket bar makes the page scroll slightly. Check: open a failed session at 1440x900.
 - Inline renderer during long streaming output was not probed (see plan Risks). Check: second manual check in tasks.md.
 - `npm run e2e` reuses a server already on port 4600; with the real (non-fixture) dev server running it fails at login. Verified instead against a copy of the repo running the fixture server on port 4777.
+- The sidebar `.tside` (src/app/globals.css:207) copies the 204px offset of `.panes`; if one changes without the other the page scrolls again. When the sidebar is taller than the window it becomes its own scroll area, so PR and write-back rows can sit below its fold at windows <= 768px high. Check: open /sessions/FRONTENDWO-17 at 1366x768.
+- The last terminal row can be clipped by up to ~4px at some window heights because FitAddon ignores the padding on `.term` (not new). Check: 1366x768, `.xterm-screen` bottom vs `.termwrap` bottom.
+- The Sessions sidebar is now a tab stop (`tabIndex={0}`, src/app/sessions/[ref]/page.tsx) even when it does not scroll, so keyboard users get one extra stop. Check: Tab through /sessions/FRONTENDWO-13.
+- `npm test` in the repo fails `tests/ac-server.test.ts` while the dev server on 4600 runs: Next refuses a second dev server in the same directory ("Run kill 88395 to stop it"). Passes in the repo copy. Check: rerun `npm test` with the dev server stopped.
