@@ -1,7 +1,8 @@
 import { mkdtempSync, writeFileSync, chmodSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { expandHome } from "../src/server/config.ts";
 import { doctor, format } from "../src/server/doctor.ts";
 
 const raw = () => JSON.parse(readFileSync("xenon.config.example.json", "utf8"));
@@ -34,5 +35,17 @@ describe("xenon doctor (AC27)", () => {
     expect(by["plane labels"]).toBe(false);
     const bad = await doctor({ ...raw(), port: "x" }, env);
     expect(format(bad)).toMatch(/FAIL config valid: config: "port" must be a number/);
+  });
+  it("worktree root trusted: fails when untrusted, passes for the root or a parent", async () => {
+    const wtRoot = expandHome(raw().worktreeRoot), trust = (projects: object) => {
+      const p = join(mkdtempSync(join(tmpdir(), "cc-")), ".claude.json");
+      writeFileSync(p, JSON.stringify({ projects })); return p;
+    };
+    const check = async (CLAUDE_CONFIG: string) => (await doctor(raw(), { PATH: process.env.PATH, CLAUDE_CONFIG } as any, (async () => { throw new Error("down"); }) as any))
+      .find((c) => c.name === "worktree root trusted")!;
+    expect(await check(trust({ [wtRoot]: { hasTrustDialogAccepted: false } }))).toMatchObject({ ok: false, hint: expect.stringContaining("accept the trust prompt") });
+    expect(await check("/nonexistent/.claude.json")).toMatchObject({ ok: false });
+    expect(await check(trust({ [wtRoot]: { hasTrustDialogAccepted: true } }))).toMatchObject({ ok: true });
+    expect(await check(trust({ [dirname(wtRoot)]: { hasTrustDialogAccepted: true } }))).toMatchObject({ ok: true });
   });
 });

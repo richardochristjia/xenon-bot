@@ -83,7 +83,7 @@ export class FakePty {
 // ---- detail routes and a scripted terminal, so ticket, session and settings screens work in fixture mode ----
 type Res = { status: number; body: unknown };
 const ok = (body: unknown = {}): Res => ({ status: 200, body });
-const FIXTURE_LINES = ["✻ Session fixture · skill diagnose-bug · model opus", "", "● Read(src/components/ProgressBar.tsx)", "  ⎿ 142 lines", "● Bash(bun test)", "  ⎿ ✓ 11 passed", "", "Review the plan in Lavish, then reply approve."];
+const FIXTURE_LINES = ["✻ Session fixture · model opus", "", "● Read(src/components/ProgressBar.tsx)", "  ⎿ 142 lines", "● Bash(bun test)", "  ⎿ ✓ 11 passed", "", "Review the plan in Lavish, then reply approve."];
 
 /** GET detail and POST action stubs for the Ticket, Session and Settings screens. Returns null for other paths. */
 export function fixtureApi(f: Fixture, method: string, path: string): Res | null {
@@ -100,7 +100,7 @@ export function fixtureApi(f: Fixture, method: string, path: string): Res | null
         body_html: needs ? "" : "<p>When creating a leave request, the form lets employees pick an end date earlier than the start date.</p><p>Half-day requests (start = end) must still work.</p>",
         url: "https://plane.example.test/frontendwo/" + item.ref, updated_at: item.updatedAt, first_seen_at: item.updatedAt, milestone: item.milestone },
       draft: item.milestone === "new" || item.milestone === "drafting" ? null : {
-        ref: item.ref, kind: needs ? "needs_info" : "prompt", skill: item.title.startsWith("[Bug]") ? "diagnose-bug" : "forge", model: "sonnet", confidence: "high",
+        ref: item.ref, kind: needs ? "needs_info" : "prompt", model: "sonnet", confidence: "high",
         open_questions: JSON.stringify(["Should same-day leave stay valid for full days, or only half days?"]), files_looked_at: JSON.stringify(["src/pages/leave/LeaveForm.tsx", "src/components/DateRange.tsx"]),
         prompt: needs ? "" : "Repo: klip-frontend. Base branch: development.\n1. Add a cross-field rule: endDate >= startDate.\n2. Keep half-day logic unchanged.\n3. Run tests and lint before opening the PR.",
         plane_comment: needs ? "Could you add steps to reproduce and the expected behaviour?" : "", block_kind: item.labels.length ? "unclear" : "no_label", created_at: item.updatedAt },

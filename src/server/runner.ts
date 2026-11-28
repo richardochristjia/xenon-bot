@@ -10,8 +10,8 @@ export type SpawnFn = (file: string, args: string[], opts: { cwd: string; cols: 
 
 export interface RunOpts {
   sid: string; cwd: string; settingsPath: string; model: string; ref: string;
-  /** first prompt for a fresh session; omitted when resuming */
-  firstPrompt?: string; resume?: boolean;
+  /** typed into the input box of a fresh session, never sent; omitted when resuming */
+  prefill?: string; resume?: boolean;
 }
 export interface RunHandle {
   write(data: string): void;
@@ -33,21 +33,34 @@ export function ptyEnv(src: Record<string, string | undefined>): Record<string, 
   return env;
 }
 
+/** Removes C0 (except \n and \t), DEL and C1, so ticket text cannot close the bracketed paste or press Enter. */
+export const sanitizeBrief = (s: string) => s.replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, "");
+
+const PASTE_ON = "\x1b[?2004h";
+
 export class HostRunner implements SessionRunner {
   constructor(private spawn: SpawnFn, private src: Record<string, string | undefined> = process.env) {}
 
   start(o: RunOpts, onExit: (code: number) => void): RunHandle {
     const args = o.resume
       ? ["--resume", o.sid, "--settings", o.settingsPath, "--model", o.model]
-      : ["--session-id", o.sid, "--settings", o.settingsPath, "--model", o.model, "-n", o.ref, o.firstPrompt ?? ""];
+      : ["--session-id", o.sid, "--settings", o.settingsPath, "--model", o.model, "-n", o.ref];
     const pty = this.spawn("claude", args, { cwd: o.cwd, cols: 120, rows: 32, env: ptyEnv(this.src) });
-    let buf = "";
+    let buf = "", pending = !o.resume && o.prefill != null;
     const subs = new Set<(d: string) => void>();
     pty.onData((d) => {
       buf += d;
       // shortcut: trims by UTF-16 units, not bytes; fine for a 2 MB replay cap
       if (buf.length > SCROLLBACK_BYTES) buf = buf.slice(buf.length - SCROLLBACK_BYTES);
       for (const s of subs) s(d);
+      if (pending && buf.includes(PASTE_ON)) {
+        pending = false; // once per launch; the trust dialog also sends ?2004h, so skip it then
+        if (!/trust this folder/i.test(buf)) {
+          const i = o.prefill!.indexOf(" ") + 1; // "/forge " typed first, then the brief pasted
+          pty.write(o.prefill!.slice(0, i));
+          pty.write(`\x1b[200~${sanitizeBrief(o.prefill!.slice(i))}\x1b[201~`);
+        }
+      }
     });
     pty.onExit((e) => onExit(e.exitCode));
     return {

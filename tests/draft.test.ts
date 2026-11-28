@@ -13,7 +13,7 @@ import { Tickets } from "../src/server/tickets.ts";
 import { Writeback } from "../src/server/writeback.ts";
 
 const cfg = () => validateConfig(JSON.parse(readFileSync("xenon.config.example.json", "utf8")));
-const result = (o: Partial<DraftResult> = {}): DraftResult => ({ kind: "prompt", skill: "forge", model: "sonnet", confidence: "high",
+const result = (o: Partial<DraftResult> = {}): DraftResult => ({ kind: "prompt", model: "sonnet", confidence: "high",
   openQuestions: [], filesLookedAt: ["a.ts"], prompt: "do FRONTENDWO-1", planeComment: "", ...o });
 
 function setup(labels: string[], title = "Fix it", out: Partial<DraftResult> = {}) {
@@ -60,11 +60,17 @@ describe("label rule (AC3)", () => {
 });
 
 describe("draft agent", () => {
-  it("[Bug] forces diagnose-bug even if the model said forge (AC4)", async () => {
-    const { db, draft } = setup(["klip-frontend"], "[Bug] broken", { skill: "forge" });
+  it("saves a brief without a skill; schema and system prompt have none (AC1, AC2)", async () => {
+    const { db, draft, calls } = setup(["klip-frontend"], "[Bug] broken");
     await draft.draft("FRONTENDWO-1");
-    expect(row(db).skill).toBe("diagnose-bug");
+    expect(row(db).skill).toBeNull();
     expect(milestone(db)).toBe("prompt_ready");
+    const o = calls[0].options;
+    expect(o.outputFormat.schema.properties).not.toHaveProperty("skill");
+    expect(o.outputFormat.schema.required).not.toContain("skill");
+    expect(o.systemPrompt).toMatch(/plain text of about 150 words/);
+    expect(o.systemPrompt).toMatch(/Do not name any skill or slash command/);
+    expect(o.systemPrompt).not.toMatch(/diagnose-bug|\/forge/);
   });
   it("empty prompt becomes needs_info without an error notification", async () => {
     const { db, draft, notes } = setup(["klip-frontend"], "x", { prompt: "  " });

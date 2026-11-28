@@ -6,7 +6,7 @@ import { audit } from "./audit.ts";
 import { ensureWorktree } from "./worktree.ts";
 
 export interface DraftResult {
-  kind: "prompt" | "needs_info"; skill: "forge" | "diagnose-bug"; model: "sonnet" | "opus";
+  kind: "prompt" | "needs_info"; model: "sonnet" | "opus";
   confidence: "low" | "medium" | "high"; openQuestions: string[]; filesLookedAt: string[];
   prompt: string; planeComment: string;
 }
@@ -15,16 +15,16 @@ export type QueryFn = (p: { prompt: string; options: Record<string, unknown> }) 
 
 const SCHEMA = {
   type: "object", additionalProperties: false,
-  required: ["kind", "skill", "model", "confidence", "openQuestions", "filesLookedAt", "prompt", "planeComment"],
+  required: ["kind", "model", "confidence", "openQuestions", "filesLookedAt", "prompt", "planeComment"],
   properties: {
-    kind: { enum: ["prompt", "needs_info"] }, skill: { enum: ["forge", "diagnose-bug"] }, model: { enum: ["sonnet", "opus"] },
+    kind: { enum: ["prompt", "needs_info"] }, model: { enum: ["sonnet", "opus"] },
     confidence: { enum: ["low", "medium", "high"] },
     openQuestions: { type: "array", items: { type: "string" } }, filesLookedAt: { type: "array", items: { type: "string" } },
     prompt: { type: "string" }, planeComment: { type: "string" },
   },
 };
 
-const SYSTEM = `You are Xenon, a read-only drafting agent. Read the ticket and the repository in your working directory, answering from code only, and return either a prompt for a coding agent (kind "prompt") or the questions blocking one (kind "needs_info", with a planeComment to post on the ticket). Choose skill "diagnose-bug" for bugs and "forge" otherwise. A title-only ticket with no description leans needs_info.`;
+const SYSTEM = `You are Xenon, a read-only drafting agent. Read the ticket and the repository in your working directory, answering from code only, and return either a brief (kind "prompt") or the questions blocking one (kind "needs_info", with a planeComment to post on the ticket). The brief is plain text of about 150 words for a developer who will plan the work next. Do not name any skill or slash command. Cover, in order: the goal in the ticket's own terms; the relevant code as file:line with why each place matters; what the code already does versus what the ticket asks for; open points. A title-only ticket with no description leans needs_info.`;
 
 export const DRAFT_TOOLS = ["Read", "Grep", "Glob"];
 
@@ -80,7 +80,7 @@ export class Draft {
     this.bus.emit({ type: "draft.progress", ref });
     try {
       const rule = this.labelRule(JSON.parse(t.labels));
-      if ("block" in rule) return this.save(t, { kind: "needs_info", skill: "forge", model: "sonnet", confidence: "high",
+      if ("block" in rule) return this.save(t, { kind: "needs_info", model: "sonnet", confidence: "high",
         openQuestions: [], filesLookedAt: [], prompt: "", planeComment: rule.block.comment }, rule.block.kind);
       const wt = await this.ensureWt(this.cfg, rule.project, ref);
       this.save(t, await this.runAgent(t, rule.project, wt));
@@ -129,12 +129,11 @@ ${t.body_html || "(none)"}`;
   }
 
   private save(t: any, r: DraftResult, blockKind: string | null = null) {
-    if (/^\[bug\]/i.test(t.title)) r.skill = "diagnose-bug";
     if (r.kind === "prompt" && !r.prompt.trim()) r.kind = "needs_info";
     const now = new Date().toISOString();
-    this.db.prepare(`INSERT OR REPLACE INTO drafts (ref, kind, skill, model, confidence, open_questions, files_looked_at, prompt,
-      plane_comment, ticket_updated_at, created_at, block_kind) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`)
-      .run(t.ref, r.kind, r.skill, r.model, r.confidence, JSON.stringify(r.openQuestions), JSON.stringify(r.filesLookedAt),
+    this.db.prepare(`INSERT OR REPLACE INTO drafts (ref, kind, model, confidence, open_questions, files_looked_at, prompt,
+      plane_comment, ticket_updated_at, created_at, block_kind) VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
+      .run(t.ref, r.kind, r.model, r.confidence, JSON.stringify(r.openQuestions), JSON.stringify(r.filesLookedAt),
         r.prompt, r.planeComment, t.updated_at, now, blockKind);
     this.db.prepare("UPDATE tickets SET milestone=?, changed_since_draft=0 WHERE ref = ?")
       .run(r.kind === "prompt" ? "prompt_ready" : "needs_info", t.ref);

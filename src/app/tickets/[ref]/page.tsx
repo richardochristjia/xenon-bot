@@ -11,7 +11,7 @@ import { ago, json, liveSession, ticketOf, useXenon } from "@/lib/store";
 
 interface Detail {
   ticket: { title: string; state?: string; priority: string; labels: string; assignees: string; body_html?: string; url?: string; updated_at?: string };
-  draft: { kind: string; skill: string; model: string; confidence: string; open_questions: string; files_looked_at: string; prompt: string; plane_comment: string; block_kind?: string; created_at: string } | null;
+  draft: { kind: string; model: string; confidence: string; open_questions: string; files_looked_at: string; prompt: string; plane_comment: string; block_kind?: string; created_at: string } | null;
   blockReason: string | null;
 }
 const CONF = { low: 1, medium: 2, high: 3 } as const;
@@ -164,7 +164,7 @@ export default function TicketPage() {
                   <ul className="checks"><li>{labels.filter((l) => reg.includes(l)).length === 1 ? "✓" : "✕"} Exactly one project label</li><li>{plain(d.ticket.body_html) ? "✓" : "✕"} Has a description</li></ul></>
               ) : (
                 <>
-                  <dl className="kv"><dt>Skill</dt><dd className="mono">{dr.skill}</dd><dt>Model</dt><dd className="mono">{dr.model}</dd>
+                  <dl className="kv"><dt>Model</dt><dd className="mono">{dr.model}</dd>
                     <dt>Confidence</dt><dd><span className="conf" aria-hidden="true">{[1, 2, 3].map((i) => <i key={i} className={i <= (CONF[dr.confidence as keyof typeof CONF] ?? 1) ? "on" : ""} />)}</span> {dr.confidence}</dd></dl>
                   {questions.length > 0 && <div className="callout"><b>Open question · {questions.length}</b>{questions.map((q) => <p key={q}>{q}</p>)}</div>}
                   {files.length > 0 && <><b>Files looked at · {files.length}</b><ul className="mono files">{files.map((f) => <li key={f}>{f}</li>)}</ul></>}

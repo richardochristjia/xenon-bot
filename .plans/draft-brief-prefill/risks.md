@@ -1,0 +1,3 @@
+- tests/ac-server.test.ts fails to start the fixture server here because another `next dev` (pid 32617) already holds this repo; it fails the same on the base commit. Check: stop that dev server and rerun `npm test`.
+- A fresh session now emits status `waiting_on_you` at start, so Notifications shows "is waiting on you" for every new session (src/server/notifications.ts:13). Check: approve a ticket and look at Notifications; suppress if it is noise.
+- The prefill is skipped for the whole launch once a trust dialog is seen, even after the human accepts it (plan: skip on trust text). Check: run a session in an untrusted root; the doctor check flags it first.
