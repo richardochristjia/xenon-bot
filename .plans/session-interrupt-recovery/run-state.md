@@ -22,3 +22,12 @@ outcome: eaa9391 amends RECORD entry 2 and README S1..S11; AC1-AC5 met; e2e bloc
 ## Verify
 status: done
 outcome: lint, build pass; npm test 81 pass (ac-server blocked by pid 88395 dir lock); e2e 12/12 and ac-server 3/3 pass in a scratch copy on port 4611; AC6 ticked (574a96c), AC7 open pending in-repo rerun
+## Deliver
+status: done
+outcome: pushed, PR https://github.com/richardochristjia/xenon-bot/pull/5
+## Browser walkthrough
+status: skipped
+outcome: no fixture at .harness/ — run make-fixture in this repo (e2e fixture suite passed in a scratch copy instead)
+## CI status
+status: done
+outcome: no CI configured (no .github/workflows) — CI unknown
