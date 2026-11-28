@@ -33,8 +33,8 @@ export function HomeFeed({ state, requests, syncing, sync, draft }: {
     finally { setDrafting((refs) => new Set([...refs].filter((r) => r !== ref))); }
   };
   return <section className="home-feed" aria-labelledby="home-feed-title" aria-busy={syncing}>
-    <header className="home-section-heading">
-      <HomeIcon name="list" size={16} /><h2 id="home-feed-title">Plane tickets</h2>
+    <h2 id="home-feed-title" className="sr">Plane tickets</h2>
+    <header className="home-section-summary">
       <span className="muted">{tickets.length} open · newest first</span>
       <Link href="/queue" className="home-queue-link">Open queue <HomeIcon name="arrow" /></Link>
     </header>
