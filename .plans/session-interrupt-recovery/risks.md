@@ -16,3 +16,12 @@
 - Resolved: a failed relaunch no longer strands rows (`launch` writes the DB only after `runner.start`, and `restart` ends the old row only after `launch`). Also resolved: an unprompted row at boot gives exactly one notification. Tests: sessions.test.ts 11, 12 and 13.
 - Still open: if `launch` throws for a row during `recover()`, the notification already says "resumed after server restart" (see falsify.md, Needs your call).
 - New: Notifications now tracks waiting state per ticket ref. Start over after a session that exited while `waiting_on_you` no longer adds an "is waiting on you" row for the new session, which is the same as Resume already behaved. Check: let a session stop, Ctrl-C it, press Start over, then look at Notifications.
+- ac-server.test.ts still fails (port 4600 held by pid 88395); e2e not run.
+
+## Gap analysis
+- AC6/AC7 (e2e) stay unticked: `playwright.config.ts` hardcodes port 4600 in `url` and `baseURL` (no env override), and a second Next dev server in this directory is refused while pid 88395 runs, so no free-port route exists without editing committed config or killing it.
+- Untested (review.md "Consider"): the `prompted` backfill, the `prompted OR ?` guard against Stop, and the swallow in `recover()`.
+
+## Gap analysis
+- AC6/AC7 (e2e) stay unticked: `playwright.config.ts` hardcodes port 4600 in `url` and `baseURL` (no env override), and a second Next dev server in this directory is refused while pid 88395 runs, so no free-port route exists without editing committed config or killing it. `tests/ac-server.test.ts` already uses a free port and fails only on that Next dev lock.
+- Untested (review.md "Consider"): the `prompted` backfill, the `prompted OR ?` guard against Stop, and the swallow in `recover()`.

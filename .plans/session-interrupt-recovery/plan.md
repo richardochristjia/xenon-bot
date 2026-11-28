@@ -307,7 +307,7 @@ Exactly one row per event. Do not add any other row for recovery. The normal `wa
 ## Record Updates
 
 - (sessions) After a server restart, sessions that were running resume automatically up to the session cap, and the queue then fills any free slots.
-- (sessions) A session that ended without a PR offers Resume, which continues the same Claude conversation, and Start over, which begins a new one with the brief.
+- (sessions) A session that ended without a PR or was interrupted by a server restart offers Resume, which continues the same Claude conversation, and Start over, which begins a new one with the brief.
 - (sessions) Resuming a session that never received a prompt starts it fresh with the brief prefilled, because Claude keeps no conversation before the first prompt.
 
 ## Probes run during planning
@@ -321,3 +321,5 @@ Exactly one row per event. Do not add any other row for recovery. The normal `wa
 ## Divergences (fix round)
 
 - Fix 2 (falsify.md, unprompted row gives two notifications) was ruled as "resume first, then emit `session.recovered` and suppress by the new session id". The event bus is synchronous, so `launch()` writes "is waiting on you" before `resume()` returns. Applying that order in a probe still produced 2 rows. Instead, `recover()` still emits before resuming, and Notifications tracks the last status per ticket ref instead of per session id. The fresh restart's new id then matches the suppression (src/server/notifications.ts).
+- simplify/deslop pass: ran inline (no subagents, deslop skill not invoked separately); see commit a6f185a.
+- Gap analysis: Record entry 2 was amended from "ended without a PR" to "ended without a PR or was interrupted by a server restart", because interrupted rows left over at boot also offer Resume and Start over (page.tsx RELAUNCHABLE). README fixture range updated to S1..S11.
