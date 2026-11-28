@@ -27,3 +27,11 @@ outcome: d625b8d bounds .tside height + e2e on FRONTENDWO-17 (fail before/pass a
 ## Verify
 status: done
 outcome: tsc clean; npm test 68 pass/2 skip (ac-server passes 3/3 on repo copy, port clash with dev server); e2e 12/12 on repo copy; no fixes
+
+## Deliver
+status: done
+outcome: pushed terminal-scroll-font, PR https://github.com/richardochristjia/xenon-bot/pull/4 (no merge from main needed)
+
+## CI status
+status: done
+outcome: no CI configured (no .github/workflows, no checks reported on PR #4)
