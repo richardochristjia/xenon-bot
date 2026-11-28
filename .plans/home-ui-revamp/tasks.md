@@ -16,9 +16,9 @@
 - [x] Cover stale, concurrent, generic wait and unavailable runner with fake runner tests; browser fallback and WS reconciliation in Home UI verification. Confirmed-binary case not applicable to current runner.
 
 ## Home UI
-- [ ] Build honeycomb, adaptive roster, status legend/meter and peek from shared live state; preserve shell themes and unrelated screens.
-- [ ] Build Needs you view and all-open Plane feed with counts, priority, creation order, filters, unseen marker, excerpt and real actions.
-- [ ] Support first/empty/loading/stale/failed/full states, focus, reduced motion, keyboard and phone reflow; extend fixture deterministically.
+- [x] Build honeycomb, adaptive roster, status legend/meter and peek from shared live state; preserve shell themes and unrelated screens.
+- [x] Build Needs you view and all-open Plane feed with counts, priority, creation order, filters, unseen marker, excerpt and real actions.
+- [x] Support first/empty/loading/stale/failed/full states, focus, reduced motion, keyboard and phone reflow; extend fixture deterministically.
 
 ## Verify and roll out preparation
 - [ ] Run companion and Xenon checks and update CLI-before-Xenon deployment documentation; never deploy to a real host.

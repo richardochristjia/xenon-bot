@@ -16,6 +16,7 @@ const axe = async (page: Page) => {
 
 test("AC17: no cookie gets 401 for API and redirect for pages", async ({ request }) => {
   expect((await request.get("/api/state")).status()).toBe(401);
+  expect((await request.post("/api/tickets/FRONTENDWO-15/seen")).status()).toBe(401);
   const r = await request.get("/", { maxRedirects: 0 });
   expect([r.status(), r.headers().location]).toEqual([302, "/login"]);
 });
@@ -44,7 +45,7 @@ test("Agents screen", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Agents", level: 1 })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Needs you", exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Latest from Plane" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Plane tickets" })).toBeVisible();
   await expect(page.getByText("FRONTENDWO-17").first()).toBeVisible();
   await axe(page);
 });
@@ -247,7 +248,14 @@ test("Shortcuts: ?, S, n, cmd+1 and escape", async ({ page }) => {
   await expect(async () => { await page.keyboard.press("n"); await expect(page).toHaveURL(/\/(tickets|sessions)\/FRONTENDWO-/, { timeout: 1000 }); }).toPass();
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Needs you", exact: true })).toBeVisible();
-  await expect(async () => { await page.keyboard.press("Control+1"); await expect(page).toHaveURL(/\/sessions\/FRONTENDWO-/, { timeout: 1000 }); }).toPass();
+  await page.keyboard.press("Control+1");
+  await expect(page.getByRole("region", { name: "Helium latest output" })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/sessions\/FRONTENDWO-13$/);
+  await page.goto("/queue");
+  await expect(page.locator(".qrow").first()).toBeVisible();
+  await page.keyboard.press("Control+1");
+  await expect(page).toHaveURL(/\/sessions\/FRONTENDWO-13$/);
 });
 
 test("States S1 to S11 render", async ({ page }) => {
@@ -267,4 +275,153 @@ test("S7 failed and S11 interrupted sessions offer Resume and Start over", async
     await expect(page.getByRole("button", { name: "Resume", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Start over", exact: true })).toBeVisible();
   }
+});
+
+test("Home feed sorts all open tickets by creation and keeps unseen separate from New", async ({ page }) => {
+  await login(page, "S12");
+  await page.goto("/");
+  const feed = page.getByRole("region", { name: "Plane tickets" });
+  const rows = feed.locator(".home-ticket");
+  await expect(rows).toHaveCount(6);
+  expect(await rows.evaluateAll((list) => list.map((r) => r.getAttribute("data-ticket-ref")))).toEqual(
+    ["FRONTENDWO-15", "FRONTENDWO-16", "FRONTENDWO-17", "FRONTENDWO-12", "FRONTENDWO-13", "FRONTENDWO-14"],
+  );
+  await expect(feed.getByText("Creation date unavailable")).toBeVisible();
+  const footer = rows.filter({ hasText: "Update footer links" });
+  await expect(footer.getByLabel("Unseen ticket")).toBeVisible();
+  await expect(footer).toContainText("<img src=x onerror=alert(1)>");
+  await expect(footer.locator("img, em")).toHaveCount(0);
+  const getSeen = async () => (await (await page.request.get("/api/state")).json()).tickets.find((t: { ref: string }) => t.ref === "FRONTENDWO-15").seen;
+  await page.request.get("/api/tickets/FRONTENDWO-15");
+  expect(await getSeen()).toBe(false);
+  await footer.getByRole("link", { name: "Update footer links" }).click();
+  await expect(page).toHaveURL(/\/tickets\/FRONTENDWO-15$/);
+  await expect.poll(getSeen).toBe(true);
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Agents" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.reload();
+  await feed.getByRole("button", { name: "New 1" }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(footer.getByLabel("Unseen ticket")).toHaveCount(0);
+  await footer.getByRole("button", { name: "Draft prompt" }).click();
+  await expect(feed.getByRole("button", { name: "New 0" })).toBeVisible();
+  await expect(feed.getByText("No tickets match this filter.")).toBeVisible();
+  await expect(page.getByText("Drafting FRONTENDWO-15")).toBeVisible();
+  await feed.getByRole("button", { name: "With agents 3" }).click();
+  await expect(rows).toHaveCount(3);
+  await feed.getByRole("button", { name: "Needs you 4" }).click();
+  await expect(rows).toHaveCount(4);
+});
+
+test("Home requests route to review, comment or terminal; waits and bell update independently via WS", async ({ page }) => {
+  await login(page, "S12");
+  await page.goto("/");
+  const requests = page.getByRole("region", { name: "Needs you" });
+  const review = requests.getByRole("link", { name: "Open review" });
+  await expect(review).toHaveAttribute("href", "https://lavish.example.test/plan/17");
+  await expect(requests.getByRole("link", { name: "Review prompt" })).toHaveAttribute("href", "/tickets/FRONTENDWO-12");
+  await expect(requests.getByRole("link", { name: "Review comment" })).toHaveAttribute("href", "/tickets/FRONTENDWO-14");
+  await expect(requests.getByRole("link", { name: "Open terminal" })).toHaveAttribute("href", "/sessions/FRONTENDWO-16");
+  await expect(page.getByRole("heading", { name: "2 agents need you" })).toBeVisible();
+  const bell = page.getByRole("button", { name: "Notifications, 4 unread" });
+  await expect(bell).toBeVisible();
+  const slot = page.getByRole("button", { name: /^Neon, Waiting on you/ });
+  await slot.click();
+  const peek = page.getByRole("region", { name: "Neon latest output" });
+  await expect(peek).toContainText("[y/n]");
+  await expect(peek.getByRole("button")).toHaveCount(0);
+  let inputPosts = 0;
+  await page.route("**/input", async (route) => { inputPosts++; await route.continue(); });
+  await page.keyboard.press("y");
+  await page.keyboard.press("n");
+  await expect(review).toBeFocused();
+  expect(inputPosts).toBe(0);
+  expect((await page.request.post("/api/sessions/s-16/input", { data: { data: "y\n" } })).status()).toBe(404);
+  await expect(bell).toBeVisible();
+  await page.request.post("/api/notifications/4/read");
+  await expect(page.getByRole("button", { name: "Notifications, 3 unread" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "2 agents need you" })).toBeVisible();
+  const marked = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/api/tickets/FRONTENDWO-16/seen"));
+  await peek.getByRole("link", { name: "Open terminal" }).click();
+  await expect(page).toHaveURL(/\/sessions\/FRONTENDWO-16$/);
+  await marked;
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Agents" }).click();
+  await expect(page.getByRole("heading", { name: "2 agents need you" })).toBeVisible();
+  await page.request.get("/api/fixture/state?id=S6");
+  await expect(page.getByRole("heading", { name: "1 agent needs you" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Notifications, 0 unread" })).toBeVisible();
+});
+
+test("Home preserves rows while syncing or stale and distinguishes empty, full and recovery states", async ({ page }) => {
+  await login(page, "S1");
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Your crew is ready" })).toBeVisible();
+  await expect(page.getByText("Nothing needs you right now.")).toBeVisible();
+  await expect(page.getByText("Sync Frontend Work to pull open tickets.")).toBeVisible();
+  const scenario = (id: string) => page.request.get(`/api/fixture/state?id=${id}`);
+  await scenario("S2");
+  await expect(page.getByText("Frontend Work is all clear.")).toBeVisible();
+  await scenario("S3");
+  await expect(page.getByText("Pulling from Plane…")).toBeVisible();
+  await expect(page.locator(".home-ticket")).toHaveCount(5);
+  await scenario("S4");
+  await expect(page.getByRole("alert").filter({ hasText: "Couldn't reach Plane" })).toBeVisible();
+  await expect(page.getByText(/Sync failed · .*stale/)).toBeVisible();
+  await expect(page.locator(".home-ticket")).toHaveCount(5);
+  await scenario("S13");
+  await expect(page.getByRole("alert").filter({ hasText: "Plane rejected the token" })).toBeVisible();
+  await expect(page.locator(".home-ticket")).toHaveCount(5);
+  await scenario("S10");
+  await expect(page.locator(".capacity")).toContainText("3 / 3 running · 1 queued");
+  await expect(page.getByRole("link", { name: "View queued prompt" })).toHaveAttribute("href", "/tickets/FRONTENDWO-12");
+  await scenario("S7");
+  await page.getByRole("button", { name: /Helium, Failed · exit 1/ }).click();
+  await expect(page.getByRole("link", { name: "Open recovery" })).toHaveAttribute("href", "/sessions/FRONTENDWO-13");
+  await scenario("S11");
+  await expect(page.getByRole("button", { name: /Helium, Interrupted/ })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("Home geometry reflows at six widths with wrapped output, light/system and reduced motion", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, hasTouch: true, reducedMotion: "reduce", colorScheme: "light" });
+  const page = await context.newPage();
+  await login(page, "S12");
+  await page.goto("/");
+  const slot = page.getByRole("button", { name: /^Neon, Waiting on you/ });
+  const output = page.getByRole("region", { name: "Neon latest output" });
+  for (const width of [1440, 1280, 1024, 820, 768, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(slot).toBeVisible();
+    const tile = (await slot.boundingBox())!;
+    if (width >= 1280) expect([Math.round(tile.width), Math.round(tile.height)]).toEqual([236, 272]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const { requestX, feedX } = await page.locator(".home-columns").evaluate((div) => ({
+      requestX: div.children[0].getBoundingClientRect().x, feedX: div.children[1].getBoundingClientRect().x,
+    }));
+    if (width >= 1280) expect(feedX - requestX).toBeCloseTo(476, 1);
+    else expect(feedX).toBe(requestX);
+    const capture = process.env.XENON_HOME_CAPTURE_DIR;
+    if (capture) await page.screenshot({ path: `${capture}/${width}.png`, fullPage: true, animations: "disabled" });
+    await slot.tap();
+    await expect(output).toContainText("long-unbroken-output-");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await expect(output.getByRole("link", { name: "Open terminal" })).toBeVisible();
+    await slot.tap();
+    await expect(output).toHaveCount(0);
+  }
+  const touchTargets = await page.locator(".home-filter, .home-cell:is(button), .home-request-action, .home-queue-link, .railitem, .pagehead .btn, .pagehead .iconbtn").evaluateAll((elements) =>
+    elements.map((el) => el.getBoundingClientRect().height));
+  expect(Math.min(...touchTargets)).toBeGreaterThanOrEqual(44);
+  await expect(page.locator(".home-cell .st-waiting").first()).toHaveCSS("animation-name", "none");
+  await axe(page);
+  await page.getByRole("button", { name: "Theme: dark. Switch to light" }).tap();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await page.getByRole("button", { name: "Notifications, 4 unread" }).tap();
+  await expect(page.getByRole("dialog", { name: "Notifications" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await axe(page);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Theme: light. Switch to system" }).tap();
+  await expect(page.getByRole("button", { name: "Theme: system. Switch to dark" })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await context.close();
 });

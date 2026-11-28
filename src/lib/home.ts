@@ -44,8 +44,8 @@ export type HomeRequest = {
   ticket: Ticket; session?: Session; kind: "Gate 1" | "Gate 2" | "Needs info" | "Session wait";
   waitingSince: string; action: HomeAction;
 };
-const priority = ["urgent", "high", "medium", "low", "none"];
-const rank = (t: Ticket) => Math.max(0, priority.indexOf(t.priority) + 1) || priority.length;
+const priority = { urgent: 0, high: 1, medium: 2, low: 3, none: 4 };
+const rank = (t: Ticket) => priority[t.priority] ?? priority.none;
 
 export function homeAttention(state: XState) {
   const live = [...state.sessions].filter((s) => LIVE.includes(s.status)).sort(newest);
@@ -70,4 +70,11 @@ export function homeAttention(state: XState) {
   });
   requests.sort((a, b) => rank(a.ticket) - rank(b.ticket) || (time(a.waitingSince) || 0) - (time(b.waitingSince) || 0) || a.ticket.ref.localeCompare(b.ticket.ref));
   return { waiting, requests };
+}
+
+export function homeFeed(tickets: Ticket[]) {
+  const created = (t: Ticket) => { const at = time(t.createdAt); return Number.isFinite(at) ? at : -Infinity; };
+  // Date.parse rounds to milliseconds; break same-millisecond ties using Plane's remaining precision.
+  const submillis = (t: Ticket) => t.createdAt?.match(/\.\d{3}(\d+)/)?.[1].replace(/0+$/, "") ?? "";
+  return [...tickets].sort((a, b) => created(b) - created(a) || submillis(b).localeCompare(submillis(a)) || a.ref.localeCompare(b.ref));
 }

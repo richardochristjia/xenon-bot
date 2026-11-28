@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { homeAttention, homeSessionAction, homeSlots } from "../src/lib/home.ts";
+import { homeAttention, homeFeed, homeSessionAction, homeSlots } from "../src/lib/home.ts";
 import type { Session, Ticket, XState } from "../src/lib/store.tsx";
 
 const ticket = (ref: string, fields: Partial<Ticket> = {}): Ticket => ({
@@ -55,5 +55,14 @@ describe("homeAttention", () => {
     plan.review.url = "javascript:void(0)";
     expect(homeSessionAction(planSession, plan).label).toBe("Open terminal");
     expect(homeSessionAction({ ...planSession, status: "failed" }, plan).label).toBe("Open recovery");
+  });
+});
+
+describe("homeFeed", () => {
+  it("sorts by creation precision, then ref; never uses edit time for unknown dates", () => {
+    const rows = [ticket("U2", { updatedAt: "2027-01-01T00:00:00Z" }), ticket("U1", { createdAt: null }),
+      ticket("B", { createdAt: "2026-11-01T00:00:00.000151Z" }), ticket("Z", { createdAt: "2026-11-01T00:00:00.000182Z" }),
+      ticket("A", { createdAt: "2026-11-01T00:00:00.000151Z" })];
+    expect(homeFeed(rows).map((t) => t.ref)).toEqual(["Z", "A", "B", "U1", "U2"]);
   });
 });

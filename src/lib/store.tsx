@@ -4,7 +4,7 @@ import { sortQueue, waitingOnYou, type Milestone, type Priority } from "./domain
 
 export interface Ticket {
   ref: string; title: string; milestone: Milestone; priority: Priority; updatedAt: string; waitingSince?: string;
-  createdAt?: string | null; seen?: boolean; excerpt?: string; waitStartedAt?: string | null;
+  createdAt?: string | null; seen?: boolean; excerpt?: string; draftComment?: string | null; waitStartedAt?: string | null;
   planeState?: string; labels?: string[]; url?: string; queuePosition?: number | null; changedSinceDraft?: boolean;
   pr?: { number: number; title: string; url: string; target?: string; state: string } | null;
   wrongBase?: boolean; review?: { kind: string; url: string; waiting?: boolean; thumbnailUrl?: string | null; sessionId?: string; slotGeneration?: number; openedAt?: string } | null;
@@ -21,7 +21,7 @@ export interface Note {
   id: number; kind: string; message?: string; title?: string; body?: string;
   ref?: string; ticketRef?: string; at?: string; createdAt?: string; read: boolean | number;
 }
-export interface PlaneCheck { missingLabels: string[]; foreignMembers: string[] }
+export interface PlaneCheck { missingLabels: string[]; foreignMembers: { id: string; display_name: string }[] }
 export interface XState {
   tickets: Ticket[]; sessions: Session[]; projects: Project[];
   connections: { planeCheck?: PlaneCheck | null; planeBlocked?: string | null; gitea?: boolean; claude?: boolean };

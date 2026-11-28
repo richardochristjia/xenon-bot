@@ -2,22 +2,24 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
-export function useHomeShortcuts({ select, advance, sessionRef, sync, syncing }: {
-  select(slot: number): void; advance(): void; sessionRef?: string; sync(): Promise<void>; syncing: boolean;
+export function useHomeShortcuts({ select, advance, selected, sessionRef, sync, syncing }: {
+  select(slot: number): void; advance(): void; selected?: number; sessionRef?: string; sync(): Promise<void>; syncing: boolean;
 }) {
   const router = useRouter();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target instanceof Element ? e.target : null;
       if (e.defaultPrevented || e.repeat || e.isComposing || e.altKey
-        || target?.closest("input,textarea,select,[contenteditable],.xterm,[role=dialog]")) return;
+        || document.querySelector(".scrim") || target?.closest("input,textarea,select,[contenteditable],.xterm,[role=dialog]")) return;
       if ((e.metaKey || e.ctrlKey) && !e.shiftKey && /^[1-5]$/.test(e.key)) {
         e.preventDefault();
         select(Number(e.key));
         return;
       }
       if (e.metaKey || e.ctrlKey) return;
-      if (e.key === "Enter" && !e.shiftKey && sessionRef && !target?.closest("button,a,[role=button],[role=tab]") ) {
+      const control = target?.closest("button,a,[role=button],[role=tab]");
+      const selectedCell = control?.getAttribute("data-home-slot") === String(selected);
+      if (e.key === "Enter" && !e.shiftKey && sessionRef && (!control || selectedCell)) {
         e.preventDefault();
         router.push(`/sessions/${encodeURIComponent(sessionRef)}`);
       } else if (e.key === "n") advance();
@@ -25,5 +27,5 @@ export function useHomeShortcuts({ select, advance, sessionRef, sync, syncing }:
     };
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
-  }, [select, advance, sessionRef, sync, syncing, router]);
+  }, [select, advance, selected, sessionRef, sync, syncing, router]);
 }

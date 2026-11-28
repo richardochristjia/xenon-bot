@@ -1,0 +1,3 @@
+- Existing Home selectors are shared by Sessions (`src/app/globals.css`); style new stage/feed locally and remove only proven obsolete selectors.
+- Fixture server handled `/api/sync` before fixture dispatch (`server.ts`); dispatch fixture APIs first and fail closed on unknown fixture endpoints, so browser checks cannot call Plane or Gitea.
+- Playwright reused an existing server and read the local config by default (`playwright.config.ts`); own the fixture port and explicitly select the example config.

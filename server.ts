@@ -23,7 +23,9 @@ import { Gitea } from "./src/server/gitea.ts";
 import { Notifications } from "./src/server/notifications.ts";
 import { Api } from "./src/server/api.ts";
 
-try { process.loadEnvFile(); } catch { /* no .env */ }
+if (process.env.XENON_FIXTURE !== "1") {
+  try { process.loadEnvFile(); } catch { /* no .env */ }
+}
 const cfg = loadConfig();
 const guard = bindGuard(cfg);
 if (guard) { console.error(guard); process.exit(2); }
@@ -34,7 +36,7 @@ const dev = process.env.NODE_ENV !== "production";
 const db = openDb(fixtureMode ? ":memory:" : join(process.cwd(), "data", "xenon.db"));
 const auth = new Auth(db, cfg, env.cookieSecret, fixtureMode);
 const bus = new EventBus();
-const fixture = fixtureMode ? new Fixture() : null;
+const fixture = fixtureMode ? new Fixture(bus) : null;
 const plane = new Plane(cfg);
 const sync = new Sync(db, cfg, plane, bus);
 const writeback = new Writeback(db, plane, bus);
@@ -86,6 +88,15 @@ const server = createServer(async (req, res) => {
       return json(res, r.status, r.body, r.cookie ? { "set-cookie": r.cookie } : {});
     }
     if (path === "/auth/logout" && req.method === "POST") return json(res, 200, {}, { "set-cookie": auth.logout(req) });
+    if (path === "/api/state") return json(res, 200, { ...(fixture?.state() ?? api.state()), me: auth.session(req)?.displayName });
+    if (fixture && path.startsWith("/api/")) {
+      if (path === "/api/fixture/state") {
+        if (!fixture.set(String(url.query.id))) return json(res, 400, { error: "unknown scenario" });
+        return json(res, 200, fixture.state());
+      }
+      const r = fixtureApi(fixture, req.method ?? "GET", path);
+      return r ? json(res, r.status, r.body) : json(res, 404, { error: "not_found" });
+    }
     if (path === "/api/sync" && req.method === "POST") {
       const r = await sync.sync();
       await gitea.syncMerged();
@@ -98,11 +109,7 @@ const server = createServer(async (req, res) => {
       res.writeHead(200, { "content-type": "image/png", "cache-control": "no-cache" });
       return void createReadStream(f).pipe(res);
     }
-    if (fixture && path.startsWith("/api/")) {
-      const r = fixtureApi(fixture, req.method ?? "GET", path);
-      if (r) return json(res, r.status, r.body);
-    }
-    if (path.startsWith("/api/") && !fixture) {
+    if (path.startsWith("/api/")) {
       const r = await api.handle(req.method ?? "GET", path, await bodyOf(req));
       if (r) return json(res, r.status, r.body);
     }
@@ -124,12 +131,6 @@ const server = createServer(async (req, res) => {
     if (path.startsWith("/api/sessions/")) {
       const r = await sessions.handle(req.method ?? "GET", path);
       if (r) return json(res, r.status, r.body);
-    }
-    if (path === "/api/state") return json(res, 200, { ...(fixture?.state() ?? api.state()), me: auth.session(req)?.displayName });
-    if (path === "/api/fixture/state" && fixture) {
-      if (!fixture.set(String(url.query.id))) return json(res, 400, { error: "unknown scenario" });
-      bus.emit({ type: "fixture.state", id: fixture.scenario });
-      return json(res, 200, fixture.state());
     }
     if (path.startsWith("/api/") || path.startsWith("/auth/") || path.startsWith("/internal/")) return json(res, 404, { error: "not_found" });
     await handle(req, res, url);

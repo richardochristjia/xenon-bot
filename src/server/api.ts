@@ -31,14 +31,14 @@ export class Api {
     const sess = this.db.prepare("SELECT id, ref, slot, status, current_tool, worktree, started_at, ended_at, wait_started_at, exit_code, slot_generation FROM sessions ORDER BY started_at DESC").all() as any[];
     const latest = new Map<string, any>();
     for (const s of sess) if (!latest.has(s.ref)) latest.set(s.ref, s);
-    const tickets = (this.db.prepare("SELECT * FROM tickets WHERE archived = 0").all() as any[]).map((t) => {
+    const tickets = (this.db.prepare("SELECT t.*, CASE WHEN t.milestone = 'needs_info' THEN d.plane_comment END AS draft_comment FROM tickets t LEFT JOIN drafts d ON t.ref = d.ref WHERE t.archived = 0").all() as any[]).map((t) => {
       const s = latest.get(t.ref), review = j(t.review);
       const item: QueueItem & Record<string, unknown> = {
         ref: t.ref, milestone: t.milestone, priority: t.priority ?? "none", updatedAt: t.updated_at ?? t.first_seen_at,
         session: s && { status: s.status, reviewWaiting: !!review && s.status === "waiting_on_you" },
       };
       Object.assign(item, {
-        title: t.title, createdAt: t.created_at, seen: !!t.seen, excerpt: plain(t.body_html), waitStartedAt: t.wait_started_at, planeState: t.state, labels: j(t.labels), url: t.url, queuePosition: t.queue_position,
+        title: t.title, createdAt: t.created_at, seen: !!t.seen, excerpt: plain(t.body_html), draftComment: t.draft_comment, waitStartedAt: t.wait_started_at, planeState: t.state, labels: j(t.labels), url: t.url, queuePosition: t.queue_position,
         changedSinceDraft: !!t.changed_since_draft, pr: j(t.pr), wrongBase: !!t.wrong_base, review, sessionId: s?.id ?? null,
       });
       item.waitingOnYou = waitingOnYou(item);

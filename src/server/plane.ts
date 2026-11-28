@@ -22,7 +22,9 @@ export function planeCreatedAt(value: unknown): string | null {
   const leap = +y % 4 === 0 && (+y % 100 !== 0 || +y % 400 === 0);
   if (+day > [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][+month - 1]) return null;
   const time = Date.parse(value);
-  return Number.isFinite(time) ? new Date(time).toISOString() : null;
+  if (!Number.isFinite(time)) return null;
+  const submillis = /\.\d{3}(\d+)/.exec(value)?.[1].replace(/0+$/, "") ?? "";
+  return new Date(time).toISOString().replace(/Z$/, `${submillis}Z`);
 }
 
 /** Wrapper around the `plane` CLI: always `--json`, always the configured profile. */

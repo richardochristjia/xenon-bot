@@ -47,13 +47,14 @@ function Rail() {
 }
 
 export function CapacityMeter() {
-  const { state } = useXenon(), { running, queued, max } = state.capacity;
+  const path = usePathname(), { state } = useXenon(), { running, queued, max } = state.capacity;
+  const waiting = path === "/" ? homeAttention(state).waiting : null;
   return (
     <span className="capacity" title="Running sessions">
       <span className="pips" aria-hidden="true">
-        {[1, 2, 3, 4, 5].map((slot) => {
+        {Array.from({ length: path === "/" ? max : 5 }, (_, index) => index + 1).map((slot) => {
           const s = liveSession(state, slot);
-          const cls = slot > max ? "off" : s?.status === "waiting_on_you" ? "waiting" : s ? "working" : "";
+          const cls = slot > max ? "off" : s && (waiting ? waiting.has(s.id) : s.status === "waiting_on_you") ? "waiting" : s ? "working" : "";
           return <i key={slot} className={cls} />;
         })}
       </span>
@@ -63,11 +64,13 @@ export function CapacityMeter() {
 }
 
 export function SyncButton() {
-  const { state, syncing, error, sync } = useXenon();
+  const { state, syncing: requested, error, sync } = useXenon();
+  const syncing = requested || !!state.syncing;
+  const failed = error || ["network", "auth", "error"].includes(state.banner?.kind ?? "");
   const when = state.lastSync ? `Synced ${ago(state.lastSync)} ago` : "Never synced";
   return (
     <>
-      <span className={`muted${error ? " err" : ""}`}>{error ? `Sync failed · ${state.lastSync ? ago(state.lastSync) + " stale" : "no data"}` : when}</span>
+      <span className={`sync-when muted${failed ? " err" : ""}`}>{failed ? `Sync failed · ${state.lastSync ? ago(state.lastSync) + " stale" : "no data"}` : when}</span>
       <button type="button" className="btn" onClick={() => void sync()} disabled={syncing} aria-busy={syncing}>
         {syncing ? <><span className="spinner" aria-hidden="true" />Syncing</> : <>Sync <Kbd>S</Kbd></>}
       </button>
@@ -78,10 +81,10 @@ export function SyncButton() {
 export function PlaneCheckPill() {
   const { state } = useXenon(), [open, setOpen] = useState(false);
   const c = state.connections.planeCheck;
-  const issues = [...(c?.missingLabels ?? []).map((l) => `Missing label in Plane: ${l}`), ...(c?.foreignMembers ?? []).map((m) => `Foreign member in Frontend Work: ${m}`)];
+  const issues = [...(c?.missingLabels ?? []).map((l) => `Missing label in Plane: ${l}`), ...(c?.foreignMembers ?? []).map((m) => `Foreign member in Frontend Work: ${m.display_name}`)];
   if (!issues.length) return null;
   return (
-    <span className="pop-wrap">
+    <span className="pop-wrap plane-check-wrap">
       <button type="button" className="pill warn" aria-expanded={open} onClick={() => setOpen(!open)}>
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><path d="M12 3l10 18H2zM12 10v5M12 18v.01" /></svg>
         Plane check · {issues.length}
@@ -103,7 +106,7 @@ export function Bell() {
   }, [open]);
   const read = async (id: number) => { await fetch(`/api/notifications/${id}/read`, { method: "POST" }); void refresh(); };
   return (
-    <span className="pop-wrap" ref={box}>
+    <span className="pop-wrap bell-wrap" ref={box}>
       <button type="button" className="iconbtn" aria-label={`Notifications, ${state.unread} unread`} aria-expanded={open} onClick={() => setOpen(!open)}>
         <Icon d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2zM10 21h4" size={16} />
         {state.unread > 0 && <span className="badge small">{state.unread}</span>}
@@ -128,14 +131,16 @@ export function Bell() {
 
 /** S3 progress line and S4/S8 banners under the header; stale data stays on screen. */
 function StateBanner() {
-  const { state, error, syncing, sync, toast } = useXenon(), kind = error ? "network" : state.banner?.kind;
+  const { state, error, syncing, sync, toast } = useXenon(), kind = error ? "state_network" : state.banner?.kind;
   useEffect(() => { if (kind === "writeback_failed") toast("Couldn't post to Plane. The session keeps running.", "error"); }, [kind, toast]);
   const stale = state.lastSync ? `Showing data from ${ago(state.lastSync)} ago.` : "";
   return (
     <>
       {(syncing || state.syncing) && <div className="progress" role="status"><span className="spinner" aria-hidden="true" />Pulling from Plane…<i /></div>}
+      {kind === "state_network" && <div className="banner bad" role="alert"><b>Couldn&apos;t load Xenon state</b> {stale}</div>}
+      {kind === "error" && <div className="banner bad" role="alert"><b>Plane sync failed</b> {stale}<span style={{ flex: 1 }} /><button type="button" className="btn small" onClick={() => void sync()}>Retry</button></div>}
       {kind === "network" && <div className="banner bad" role="alert"><b>Couldn&apos;t reach Plane</b> {stale}<span style={{ flex: 1 }} /><button type="button" className="btn small" onClick={() => void sync()}>Retry</button></div>}
-      {kind === "auth" && <div className="banner bad" role="alert"><b>Plane rejected the token (401)</b> Sign in again to keep syncing.<span style={{ flex: 1 }} /><Link className="btn small" href="/settings">Reconnect</Link></div>}
+      {kind === "auth" && <div className="banner bad" role="alert"><b>Plane rejected the token (401)</b> Sign in again to keep syncing. {stale}<span style={{ flex: 1 }} /><Link className="btn small" href="/settings">Reconnect</Link></div>}
       {kind === "writeback_failed" && <div className="banner bad" role="alert"><b>Plane write-back failed</b> The session keeps running. Retry it from the session&apos;s Plane log.</div>}
     </>
   );
@@ -223,10 +228,10 @@ function Frame({ children }: { children: ReactNode }) {
   const path = usePathname(), { state } = useXenon(), n = path === "/" ? homeAttention(state).waiting.size : waitingCount(state);
   if (path === "/login") return <>{children}</>;
   return (
-    <div className="app">
+    <div className={`app${path === "/" ? " home-shell" : ""}`}>
       <Rail />
       <div className="main">{children}</div>
-      <span className="sr" aria-live="polite">{n ? `${n} waiting on you` : ""}</span>
+      <span className="sr" aria-live="polite">{path === "/" ? `${n} agents need you` : n ? `${n} waiting on you` : ""}</span>
       <Toasts />
       <Shortcuts />
     </div>

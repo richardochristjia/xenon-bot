@@ -1,29 +1,39 @@
-// Fixture mode (XENON_FIXTURE=1): in-memory fakes so every screen state S1-S11 is reachable
-// without Plane, Gitea or Claude. Sample data follows HANDOFF §14; the UI phase extends it.
-export const SCENARIOS = ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10", "S11"] as const;
+// Fixture mode (XENON_FIXTURE=1): in-memory screen scenarios without Plane, Gitea or Claude.
+import type { Ticket, Note } from "../lib/store.tsx";
+import type { EventBus } from "./events.ts";
+export const SCENARIOS = ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10", "S11", "S12", "S13"] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
-const T = (ref: string, title: string, milestone: string, priority = "none", labels = ["klip-frontend"]) => ({
-  ref, title, milestone, priority, labels, planeState: "Todo", updatedAt: "2026-11-27T08:00:00Z",
-});
-
 const NOW = "2026-11-27T08:00:00Z";
+const T = (ref: string, title: string, milestone: Ticket["milestone"], priority: Ticket["priority"] = "none", labels = ["klip-frontend"]): Ticket => ({
+  ref, title, milestone, priority, labels, planeState: "Todo", updatedAt: NOW, seen: true,
+});
+type FixtureSession = {
+  id: string; ticketRef: string; slot: number; status: string; slotGeneration?: number;
+  currentTool?: string; lastOutputLine?: string; worktreePath?: string; startedAt?: string; waitStartedAt?: string; exitCode?: number;
+};
 const BASE = {
   tickets: [
-    T("FRONTENDWO-12", "Leave form: end date validation", "prompt_ready", "high"),
-    T("FRONTENDWO-13", "[Bug] Payslip PDF cut off", "planning", "urgent"),
-    T("FRONTENDWO-14", "Dark mode for dashboard", "needs_info", "medium", []),
-    T("FRONTENDWO-15", "Update footer links", "new", "low"),
-    { ...T("FRONTENDWO-17", "Course progress bar stuck at 99%", "plan_ready", "urgent", ["Athenix_Frontend"]),
-      review: { kind: "plan", url: "https://lavish.example.test/plan/17", waiting: true } } as ReturnType<typeof T>,
-  ],
+    { ...T("FRONTENDWO-12", "Leave form: end date validation", "prompt_ready", "high"), createdAt: "2026-11-20T12:20:00Z",
+      excerpt: "When creating a leave request, the form lets employees pick an end date earlier than the start date. Half-day requests still need to work." },
+    { ...T("FRONTENDWO-13", "[Bug] Payslip PDF cut off", "planning", "urgent"), createdAt: "2026-11-16T09:15:00Z",
+      excerpt: "Landscape payslips lose the last column when printed. Please check multipage reports as well." },
+    { ...T("FRONTENDWO-14", "Dark mode for dashboard", "needs_info", "medium", []), createdAt: null,
+      draftComment: "Could you add the affected screens and the expected behaviour?" },
+    { ...T("FRONTENDWO-15", "Update footer links", "new", "low"), createdAt: "2026-11-27T07:00:00Z", seen: false,
+      excerpt: "Replace the legacy help links. Inert examples: <img src=x onerror=alert(1)> and <em>plain text</em>." },
+    { ...T("FRONTENDWO-17", "Course progress bar stuck at 99%", "plan_ready", "urgent", ["Athenix_Frontend"]), createdAt: "2026-11-23T08:00:00Z",
+      waitStartedAt: "2026-11-27T07:10:00Z", excerpt: "Completing the final lesson leaves the course progress at 99%; expected 100% without needing to refresh.",
+      review: { kind: "plan", url: "https://lavish.example.test/plan/17", waiting: true, sessionId: "s-17", slotGeneration: 2, openedAt: NOW } },
+  ] as Ticket[],
   sessions: [
-    { id: "s-13", ticketRef: "FRONTENDWO-13", slot: 1, status: "working", currentTool: "Bash: bun test", lastOutputLine: "✓ 11 passed", worktreePath: "~/worktrees/xenon/FRONTENDWO-13", startedAt: NOW },
-    { id: "s-17", ticketRef: "FRONTENDWO-17", slot: 3, status: "waiting_on_you", lastOutputLine: "Review the plan in Lavish, then reply approve", worktreePath: "~/worktrees/xenon/FRONTENDWO-17", startedAt: NOW },
-  ] as Record<string, unknown>[] & { status: string }[],
+    { id: "s-13", ticketRef: "FRONTENDWO-13", slot: 1, status: "working", currentTool: "Bash: bun test", lastOutputLine: "✓ 11 passed", worktreePath: "~/worktrees/xenon/FRONTENDWO-13", startedAt: NOW, slotGeneration: 1 },
+    { id: "s-17", ticketRef: "FRONTENDWO-17", slot: 3, status: "waiting_on_you", lastOutputLine: "Review the plan in Lavish, then reply approve", worktreePath: "~/worktrees/xenon/FRONTENDWO-17", startedAt: NOW, waitStartedAt: NOW, slotGeneration: 2 },
+  ] as FixtureSession[],
+  notifications: [] as Note[],
   projects: ["NHCS_ESS_MSS", "NHCS_Frontend", "Athenix_Frontend", "klip-frontend", "HCPlus Mobile"].map((planeLabel) => ({
     planeLabel, repoPath: `~/code/${planeLabel}`, giteaRepo: `hc/${planeLabel}`, baseBranch: "development", health: { repoFound: true, labelInPlane: true } })),
-  maxConcurrent: 2,
+  maxConcurrent: 3,
   lastSync: "2026-11-27T07:50:00Z" as string | null,
   banner: null as null | { kind: string },
   syncing: false,
@@ -40,28 +50,65 @@ export function fixtureState(id: Scenario): FixtureState {
     case "S4": s.banner = { kind: "network" }; break;
     case "S5": s.planeCheck.missingLabels = ["Athenix_Frontend"]; s.projects[2].health.labelInPlane = false; break;
     case "S6": s.tickets[0].milestone = "drafting"; break;
-    case "S7": s.sessions[0].status = "failed"; s.tickets[1].milestone = "failed"; break;
+    case "S7": s.sessions[0].status = "failed"; s.sessions[0].exitCode = 1; s.tickets[1].milestone = "failed"; break;
     case "S11": s.sessions[0].status = "interrupted"; break;
     case "S8": s.banner = { kind: "writeback_failed" }; break;
     case "S9": s.banner = { kind: "reconnecting" }; break;
     case "S10":
-      s.maxConcurrent = 2;
-      s.sessions.push({ id: "s-16", ticketRef: "FRONTENDWO-16", slot: 2, status: "working", currentTool: "Edit: Form.tsx" });
-      s.tickets.push(T("FRONTENDWO-16", "Add holiday calendar", "planning", "medium"));
-      s.tickets[0].milestone = "prompt_ready";
-      (s.tickets[0] as Record<string, unknown>).queuePosition = 1;
+      s.sessions.push({ id: "s-16", ticketRef: "FRONTENDWO-16", slot: 2, status: "working", currentTool: "Edit: Form.tsx", slotGeneration: 3 });
+      s.tickets.push({ ...T("FRONTENDWO-16", "Add holiday calendar", "planning", "medium"), createdAt: "2026-11-24T09:00:00Z" });
+      s.tickets[0].queuePosition = 1;
       break;
+    case "S12":
+      s.maxConcurrent = 5;
+      s.sessions[0].slot = 3;
+      s.sessions[1].slot = 1;
+      s.sessions.push({ id: "s-16", ticketRef: "FRONTENDWO-16", slot: 2, status: "waiting_on_you", slotGeneration: 3,
+        waitStartedAt: NOW, lastOutputLine: "Continue with Active only? [y/n] " + "long-unbroken-output-".repeat(12) });
+      s.tickets.push({ ...T("FRONTENDWO-16", "Add holiday calendar with year-end totals", "planning", "high", ["NHCS_Frontend"]),
+        createdAt: "2026-11-24T09:00:00Z", excerpt: "Show holiday dates on the leave page. Test long text: " + "long-label-".repeat(12) });
+      s.notifications = [
+        { id: 4, kind: "waiting", ref: "FRONTENDWO-16", message: "Neon is waiting on you", read: false, createdAt: NOW },
+        { id: 3, kind: "waiting", ref: "FRONTENDWO-17", message: "Helium is waiting on you", read: false, createdAt: NOW },
+        { id: 2, kind: "success", ref: "FRONTENDWO-8", message: "FRONTENDWO-8 PR opened", read: false, createdAt: NOW },
+        { id: 1, kind: "error", ref: "FRONTENDWO-15", message: "Draft could not start. Try again.", read: false, createdAt: NOW },
+      ];
+      break;
+    case "S13": s.banner = { kind: "auth" }; break;
   }
   return s;
 }
 
 export class Fixture {
-  scenario: Scenario = "S1";
-  state() { return fixtureState(this.scenario); }
+  private current = fixtureState("S1");
+  constructor(private bus?: EventBus) {}
+  get scenario() { return this.current.scenario; }
+  state() { return { ...this.current, unread: this.current.notifications.filter((n) => !n.read).length }; }
   set(id: string) {
     if (!(SCENARIOS as readonly string[]).includes(id)) return false;
-    this.scenario = id as Scenario;
+    this.current = fixtureState(id as Scenario);
+    this.bus?.emit({ type: "fixture.state", id });
     return true;
+  }
+  markSeen(ticket: Ticket) {
+    if (ticket.seen) return;
+    ticket.seen = true;
+    this.bus?.emit({ type: "ticket.seen", ref: ticket.ref });
+  }
+  startDraft(ticket: Ticket) {
+    this.markSeen(ticket);
+    ticket.milestone = "drafting";
+    this.bus?.emit({ type: "draft.progress", ref: ticket.ref });
+  }
+  markRead(id?: number) {
+    for (const n of this.current.notifications) if (id == null || n.id === id) n.read = true;
+    this.bus?.emit({ type: "notification.read", id });
+  }
+  sync() {
+    this.current.lastSync = new Date().toISOString();
+    this.current.banner = null;
+    this.current.syncing = false;
+    this.bus?.emit({ type: "sync.finished" });
   }
 }
 
@@ -89,10 +136,21 @@ const FIXTURE_LINES = ["✻ Session fixture · model opus", "", "● Read(src/co
 /** GET detail and POST action stubs for the Ticket, Session and Settings screens. Returns null for other paths. */
 export function fixtureApi(f: Fixture, method: string, path: string): Res | null {
   const st = f.state();
+  if (path === "/api/sync" && method === "POST") return (f.sync(), ok({ ok: true }));
+  if (path === "/api/notifications" && method === "GET") return ok({ notifications: st.notifications, unread: st.unread });
+  if (path === "/api/notifications/read-all" && method === "POST") return (f.markRead(), ok());
+  const note = path.match(/^\/api\/notifications\/(\d+)\/read$/);
+  if (note && method === "POST") return (f.markRead(Number(note[1])), ok());
   const t = path.match(/^\/api\/tickets\/([^/]+)(?:\/(\w+))?$/);
   if (t) {
     const item = st.tickets.find((x) => x.ref === t[1]) as Record<string, any> | undefined;
     if (!item) return { status: 404, body: { error: "not_found" } };
+    if (t[2] === "seen" && method === "POST") return (f.markSeen(item as Ticket), ok());
+    if (["draft", "redraft"].includes(t[2]) && method === "POST") {
+      if (item.milestone === "drafting") return { status: 409, body: { error: "already drafting" } };
+      f.startDraft(item as Ticket);
+      return ok({ milestone: "drafting" });
+    }
     if (t[2]) return ok(t[2] === "approve" ? { queuePosition: item.queuePosition ?? undefined, sessionId: item.queuePosition ? undefined : "s-13" } : {});
     const needs = item.milestone === "needs_info";
     const sess = (st.sessions as any[]).find((x) => x.ticketRef === item.ref) ?? null;
@@ -112,7 +170,7 @@ export function fixtureApi(f: Fixture, method: string, path: string): Res | null
   if (s) {
     const sess = (st.sessions as any[]).find((x) => x.id === s[1]);
     if (!sess) return { status: 404, body: { error: "not_found" } };
-    if (s[2]) return ok({ sessionId: sess.id });
+    if (s[2]) return ["resume", "restart"].includes(s[2]) ? ok({ sessionId: sess.id }) : null;
     const tk = st.tickets.find((x) => x.ref === sess.ticketRef) as Record<string, any>;
     const failedWb = st.banner?.kind === "writeback_failed";
     return ok({

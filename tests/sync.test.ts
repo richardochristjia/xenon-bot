@@ -98,18 +98,18 @@ describe("sync (AC2, AC21, AC23)", () => {
     expect(events.filter((e) => e.type === "ticket.seen")).toHaveLength(1);
     expect(old()).toMatchObject({ seen: true, milestone: "new" });
 
-    s.set(data([{ ...legacy, created_at: "2025-12-31T17:02:00-07:00" }]));
+    s.set(data([{ ...legacy, created_at: "2025-12-31T17:02:00.000271-07:00" }]));
     await sync.sync();
-    expect(old()).toMatchObject({ seen: true, createdAt: "2026-01-01T00:02:00.000Z" });
+    expect(old()).toMatchObject({ seen: true, createdAt: "2026-01-01T00:02:00.000271Z" });
     const lastSync = api.state().lastSync;
     s.set({ error: { code: "auth_error", message: "nope" } });
     await sync.sync();
     expect(api.state()).toMatchObject({ syncing: false, banner: { kind: "auth" }, lastSync });
-    expect(old()).toMatchObject({ seen: true, createdAt: "2026-01-01T00:02:00.000Z" });
+    expect(old()).toMatchObject({ seen: true, createdAt: "2026-01-01T00:02:00.000271Z" });
     s.set(data([legacy]));
     await sync.sync();
     expect(api.state().banner).toBeNull();
-    expect(old()).toMatchObject({ seen: true, createdAt: "2026-01-01T00:02:00.000Z" });
+    expect(old()).toMatchObject({ seen: true, createdAt: "2026-01-01T00:02:00.000271Z" });
   });
   it("backfills seen in a v3 database, defaults new rows unseen, and persists both after reload", () => {
     const dir = mkdtempSync(join(tmpdir(), "xenon-v3-")), path = join(dir, "legacy.db");
