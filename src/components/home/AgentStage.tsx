@@ -50,7 +50,7 @@ function SlotCell({ slot, waiting, selected, projects, onSelect }: {
     <button type="button" className="home-cell" data-home-slot={slot.slot} disabled={!enabled} aria-pressed={selected}
       aria-label={`${AGENTS[agent].name}, ${title}${session ? `, ${session.ticketRef}` : ""}`} onClick={onSelect}>
       <span className="home-cell-meta mono"><span>{atomic[i]}</span><span>⌘{slot.slot}</span></span>
-      <CellAvatar agent={agent} status={state === "failed" || state === "off" ? "static" : state} />
+      <CellAvatar agent={agent} status={state === "off" ? "idle" : state === "failed" ? "static" : state} />
       <span className="home-cell-copy"><CellName agent={agent} />
         <span className="home-cell-status"><HomeIcon name={icon} /> {title}</span>
         <span className="home-cell-ticket mono">{session ? <><ProjectDot label={ticket && projectOf(ticket, projects)} />{session.ticketRef}</> : enabled ? "no ticket" : null}</span>

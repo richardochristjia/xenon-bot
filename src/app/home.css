@@ -52,7 +52,7 @@
 .home-hex.working { --edge: var(--gas); --status-ink: var(--run-text); }
 .home-hex.waiting { --edge: var(--amber); --fill: var(--home-wait); --edge-width: 4px; --status-ink: var(--amber-text); }
 .home-hex.failed { --edge: var(--bad); --fill: var(--bad-bg); --status-ink: var(--bad-text); }
-.home-hex.off { --fill: var(--inset); }
+.home-hex.off { --edge: var(--border); --fill: var(--inset); }
 .home-hex.selected { --edge-width: 3px; }
 .home-hex.waiting.selected { --edge-width: 4px; }
 .home-hex.idle.selected { --edge: var(--home-accent); }
@@ -74,7 +74,10 @@ button.home-cell:disabled { cursor: default; }
   content: ""; position: absolute; z-index: -1; top: 32%; width: 112px; aspect-ratio: 1; border-radius: 50%;
   background: color-mix(in srgb, var(--gas, transparent) 15%, transparent);
 }
-.home-hex.idle .home-cell::after, .home-hex.off .home-cell::after { opacity: .52; }
+.home-hex.idle .home-cell::after { opacity: .52; }
+.home-hex.off .home-cell::after { content: none; }
+.home-hex.off .home-cell-avatar { filter: grayscale(1); opacity: .45; }
+.home-hex.off .home-cell-name { color: var(--muted); }
 .home-hex.waiting .home-cell-meta::before {
   content: ""; position: absolute; top: 16px; left: calc(50% - 5px); width: 10px; aspect-ratio: 1; border-radius: 2px;
   background: var(--amber); transform: rotate(45deg);
@@ -88,6 +91,7 @@ button.home-cell:disabled { cursor: default; }
   color: color-mix(in srgb, var(--gas) 68%, var(--text)); background: color-mix(in srgb, var(--gas) 12%, transparent); font-size: 11px;
 }
 :root[data-theme="light"] .home-shell .home-symbol { color: color-mix(in srgb, var(--gas) 30%, var(--text)); }
+.home-shell .home-hex.off .home-symbol { color: var(--muted); background: transparent; border-color: var(--border-control); }
 .home-cell-status { display: flex; align-items: center; gap: 5px; color: var(--status-ink); font-size: 12.5px; line-height: 1.3; }
 .home-cell-status svg { flex: none; }
 .home-hex.waiting .home-cell-status { font-weight: 600; }

@@ -356,6 +356,13 @@ test("Home preserves rows while syncing or stale and distinguishes empty, full a
   await login(page, "S1");
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Your crew is ready" })).toBeVisible();
+  const disabled = page.getByRole("button", { name: /Krypton,? Disabled slot/ });
+  const idle = page.getByRole("button", { name: /Helium,? Free, napping/ });
+  await expect(disabled).toBeDisabled();
+  await expect(disabled.locator(".st-idle")).toHaveCount(1);
+  await expect(disabled.locator(".home-cell-avatar")).toHaveCSS("filter", "grayscale(1)");
+  await expect(idle).toBeEnabled();
+  await expect(idle.locator(".home-cell-avatar")).toHaveCSS("filter", "none");
   await expect(page.getByText("Nothing needs you right now.")).toBeVisible();
   await expect(page.getByText("Sync Frontend Work to pull open tickets.")).toBeVisible();
   const scenario = (id: string) => page.request.get(`/api/fixture/state?id=${id}`);
