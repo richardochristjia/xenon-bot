@@ -3,19 +3,19 @@ import type { EventBus } from "./events.ts";
 
 /** Turns bus events into notification rows (HANDOFF kinds waiting | error | success). */
 export class Notifications {
-  private last = new Map<string, string>();
+  private last = new Map<string, string>(); // last status per ticket ref (session id when the row is unknown)
   constructor(private db: DB, private bus: EventBus) {
     bus.on((e) => {
       if (e.type === "session.status") {
-        const prev = this.last.get(String(e.id));
-        this.last.set(String(e.id), String(e.status));
+        const ref = this.ref(e.id), prev = this.last.get(ref ?? String(e.id));
+        this.last.set(ref ?? String(e.id), String(e.status));
         // one per entry into waiting_on_you: repeated Notification hooks do not stack
-        if (e.status === "waiting_on_you" && prev !== "waiting_on_you") this.add("waiting", this.ref(e.id), "is waiting on you");
+        if (e.status === "waiting_on_you" && prev !== "waiting_on_you") this.add("waiting", ref, "is waiting on you");
       } else if (e.type === "session.recovered") {
-        const id = String(e.id);
-        // the resume's own waiting_on_you must not add a second row
-        if (e.resumed) this.last.set(id, "waiting_on_you");
-        this.add(e.resumed ? "waiting" : "error", this.ref(id), e.resumed ? "resumed after server restart" : "interrupted by server restart");
+        const ref = this.ref(e.id);
+        // keyed by ticket: the resume's own waiting_on_you must not add a second row, even when a fresh restart gives it a new session id
+        if (e.resumed) this.last.set(ref ?? String(e.id), "waiting_on_you");
+        this.add(e.resumed ? "waiting" : "error", ref, e.resumed ? "resumed after server restart" : "interrupted by server restart");
       } else if (e.type === "session.ended" && e.failed) this.add("error", this.ref(e.id), "session ended without a PR");
       else if (e.type === "draft.failed" && typeof e.ref === "string" && typeof e.message === "string") this.add("error", e.ref, e.message);
       else if (e.type === "pr.opened") this.add("success", String(e.ref), "PR opened");

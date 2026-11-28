@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import WebSocket, { WebSocketServer } from "ws";
 import { validateConfig } from "../src/server/config.ts";
 import { openDb } from "../src/server/db.ts";
@@ -50,7 +50,7 @@ function setup(maxConcurrent = 2, block: string | null = null) {
     db.prepare("INSERT INTO drafts (ref,kind,skill,model,prompt,created_at) VALUES (?,?,?,?,?,?)").run(ref, "prompt", "forge", "opus", `do ${ref}`, "t");
   };
   const row = (sql: string, ...a: any[]) => db.prepare(sql).get(...a) as any;
-  return { ...r, cfg, db, bus, events, ptys, spawned, wbCalls, sessions, ticket, row };
+  return { ...r, cfg, db, bus, events, ptys, spawned, wbCalls, runner, sessions, ticket, row };
 }
 
 describe("approve flow", () => {
@@ -297,6 +297,27 @@ describe("recovery and resume", () => {
     s.sessions.recover();
     expect(n.list().map((x) => x.message).sort()).toEqual(["FRONTENDWO-1 resumed after server restart", "FRONTENDWO-2 interrupted by server restart"]);
     expect(ids).toHaveLength(1);
+  });
+  it("11: a relaunch whose spawn throws leaves prompted and unprompted rows interrupted", async () => {
+    const s = setup(), [a, b] = await running(s, 2);
+    s.db.prepare("UPDATE sessions SET prompted=0 WHERE id=?").run(b);
+    vi.spyOn(s.runner, "start").mockImplementation(() => { throw new Error("spawn failed"); });
+    s.sessions.recover();
+    expect(s.db.prepare("SELECT id, status FROM sessions ORDER BY ref").all()).toEqual([{ id: a, status: "interrupted" }, { id: b, status: "interrupted" }]);
+  });
+  it("12: Start over whose launch throws keeps the old row interrupted", async () => {
+    const s = setup(), [sid] = await running(s, 1);
+    s.db.prepare("UPDATE sessions SET status='interrupted'").run();
+    vi.spyOn(s.runner, "start").mockImplementation(() => { throw new Error("spawn failed"); });
+    expect(() => s.sessions.restart(sid)).toThrow("spawn failed");
+    expect(s.db.prepare("SELECT id, status FROM sessions").all()).toEqual([{ id: sid, status: "interrupted" }]);
+  });
+  it("13: an unprompted row at boot gives exactly one notification (AC5)", async () => {
+    const s = setup();
+    await running(s, 1, 0);
+    const n = new Notifications(s.db, s.bus);
+    s.sessions.recover();
+    expect(n.list().map((x) => x.message)).toEqual(["FRONTENDWO-1 resumed after server restart"]);
   });
   it("6: a shipping milestone survives resume", async () => {
     const s = setup(), [sid] = await running(s, 1);
