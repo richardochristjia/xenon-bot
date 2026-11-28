@@ -91,7 +91,7 @@ export class Auth {
    * (token-guarded elsewhere) are exempt, plus the login page and its static assets.
    */
   gate(req: IncomingMessage, res: ServerResponse, path: string): boolean {
-    if (path === "/auth/login" || path.startsWith("/_next/") || path.startsWith("/internal/hooks/") || path === "/login") return true;
+    if (path === "/auth/login" || path.startsWith("/_next/") || path.startsWith("/internal/hooks/") || path === "/login" || path === "/icon.svg") return true;
     if (this.session(req)) return true;
     if (path.startsWith("/api/") || path.startsWith("/auth/")) {
       res.writeHead(401, { "content-type": "application/json" }).end('{"error":"unauthorized"}');
