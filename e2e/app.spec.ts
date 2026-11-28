@@ -127,9 +127,12 @@ test("Session screen", async ({ page }) => {
 test("Sessions page fits a 1440x900 window and uses small terminal rows", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page);
+  const noScroll = () => page.evaluate(() => document.documentElement.scrollHeight <= innerHeight);
+  await page.goto("/sessions/FRONTENDWO-17"); // review card and PR rows make the sidebar taller than the terminal
+  await expect(page.locator(".tside")).toBeVisible();
+  expect(await noScroll()).toBe(true);
   await page.goto("/sessions/FRONTENDWO-13");
   await expect(page.locator(".xterm").first()).toBeVisible();
-  const noScroll = () => page.evaluate(() => document.documentElement.scrollHeight <= innerHeight);
   expect(await noScroll()).toBe(true);
   await expect.poll(() => page.locator(".xterm-rows > div").first().evaluate((e) => e.getBoundingClientRect().height)).toBeLessThanOrEqual(17); // xterm rounds the font's glyph height (16px at 12px) up, so 15px is out of reach
   const split = page.getByRole("button", { name: /Split view/ });

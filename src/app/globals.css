@@ -204,7 +204,7 @@ select, .search { height: 28px; border-radius: 6px; border: 1px solid var(--bord
 .thumb { width: 100%; border-radius: 6px; border: 1px solid var(--border); } .dashed { border: 1px dashed var(--border-control); border-radius: 8px; padding: 10px; margin: 0; }
 .wb { display: grid; grid-template-columns: 16px 1fr auto; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 6px; } .wb.bad { background: var(--bad-bg); color: var(--bad-text); }
 .splitnote { display: none; }
-.sessgrid .tside { flex: 0 0 340px; }
+.sessgrid .tside { flex: 0 0 340px; max-height: calc(100dvh - 204px); overflow-y: auto; } /* same height as .panes, so a long sidebar scrolls itself, not the page */
 
 /* settings and login */
 .cards.two { grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); }
