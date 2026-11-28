@@ -98,7 +98,7 @@ export default function SessionPage() {
           {cur && reconnecting && <div className="termnote" role="status">Reconnecting… Restoring terminal history</div>}
         </div>
         {t && (
-          <aside className="tside">
+          <aside className="tside" tabIndex={0} aria-label="Ticket details">
             {review && (
               <section className="card">
                 <div className="cardrow"><span className="chip waiting"><i className="diamond" />{review.waiting ? "Review waiting" : "Review"}</span></div>
