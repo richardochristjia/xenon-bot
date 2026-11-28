@@ -124,6 +124,21 @@ test("Session screen", async ({ page }) => {
   await axe(page);
 });
 
+test("Sessions page fits a 1440x900 window and uses small terminal rows", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await login(page);
+  await page.goto("/sessions/FRONTENDWO-13");
+  await expect(page.locator(".xterm").first()).toBeVisible();
+  const noScroll = () => page.evaluate(() => document.documentElement.scrollHeight <= innerHeight);
+  expect(await noScroll()).toBe(true);
+  await expect.poll(() => page.locator(".xterm-rows > div").first().evaluate((e) => e.getBoundingClientRect().height)).toBeLessThanOrEqual(17); // xterm rounds the font's glyph height (16px at 12px) up, so 15px is out of reach
+  const split = page.getByRole("button", { name: /Split view/ });
+  if (await split.isDisabled()) return; // split view needs two sessions in the fixture
+  await split.click();
+  await expect(page.locator(".pane:not([hidden]) .xterm")).toHaveCount(2);
+  expect(await noScroll()).toBe(true);
+});
+
 test("Settings screen", async ({ page }) => {
   await login(page);
   await page.goto("/settings");

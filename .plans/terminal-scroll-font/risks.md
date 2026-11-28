@@ -1,0 +1,4 @@
+- Row height limit depends on the installed font (src/components/Terminal.tsx:15, e2e/app.spec.ts "Sessions page fits"): xterm rounds the glyph height up; 16px rows measured here, another machine without the same fallback font may measure more than 17px. Check: run `npm run e2e` on the target machine.
+- The 204px viewport offset in `.panes` (src/app/globals.css) assumes header, tabs, ticket bar and grid padding; the failed-session banner or a taller ticket bar makes the page scroll slightly. Check: open a failed session at 1440x900.
+- Inline renderer during long streaming output was not probed (see plan Risks). Check: second manual check in tasks.md.
+- `npm run e2e` reuses a server already on port 4600; with the real (non-fixture) dev server running it fails at login. Verified instead against a copy of the repo running the fixture server on port 4777.
