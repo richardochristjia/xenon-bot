@@ -21,14 +21,15 @@ function Decorations({ waitingSlots }: { waitingSlots: number[] }) {
     </pattern></defs><rect width="100%" height="100%" fill={`url(#${lattice})`} /></svg>
     {nodes.map(([x, y, ...near], index) => <i key={index} className={`home-node${near.some((slot) => waitingSlots.includes(slot)) ? " waiting" : ""}`} style={position(x, y)} />)}
     {Array.from({ length: 22 }, (_, i) => <i className="home-spark" key={i} style={{
-      left: `${i % 2 ? 82 + (i * 7 % 17) : 2 + (i * 3 % 17)}%`, top: `${i % 4 < 2 ? 4 + (i * 11 % 23) : 73 + (i * 7 % 24)}%`,
+      ...position(1.66 + (i * 7 % 25) / 100, -1 + (i * 17 % 196) / 100),
+      "--side": i % 2 ? 1 : -1,
       background: crew[i % crew.length].main, animationDelay: `${i * -0.23}s`, width: 3 + i % 3, height: 3 + i % 3,
-    }} />)}
+    } as CSSProperties} />)}
   </div>;
 }
 
 function CellAvatar({ agent, status }: { agent: AgentId; status: AvatarStatus }) {
-  return <span className="home-cell-avatar" aria-hidden="true"><Avatar agent={agent} status={status} size={84} /></span>;
+  return <span className="home-cell-avatar" aria-hidden="true"><Avatar agent={agent} status={status} size={66} /></span>;
 }
 
 function CellName({ agent }: { agent: AgentId }) {
@@ -52,8 +53,9 @@ function SlotCell({ slot, waiting, selected, projects, onSelect }: {
       <span className="home-cell-meta mono"><span>{atomic[i]}</span><span>⌘{slot.slot}</span></span>
       <CellAvatar agent={agent} status={state === "off" ? "idle" : state === "failed" ? "static" : state} />
       <span className="home-cell-copy"><CellName agent={agent} />
-        <span className="home-cell-status"><HomeIcon name={icon} /> {title}</span>
-        <span className="home-cell-ticket mono">{session ? <><ProjectDot label={ticket && projectOf(ticket, projects)} />{session.ticketRef}</> : enabled ? "no ticket" : null}</span>
+        <span className="home-cell-status"><HomeIcon name={icon} /><span>{title}</span></span>
+        {session ? <span className="home-cell-ticket mono"><ProjectDot label={ticket && projectOf(ticket, projects)} /><span>{session.ticketRef}</span></span>
+          : enabled && <span className="home-cell-ticket mono">no ticket</span>}
       </span>
       <Track step={ticket ? MILESTONE[ticket.milestone].step : -1} tone={waiting ? "waiting" : failed ? "failure" : "running"} />
     </button>
@@ -77,42 +79,43 @@ export function AgentStage({ state, slots, waiting, selected, select }: {
     <div className="home-stage-heading">
       <h2 id="home-stage-title">{headline}</h2>
       <span className="muted">{working} working{napping.length ? ` · ${napping.join(", ")} napping in free slots` : ""}</span>
-      <span className="home-stage-hints mono muted">⌘1–{capacity.max} select agent · click to peek · n next request</span>
+      <span className="home-stage-hints mono muted">⌘1–{slots.filter(({ enabled }) => enabled).length} agent · click to peek</span>
     </div>
-    <div className="home-comb">
-      <div className="home-grid">
-        <Decorations waitingSlots={slots.filter(({ session }) => session && waiting.has(session.id)).map(({ slot }) => slot)} />
-        <div className="home-hex home-host" style={position(0, 0, AGENTS.xe.main)}>
-          <div className="home-cell">
-            <span className="home-cell-meta mono"><span>54</span><span>host</span></span>
-            <CellAvatar agent="xe" status={drafting.length ? "working" : "idle"} />
-            <span className="home-cell-copy"><CellName agent="xe" /><span className={`home-cell-status${drafting.length ? " drafting" : ""}`}><HomeIcon name="pencil" /> {draftingText}</span></span>
-          </div>
-        </div>
-        {slots.map((slot) => <SlotCell key={slot.slot} slot={slot} waiting={!!slot.session && waiting.has(slot.session.id)}
-          projects={projects} selected={peek?.slot === slot.slot} onSelect={() => select(slot.slot)} />)}
-        <div className="home-hex home-og" style={position(-.5, .75)} aria-hidden="true">
-          <div className="home-cell"><span className="mono muted">118</span><strong>Og</strong><b>Empty seat</b><span className="muted">Display only</span></div>
+    <div className="home-grid">
+      <Decorations waitingSlots={slots.filter(({ session }) => session && waiting.has(session.id)).map(({ slot }) => slot)} />
+      <div className="home-hex home-host" style={position(0, 0, AGENTS.xe.main)}>
+        <div className="home-cell">
+          <span className="home-cell-meta mono"><span>54</span><span>host</span></span>
+          <CellAvatar agent="xe" status={drafting.length ? "working" : "idle"} />
+          <span className="home-cell-copy"><CellName agent="xe" /><span className={`home-cell-status${drafting.length ? " drafting" : ""}`}><HomeIcon name="pencil" /><span>{draftingText}</span></span></span>
         </div>
       </div>
-      <div className="home-legend">
-        <h3>Cell outline</h3>
-        {([['waiting', 'Needs you'], ['working', 'Working (agent colour)'], ['idle', 'Idle / napping'], ['failed', 'Recovery'], ['off', 'Disabled / empty']] as const).map(([kind, label]) =>
-          <span key={kind} className={`home-key ${kind}`}><i aria-hidden="true" />{label}</span>)}
-      </div>
-      <div className="home-meter" aria-label="Session capacity">
-        <h3>Sessions</h3>
-        <b>{capacity.running}<span> / {capacity.max}</span></b>
-        <div className="home-meter-hexes" aria-hidden="true">{slots.map(({ slot, enabled, session }) => <i key={slot}
-          className={!enabled ? "off" : session && waiting.has(session.id) ? "waiting" : session && LIVE.includes(session.status) ? "working" : ""} />)}<i className="off" /></div>
-        <span className="muted"><span>{waiting.size} waiting on you</span><span>{capacity.queued} queued · {Math.max(0, capacity.max - capacity.running)} free</span></span>
+      {slots.map((slot) => <SlotCell key={slot.slot} slot={slot} waiting={!!slot.session && waiting.has(slot.session.id)}
+        projects={projects} selected={peek?.slot === slot.slot} onSelect={() => select(slot.slot)} />)}
+      <div className="home-hex home-og" style={position(-.5, .75)} aria-hidden="true">
+        <div className="home-cell"><span className="mono muted">118</span><strong>Og</strong><b>Empty seat</b><span className="muted">Display only</span></div>
       </div>
     </div>
-    {peek && <div className={`home-peek${peek.session && waiting.has(peek.session.id) ? " waiting" : ""}`} role="region" aria-label={`${AGENTS[peek.agent].name} latest output`}>
-      <b className="home-peek-who muted">{AGENTS[peek.agent].name}{peek.session ? ` · ${peek.session.ticketRef}` : ""}</b>
-      <p className="mono">{peek.session ? peek.session.lastOutputLine || peek.session.currentTool || "No output yet."
-        : `Free slot. ${AGENTS[peek.agent].name} can pick up the next approved ticket.`}</p>
-      <HomeActionLink action={peek.session ? homeSessionAction(peek.session, peek.ticket) : { href: "/queue", label: "Open queue" }} />
-    </div>}
+    <div className="home-stage-footer">
+      {peek ? <div className={`home-peek${peek.session && waiting.has(peek.session.id) ? " waiting" : ""}`} role="region" aria-label={`${AGENTS[peek.agent].name} latest output`}>
+        <b className="home-peek-who muted">{AGENTS[peek.agent].name}{peek.session ? ` · ${peek.session.ticketRef}` : ""}</b>
+        <p className="mono">{peek.session ? peek.session.lastOutputLine || peek.session.currentTool || "No output yet."
+          : `Free slot. ${AGENTS[peek.agent].name} can pick up the next approved ticket.`}</p>
+        <HomeActionLink action={peek.session ? homeSessionAction(peek.session, peek.ticket) : { href: "/queue", label: "Open queue" }} />
+      </div> : <div className="home-stage-overview">
+        <div className="home-legend">
+          <h3>Cell outline</h3>
+          {([['waiting', 'Needs you'], ['working', 'Working (agent colour)'], ['idle', 'Idle / napping'], ['failed', 'Recovery'], ['off', 'Disabled / empty']] as const).map(([kind, label]) =>
+            <span key={kind} className={`home-key ${kind}`}><i aria-hidden="true" />{label}</span>)}
+        </div>
+        <div className="home-meter" aria-label="Session capacity">
+          <h3>Sessions</h3>
+          <b>{capacity.running}<span> / {capacity.max}</span></b>
+          <div className="home-meter-hexes" aria-hidden="true">{slots.map(({ slot, enabled, session }) => <i key={slot}
+            className={!enabled ? "off" : session && waiting.has(session.id) ? "waiting" : session && LIVE.includes(session.status) ? "working" : ""} />)}<i className="off" /></div>
+          <span className="muted"><span>{waiting.size} waiting on you</span><span>{capacity.queued} queued · {Math.max(0, capacity.max - capacity.running)} free</span></span>
+        </div>
+      </div>}
+    </div>
   </section>;
 }
