@@ -1,0 +1,1 @@
+- AC5 skeleton-before-load is covered by code (every empty branch gated on `loaded`) but no e2e asserts the skeleton frame. Check: throttle /api/state in a browser and watch /sessions and /projects.
