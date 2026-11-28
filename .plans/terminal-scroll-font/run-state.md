@@ -19,3 +19,11 @@ outcome: sidebar scroll -> fix (.tside max-height + overflow, e2e on FRONTENDWO-
 ## Fix
 status: done
 outcome: .tside max-height + overflow, aside tabIndex/aria-label for axe; e2e asserts no page scroll on FRONTENDWO-17 (fails before, passes after); 12/12 e2e on copy
+
+## Fix, once
+status: done
+outcome: d625b8d bounds .tside height + e2e on FRONTENDWO-17 (fail before/pass after); aside made focusable for axe; docs 7a77a6d
+
+## Verify
+status: done
+outcome: tsc clean; npm test 68 pass/2 skip (ac-server passes 3/3 on repo copy, port clash with dev server); e2e 12/12 on repo copy; no fixes
