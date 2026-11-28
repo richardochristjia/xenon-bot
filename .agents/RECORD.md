@@ -62,3 +62,4 @@ Entries are added or amended **only with human approval**.
 - (audit) The app persists every login, approval, external write and session start or stop to an audit log with actor and time.
 - (deploy) The app runs on a company server for a single user, and multi-user access is out of scope.
 - (state) The app persists tickets, drafts, sessions and milestones to SQLite.
+- (draft) Xenon shows draft failures immediately and keeps them in Notifications.

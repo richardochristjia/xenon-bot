@@ -15,7 +15,10 @@ export interface Session {
   currentTool?: string | null; lastOutputLine?: string; worktreePath?: string; startedAt?: string; endedAt?: string | null;
 }
 export interface Project { planeLabel: string; repoPath: string; giteaRepo: string; baseBranch: string; health?: { repoFound: boolean; labelInPlane: boolean } }
-export interface Note { id: number; kind: string; title: string; body?: string; ticketRef?: string; at?: string; createdAt?: string; read: boolean | number }
+export interface Note {
+  id: number; kind: string; message?: string; title?: string; body?: string;
+  ref?: string; ticketRef?: string; at?: string; createdAt?: string; read: boolean | number;
+}
 export interface PlaneCheck { missingLabels: string[]; foreignMembers: string[] }
 export interface XState {
   tickets: Ticket[]; sessions: Session[]; projects: Project[];
@@ -116,7 +119,11 @@ export function XenonProvider({ children }: { children: ReactNode }) {
           setState((s) => ({ ...s, sessions: s.sessions.map((x) => (x.id === String(e.id) ? { ...x, lastOutputLine: String(e.line) } : x)) }));
           return;
         }
-        if (e.type === "notification.created" && e.notification?.title) toast(e.notification.title, e.notification.kind === "error" ? "error" : "info");
+        if (e.type === "notification.created") {
+          const note: Note | undefined = e.notification;
+          const text = note?.message ?? note?.title;
+          if (text) toast(text, note?.kind === "error" ? "error" : "info");
+        }
         clearTimeout(timer.current); timer.current = setTimeout(() => void refresh(), 150);
       };
       ws.onclose = () => { if (!closed) retry = setTimeout(open, 3000); };
