@@ -12,6 +12,7 @@ import { ago, AGENT_BY_SLOT, json, ticketOf, useXenon, type Session, type Ticket
 
 interface Detail { session: { id: string; worktree?: string }; pr: Ticket["pr"]; wrongBase: boolean; review: Ticket["review"]; writebacks: { id: number; kind: string; payload: string; ok: number; error?: string; at: string }[] }
 const LIVE = ["working", "waiting_on_you", "idle"];
+const RELAUNCHABLE = ["failed", "interrupted"];
 const agentOf = (s: Session): AgentId => AGENT_BY_SLOT[s.slot - 1] ?? "he";
 const tabLabel = (s: Session) => `${AGENTS[agentOf(s)].name} · ${s.status === "waiting_on_you" ? "waiting on you" : s.status === "working" ? s.currentTool ?? "working" : s.status}`;
 const summary = (w: Detail["writebacks"][number]) => { const p = json<Record<string, string>>(w.payload, {}); return w.kind === "state" ? `State → ${p.state ?? ""}` : `Comment: ${(p.text ?? "").slice(0, 40)}`; };
@@ -79,7 +80,7 @@ export default function SessionPage() {
             <span style={{ flex: 1 }} /><MilestoneLabel t={t} /><StatusChip s={cur} />
             <span className="muted">started {ago(cur.startedAt)} ago</span>
           </div>
-          {(status === "failed" || status === "interrupted") && (
+          {RELAUNCHABLE.includes(status ?? "") && (
             <div className="banner bad" role="alert">
               <b>{status === "failed" ? "Failed · ended without a PR" : "Interrupted · server restarted"}</b> <span className="mono ellipsis">{cur.lastOutputLine}</span><span style={{ flex: 1 }} />
               <button type="button" className="btn strong" onClick={() => void post(`/api/sessions/${cur.id}/resume`)}>Resume</button>
@@ -94,7 +95,7 @@ export default function SessionPage() {
           {tabs.map((s) => <div key={s.id} className="pane" hidden={!shown.has(s.ticketRef)}>
             {split && <div className="panehead mono">{s.ticketRef} · {AGENTS[agentOf(s)].name}</div>}
             <Terminal sid={s.id} live={LIVE.includes(s.status)} visible={shown.has(s.ticketRef)} focusKey={split} />
-            {!LIVE.includes(s.status) && shown.has(s.ticketRef) && <div className="termend mono">{s.status === "failed" ? "Session failed." : s.status === "interrupted" ? "Session interrupted." : "Session ended."} {(hist || (s.status !== "failed" && s.status !== "interrupted")) && s.lastOutputLine ? `Last output: ${s.lastOutputLine}` : ""}</div>}
+            {!LIVE.includes(s.status) && shown.has(s.ticketRef) && <div className="termend mono">{s.status === "failed" ? "Session failed." : s.status === "interrupted" ? "Session interrupted." : "Session ended."} {(hist || !RELAUNCHABLE.includes(s.status)) && s.lastOutputLine ? `Last output: ${s.lastOutputLine}` : ""}</div>}
           </div>)}
           {cur && reconnecting && <div className="termnote" role="status">Reconnecting… Restoring terminal history</div>}
         </div>

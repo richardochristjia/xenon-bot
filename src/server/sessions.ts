@@ -107,17 +107,14 @@ export class Sessions {
     let slot = 1;
     while (used.has(slot)) slot++;
     const sid = resumeSid ?? randomUUID(), token = randomBytes(24).toString("base64url"), now = new Date().toISOString();
-    // a fresh session waits for the human to press Enter on the prefilled brief; UserPromptSubmit then sets working
-    // an interactive resume also waits for input; no hook fires until the human types
-    const status = "waiting_on_you";
     const settingsPath = writeSettings(join(this.o.dataDir, "sessions"), sid, token, this.o.port);
     const h = this.runner.start({
       sid, cwd: wt, settingsPath, model: d.model ?? "sonnet", ref, resume: !!resumeSid,
       prefill: resumeSid ? undefined : `/forge ${d.prompt}`,
     }, (code) => this.onExit(sid, code));
-    // written only once the pty exists, so a failed spawn leaves the DB as it was
-    if (resumeSid) this.db.prepare("UPDATE sessions SET status=?, slot=?, hook_token=?, ended_at=NULL, current_tool=NULL WHERE id=?").run(status, slot, token, sid);
-    else this.db.prepare("INSERT INTO sessions (id, ref, slot, status, hook_token, worktree, started_at) VALUES (?,?,?,?,?,?,?)").run(sid, ref, slot, status, token, wt, now);
+    // written only once the pty exists, so a failed spawn leaves the DB as it was. Both start waiting_on_you: the human presses Enter on the prefilled brief or types; UserPromptSubmit then sets working
+    if (resumeSid) this.db.prepare("UPDATE sessions SET status='waiting_on_you', slot=?, hook_token=?, ended_at=NULL, current_tool=NULL WHERE id=?").run(slot, token, sid);
+    else this.db.prepare("INSERT INTO sessions (id, ref, slot, status, hook_token, worktree, started_at) VALUES (?,?,?,'waiting_on_you',?,?,?)").run(sid, ref, slot, token, wt, now);
     // a resume keeps milestones such as shipping; only a failed ticket goes back to planning
     this.db.prepare("UPDATE tickets SET milestone = CASE WHEN ? = 0 OR milestone = 'failed' THEN 'planning' ELSE milestone END, queue_position=NULL WHERE ref=?").run(resumeSid ? 1 : 0, ref);
     this.live.set(sid, h);
@@ -127,7 +124,7 @@ export class Sessions {
       if (line) this.bus.emit({ type: "session.preview", id: sid, line });
     });
     audit(this.db, "xenon", resumeSid ? "session.resume" : "session.start", sid);
-    this.bus.emit({ type: "session.status", id: sid, status, currentTool: null, slot });
+    this.bus.emit({ type: "session.status", id: sid, status: "waiting_on_you", currentTool: null, slot });
     return sid;
   }
 
