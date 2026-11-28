@@ -66,3 +66,6 @@ Entries are added or amended **only with human approval**.
 - (draft) The draft agent returns a plain-text brief that maps the ticket to the relevant code and never names a skill.
 - (sessions) A new session starts with `/forge` and the drafted brief typed into Claude's input but not sent, so the human starts planning by submitting it.
 - (sessions) Sessions run Claude with its inline terminal renderer, never fullscreen, so the browser terminal keeps its own scrollback.
+- (sessions) After a server restart, sessions that were running resume automatically up to the session cap, and the queue then fills any free slots.
+- (sessions) A session that ended without a PR offers Resume, which continues the same Claude conversation, and Start over, which begins a new one with the brief.
+- (sessions) Resuming a session that never received a prompt starts it fresh with the brief prefilled, because Claude keeps no conversation before the first prompt.
