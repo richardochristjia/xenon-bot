@@ -13,10 +13,8 @@ export function HomeRequests({ requests, projects, listRef, full }: {
 }) {
   const oldest = Math.min(...requests.map(({ waitingSince }) => Date.parse(waitingSince)).filter(Number.isFinite));
   return <section className="home-requests" aria-labelledby="home-requests-title">
-    <header className="home-section-heading">
-      <i className="diamond" aria-hidden="true" /><h2 id="home-requests-title">Needs you</h2>
-      <span className="muted">{requests.length} {requests.length === 1 ? "item" : "items"}{Number.isFinite(oldest) ? ` · oldest waiting ${ago(new Date(oldest).toISOString())}` : ""}</span>
-    </header>
+    <h2 id="home-requests-title" className="sr">Needs you</h2>
+    <p className="home-section-summary muted">{requests.length} {requests.length === 1 ? "item" : "items"} · sorted by priority{Number.isFinite(oldest) ? ` · oldest waiting ${ago(new Date(oldest).toISOString())}` : ""}</p>
     {requests.length ? <ul ref={listRef} className="home-request-list">
       {requests.map(({ ticket, session, kind, action, waitingSince }) => {
         const agent = session ? agentOf(session) : "xe", age = ago(waitingSince);

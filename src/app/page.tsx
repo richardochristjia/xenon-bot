@@ -5,6 +5,7 @@ import { Skeleton } from "@/components/parts";
 import { AgentStage } from "@/components/home/AgentStage";
 import { HomeFeed } from "@/components/home/HomeFeed";
 import { HomeRequests } from "@/components/home/HomeRequests";
+import { HOME_TAB_STORAGE_KEY, HomeTabs, type HomeTab } from "@/components/home/HomeTabs";
 import { useHomeShortcuts } from "@/components/home/useHomeShortcuts";
 import { homeAttention, homeSlots } from "@/lib/home";
 import { useXenon } from "@/lib/store";
@@ -14,6 +15,24 @@ export default function Agents() {
   const { state, post, loaded, error, refresh, sync, syncing: requested } = useXenon();
   const [selected, setSelected] = useState<number | null>(null);
   const requestList = useRef<HTMLUListElement>(null);
+  const focusFirstRequest = useRef(false);
+  const [activeTab, setActiveTab] = useState<HomeTab>("plane");
+  useEffect(() => {
+    try {
+      const stored = sessionStorage.getItem(HOME_TAB_STORAGE_KEY);
+      if (stored === "plane" || stored === "needs") setActiveTab(stored);
+    } catch { /* Storage can be unavailable; keep in-memory state. */ }
+  }, []);
+  function activate(tab: HomeTab) {
+    setActiveTab(tab);
+    try { sessionStorage.setItem(HOME_TAB_STORAGE_KEY, tab); } catch { /* Keep in-memory state. */ }
+  }
+  useEffect(() => {
+    if (activeTab === "needs" && focusFirstRequest.current) {
+      focusFirstRequest.current = false;
+      requestList.current?.querySelector<HTMLAnchorElement>(".home-request-action")?.focus();
+    }
+  }, [activeTab]);
   const header = useRef<HTMLDivElement>(null);
   const [fitsSplit, setFitsSplit] = useState(false);
   useEffect(() => {
@@ -33,9 +52,15 @@ export default function Agents() {
   const syncing = requested || !!state.syncing;
   useHomeShortcuts({ select: (slot) => { if (slots[slot - 1]?.enabled) setSelected(slot); }, selected: peek?.slot, sessionRef: peek?.session?.ticketRef,
     syncing, sync, advance: () => {
-      const links = Array.from(requestList.current?.querySelectorAll<HTMLAnchorElement>(".home-request-action") ?? []);
-      const at = links.findIndex((el) => el === document.activeElement);
-      links[(at + 1) % links.length]?.focus();
+      if (!requestList.current || !requests.length) return;
+      if (activeTab !== "needs") {
+        focusFirstRequest.current = true;
+        activate("needs");
+        return;
+      }
+      const links = [...requestList.current.querySelectorAll<HTMLAnchorElement>(".home-request-action")];
+      const at = links.indexOf(document.activeElement as HTMLAnchorElement);
+      if (links.length) links[(at + 1) % links.length].focus();
     } });
   const noState = error && !state.tickets.length && !state.sessions.length && !state.lastSync;
   return <>
@@ -45,11 +70,12 @@ export default function Agents() {
         : noState ? <div className="home-empty muted">Agents didn&apos;t load. <button className="btn" type="button" onClick={() => void refresh()}>Retry</button></div>
           : <>
             <AgentStage state={state} slots={slots} waiting={waiting} selected={selected} select={(slot) => setSelected((old) => old === slot ? null : slot)} />
-            <div className="home-columns">
-              <HomeRequests requests={requests} projects={state.projects.map((p) => p.planeLabel)} listRef={requestList}
-                full={state.capacity.running >= state.capacity.max} />
-              <HomeFeed state={state} requests={requests} syncing={syncing} sync={sync} draft={async (ref) => { await post(`/api/tickets/${encodeURIComponent(ref)}/draft`); }} />
-            </div>
+            <HomeTabs active={activeTab} activate={activate} counts={{ plane: state.tickets.length, needs: requests.length }} panels={{
+              plane: <HomeFeed state={state} requests={requests} syncing={syncing} sync={sync}
+                draft={async (ref) => { await post(`/api/tickets/${encodeURIComponent(ref)}/draft`); }} />,
+              needs: <HomeRequests requests={requests} projects={state.projects.map((p) => p.planeLabel)} listRef={requestList}
+                full={state.capacity.running >= state.capacity.max} />,
+            }} />
           </>}
     </main>
   </>;
