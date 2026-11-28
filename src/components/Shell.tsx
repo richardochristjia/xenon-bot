@@ -23,8 +23,8 @@ function Rail() {
   const items = [
     { id: "agents", label: "Agents", href: "/", on: path === "/" },
     { id: "queue", label: "Queue", href: "/queue", on: path === "/queue" },
-    { id: "sessions", label: "Sessions", href: state.sessions.find((s) => ["working", "waiting_on_you", "idle"].includes(s.status)) ? `/sessions/${state.sessions.find((s) => ["working", "waiting_on_you", "idle"].includes(s.status))!.ticketRef}` : "/queue", on: path.startsWith("/sessions") },
-    { id: "projects", label: "Projects", href: "/settings#projects", on: false },
+    { id: "sessions", label: "Sessions", href: "/sessions", on: path.startsWith("/sessions") },
+    { id: "projects", label: "Projects", href: "/projects", on: path === "/projects" },
     { id: "settings", label: "Settings", href: "/settings", on: path === "/settings" },
   ];
   const next = { dark: "light", light: "system", system: "dark" } as const;
