@@ -17,7 +17,7 @@ npm run dev                                      # http://localhost:4600
 ```
 
 Try it without Plane, Gitea or Claude: `XENON_FIXTURE=1 npm run dev`, log in with token `fixture`
-(`/api/fixture/state?id=S1..S10` switches the scenario). Never set `XENON_FIXTURE` on the server.
+(`/api/fixture/state?id=S1..S11` switches the scenario). Never set `XENON_FIXTURE` on the server.
 
 Login takes the owner's Plane API token; it is verified against Plane and never stored.
 
