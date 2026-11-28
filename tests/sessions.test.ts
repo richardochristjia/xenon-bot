@@ -125,13 +125,6 @@ describe("prefill (AC4-AC8)", () => {
     expect(s.ptys[0].written[1]).toBe("\x1b[200~a[201~b\n\tcd\x1b[201~");
     expect(sanitizeBrief("x\x00\x1b\r\x9fy\n\t")).toBe("xy\n\t");
   });
-  it("skips the prefill when the trust dialog is on screen", async () => {
-    const s = await start();
-    s.ptys[0].emit("Do you trust this folder?\r\n");
-    s.ptys[0].emit(PASTE_ON);
-    s.ptys[0].emit(PASTE_ON);
-    expect(s.ptys[0].written).toEqual([]);
-  });
   it("skips the prefill on resume", async () => {
     const s = await start();
     const sid = s.row("SELECT id FROM sessions").id;

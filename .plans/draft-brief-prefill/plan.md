@@ -55,3 +55,7 @@ Approving a ticket starts `claude` with `/forge <draft>` or `/diagnose-bug <draf
 - `tests/sessions.test.ts`: argv at line 98 has no trailing prompt. New fake-pty tests for the prefill write order, no `\r`, sanitising, the trust-dialog skip, resume skip and write-once. Session status `waiting_on_you` then `working` through the hook path. Drafts inserted at line 49 may keep the `skill` column value (still nullable).
 - `tests/doctor.test.ts`: three cases for the trust check, using a temp `~/.claude.json` stand-in.
 - Run: `npm run lint && npm test && npm run build`.
+
+## Divergences
+
+- The trust-dialog prefill skip was cut. With real claude 2.1.325 in an untrusted dir, `?2004h` arrives before the dialog is drawn and its words are split by cursor-move codes, so `trust this folder` never matched; the prefill is typed into the dialog, which is harmless (stays on "No, exit", no Enter) and loses only the prefill, and doctor's `worktree root trusted` check flags the root. AC7 now covers only resume.
