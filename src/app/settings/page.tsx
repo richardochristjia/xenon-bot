@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Fragment, useEffect, useState } from "react";
 import { Avatar, AGENTS, SLOT_AGENTS } from "@/components/Avatar";
 import { PageHeader } from "@/components/Shell";
-import { Kbd, ProjectDot, projectColor } from "@/components/ui";
+import { Kbd } from "@/components/ui";
 import { ago, useXenon, type Theme } from "@/lib/store";
 
 interface Checks { giteaReachable?: boolean; claude?: { tokenSet: boolean; version: string | null } }
@@ -11,7 +11,6 @@ interface Audit { at: string; actor: string; action: string; target: string; ok:
 interface Prefs { autoSync?: boolean; maxConcurrent?: number }
 
 const Pill = ({ ok }: { ok: boolean }) => <span className={`hpill ${ok ? "ok" : "bad"}`}>{ok ? "✓ OK" : "✕ Error"}</span>;
-const Health = ({ ok, label, warn }: { ok: boolean; label: string; warn?: boolean }) => <span className={`hpill ${ok ? "ok" : warn ? "warn" : "bad"}`}>{ok ? "✓" : warn ? "!" : "✕"} {label}</span>;
 
 export default function Settings() {
   const { state, theme, setTheme, toast } = useXenon();
@@ -40,7 +39,7 @@ export default function Settings() {
 
   return (
     <>
-      <PageHeader title="Projects & settings" sub="Local only · projects live in the config file" actions={false}>
+      <PageHeader title="Settings" sub="Local only" actions={false}>
         <span className="muted">{state.me}</span>
         <button type="button" className="btn" onClick={() => void runChecks()} disabled={busy} aria-busy={busy}>Run all checks</button>
         <button type="button" className="btn" onClick={() => void fetch("/auth/logout", { method: "POST" }).then(() => (location.href = "/login"))}>Sign out</button>
@@ -53,20 +52,6 @@ export default function Settings() {
               <dl className="kv">{c.rows.map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd className="mono">{v}</dd></Fragment>)}</dl>
               {c.hint && <span className="err">Fix: {c.hint}</span>}
             </article>))}</div>
-        </section>
-
-        <section id="projects" aria-label="Registered projects"><h2 className="sec">Registered projects <span className="muted">one Plane label → one repo</span></h2>
-          <div className="tablewrap"><table className="tbl">
-            <thead><tr><th>Plane label</th><th>Local repo path</th><th>Gitea repo</th><th>Base</th><th>Health</th><th>Actions</th></tr></thead>
-            <tbody>{state.projects.map((p) => (
-              <tr key={p.planeLabel}>
-                <td><ProjectDot label={p.planeLabel} /> <b>{p.planeLabel}</b> <span className="muted">{projectColor(p.planeLabel).stack}</span></td>
-                <td className="mono">{p.repoPath}</td><td className="mono">{p.giteaRepo}</td><td className="mono">{p.baseBranch}</td>
-                <td><Health ok={!!p.health?.repoFound} label="repo" /> <Health ok={!!p.health?.labelInPlane} warn label={p.health?.labelInPlane ? "label" : "label missing"} /></td>
-                <td><button type="button" className="btn small" disabled title="Edit projects in the config file">Edit</button> <button type="button" className="btn small" disabled title="Edit projects in the config file">Remove</button></td>
-              </tr>))}</tbody>
-          </table></div>
-          {!!check?.missingLabels.length && <div className="banner warn" role="alert">Plane check: {check.missingLabels.map((l) => `label ${l} was not found in Frontend Work`).join("; ")}. Tickets for it can&apos;t be routed until the label exists.</div>}
         </section>
 
         <section className="cards two" aria-label="Sessions and appearance">
