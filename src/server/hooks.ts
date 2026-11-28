@@ -6,12 +6,12 @@ import type { EventBus } from "./events.ts";
 
 const EVENTS = ["UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop", "Notification", "SessionEnd"];
 
-/** Writes the per-session `--settings` file: 6 command hooks that POST their stdin JSON back to us. */
+/** Writes the per-session `--settings` file: `tui: default` (inline renderer, so xterm keeps scrollback) and 6 command hooks that POST their stdin JSON back to us. */
 export function writeSettings(dir: string, sid: string, token: string, port: number): string {
   mkdirSync(dir, { recursive: true });
   const command = `curl -s -m 2 -X POST -H 'X-Hook-Token: ${token}' --data-binary @- http://127.0.0.1:${port}/internal/hooks/${sid} >/dev/null 2>&1 || true`;
   const path = join(dir, `${sid}.settings.json`);
-  writeFileSync(path, JSON.stringify({ hooks: Object.fromEntries(EVENTS.map((e) => [e, [{ hooks: [{ type: "command", command }] }]])) }), { mode: 0o600 });
+  writeFileSync(path, JSON.stringify({ tui: "default", hooks: Object.fromEntries(EVENTS.map((e) => [e, [{ hooks: [{ type: "command", command }] }]])) }), { mode: 0o600 });
   return path;
 }
 

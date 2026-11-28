@@ -65,3 +65,4 @@ Entries are added or amended **only with human approval**.
 - (draft) Xenon shows draft failures immediately and keeps them in Notifications.
 - (draft) The draft agent returns a plain-text brief that maps the ticket to the relevant code and never names a skill.
 - (sessions) A new session starts with `/forge` and the drafted brief typed into Claude's input but not sent, so the human starts planning by submitting it.
+- (sessions) Sessions run Claude with its inline terminal renderer, never fullscreen, so the browser terminal keeps its own scrollback.
