@@ -1,0 +1,21 @@
+# Run state
+
+## Build
+status: done
+outcome: micro-loop committed 57f0d8e; lint and unit tests pass, e2e passed on a repo copy (port clash); AC3 diverged to rows <=17px (noted in plan.md)
+
+## Context pack
+status: done
+outcome: context-pack.md written (6 source files, +22/-5, base 1f22d50)
+
+## Correctness review
+status: done
+outcome: no critical; 1 major (sidebar taller than panes still scrolls page), 2 minor (4px row clip at 1280x720, banners); see review-correctness.md
+
+## Falsify
+status: done
+outcome: sidebar scroll -> fix (.tside max-height + overflow, e2e on FRONTENDWO-17); row clip and banners left open
+
+## Fix
+status: done
+outcome: .tside max-height + overflow, aside tabIndex/aria-label for axe; e2e asserts no page scroll on FRONTENDWO-17 (fails before, passes after); 12/12 e2e on copy
