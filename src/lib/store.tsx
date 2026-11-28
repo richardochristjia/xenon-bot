@@ -7,7 +7,7 @@ export interface Ticket {
   createdAt?: string | null; seen?: boolean; excerpt?: string; waitStartedAt?: string | null;
   planeState?: string; labels?: string[]; url?: string; queuePosition?: number | null; changedSinceDraft?: boolean;
   pr?: { number: number; title: string; url: string; target?: string; state: string } | null;
-  wrongBase?: boolean; review?: { kind: string; url: string; waiting?: boolean; thumbnailUrl?: string | null } | null;
+  wrongBase?: boolean; review?: { kind: string; url: string; waiting?: boolean; thumbnailUrl?: string | null; sessionId?: string; slotGeneration?: number; openedAt?: string } | null;
   sessionId?: string | null; waitingOnYou?: boolean;
   session?: { status: "working" | "waiting_on_you" | "idle" | "ended"; reviewWaiting?: boolean };
 }
@@ -122,10 +122,11 @@ export function XenonProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void refresh();
-    let ws: WebSocket | undefined, retry: ReturnType<typeof setTimeout>, closed = false;
+    let connected = false, ws: WebSocket | undefined, retry: ReturnType<typeof setTimeout>, closed = false;
     const open = () => {
       if (location.pathname === "/login") return;
       ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws/events`);
+      ws.onopen = () => { if (connected) void refresh(); connected = true; };
       ws.onmessage = (m) => {
         let e: any; try { e = JSON.parse(m.data); } catch { return; }
         if (e.type === "session.preview") {

@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { Avatar } from "./Avatar";
 import { Kbd } from "./ui";
+import { homeAttention } from "@/lib/home";
 import { ago, liveSession, ticketHref, useXenon, waitingCount, XenonProvider } from "@/lib/store";
 
 const ICONS: Record<string, string> = {
@@ -19,7 +20,7 @@ const Icon = ({ d, size = 18 }: { d: string; size?: number }) => (
 
 function Rail() {
   const path = usePathname(), { state, theme, setTheme } = useXenon();
-  const n = waitingCount(state);
+  const n = path === "/" ? homeAttention(state).waiting.size : waitingCount(state);
   const items = [
     { id: "agents", label: "Agents", href: "/", on: path === "/" },
     { id: "queue", label: "Queue", href: "/queue", on: path === "/queue" },
@@ -141,9 +142,9 @@ function StateBanner() {
 }
 
 const SHORTCUTS: [string, string][] = [
-  ["S", "Sync"], ["n", "Next item waiting on you"], ["⌘1 to ⌘5", "Open the agent in slot n"], ["/", "Focus search (Queue)"], ["j / k", "Move selection (Queue)"],
+  ["S", "Sync"], ["n", "Next item waiting on you"], ["⌘1 to ⌘5", "Select an agent on Home; open the session elsewhere"], ["/", "Focus search (Queue)"], ["j / k", "Move selection (Queue)"],
   ["↵", "Open selected"], ["o", "Open Lavish review"], ["e", "Open ticket in Plane"], ["a or ⌘↵", "Approve (Gate 1) or post comment (Needs info)"],
-  ["r", "Redraft"], ["x", "Skip"], ["y / n", "Quick reply on Agents peek"], ["⌘\\", "Toggle split view (Session)"], ["?", "This sheet"], ["esc", "Back or close"],
+  ["r", "Redraft"], ["x", "Skip"], ["⌘\\", "Toggle split view (Session)"], ["?", "This sheet"], ["esc", "Back or close"],
 ];
 
 /** Global shortcuts (HANDOFF §9). Outside the terminal and inputs only, except cmd+1-5 which always switch session. */
@@ -157,7 +158,7 @@ function Shortcuts() {
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       const slot = Number(e.key);
-      if ((e.metaKey || e.ctrlKey) && slot >= 1 && slot <= 5) {
+      if (path !== "/" && (e.metaKey || e.ctrlKey) && slot >= 1 && slot <= 5) {
         e.preventDefault(); e.stopPropagation();
         const s = liveSession(state, slot);
         if (s) router.push(`/sessions/${s.ticketRef}`);
@@ -166,8 +167,8 @@ function Shortcuts() {
       if (e.key === "Escape") { setHelp(false); return; }
       if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).closest?.("input,textarea,select,.xterm,[contenteditable]")) return;
       if (e.key === "?") setHelp((h) => !h);
-      else if (e.key.toLowerCase() === "s") void sync();
-      else if (e.key === "n" && !document.querySelector(".peek[data-reply]")) {
+      else if (path !== "/" && e.key.toLowerCase() === "s") void sync();
+      else if (path !== "/" && e.key === "n") {
         const w = state.tickets.filter((t) => t.waitingOnYou), at = w.findIndex((t) => path.endsWith(`/${t.ref}`));
         const next = w[(at + 1) % (w.length || 1)];
         if (next) router.push(ticketHref(next));
@@ -219,7 +220,7 @@ function Toasts() {
 }
 
 function Frame({ children }: { children: ReactNode }) {
-  const path = usePathname(), { state } = useXenon(), n = waitingCount(state);
+  const path = usePathname(), { state } = useXenon(), n = path === "/" ? homeAttention(state).waiting.size : waitingCount(state);
   if (path === "/login") return <>{children}</>;
   return (
     <div className="app">

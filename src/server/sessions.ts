@@ -195,23 +195,12 @@ export class Sessions {
     return s.prompted ? { status: 200, body: { sessionId: this.launch(s.ref, s.worktree, sid) } } : this.restart(sid);
   }
 
-  /** Raw write to the pty: quick reply (`y\n`) and terminal keystrokes. */
-  input(sid: string, data: string): boolean {
-    const h = this.live.get(sid);
-    if (!h) return false;
-    h.write(data);
-    return true;
-  }
-
-  async handle(method: string, path: string, body: any): Promise<Res | null> {
-    const m = path.match(/^\/api\/sessions\/([^/]+)\/(restart|resume|input)$/);
+  async handle(method: string, path: string): Promise<Res | null> {
+    const m = path.match(/^\/api\/sessions\/([^/]+)\/(restart|resume)$/);
     if (!m) return null;
     if (method !== "POST") return { status: 405, body: { error: "method_not_allowed" } };
     const [, sid, action] = m;
-    if (action === "restart") return this.restart(sid);
-    if (action === "resume") return this.resume(sid);
-    if (typeof body.data !== "string" || body.data.length > 4096) return { status: 400, body: { error: "data required" } };
-    return this.input(sid, body.data) ? { status: 200, body: {} } : { status: 409, body: { error: "session not running" } };
+    return action === "restart" ? this.restart(sid) : this.resume(sid);
   }
 
   /** `/ws/terminal/:id` after the caller authenticated: replay scrollback, then raw data both ways. */

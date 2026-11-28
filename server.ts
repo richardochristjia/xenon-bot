@@ -122,7 +122,7 @@ const server = createServer(async (req, res) => {
       return json(res, hooks.handle(hook[1], Array.isArray(token) ? token[0] : token, await readJson(req)), {});
     }
     if (path.startsWith("/api/sessions/")) {
-      const r = await sessions.handle(req.method ?? "GET", path, await bodyOf(req));
+      const r = await sessions.handle(req.method ?? "GET", path);
       if (r) return json(res, r.status, r.body);
     }
     if (path === "/api/state") return json(res, 200, { ...(fixture?.state() ?? api.state()), me: auth.session(req)?.displayName });

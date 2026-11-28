@@ -24,6 +24,7 @@ export function hasPlanFile(wt: string): boolean {
 export class Detectors {
   private tail = new Map<string, string>();
   private seen = new Set<string>();
+  private pendingReview = new Map<string, string>();
   private timer?: NodeJS.Timeout;
   constructor(private db: DB, private cfg: Config, private bus: EventBus, private thumb: Thumbnailer) {}
 
@@ -38,13 +39,18 @@ export class Detectors {
 
   /** plan_ready: plan page + last hook event Stop. shipping: `.plans/*\/plan.md`. */
   tick() {
-    const rows = this.db.prepare(`SELECT s.ref, s.worktree, s.last_event FROM sessions s WHERE s.status IN ${ACTIVE}`).all() as any[];
+    const rows = this.db.prepare(`SELECT s.id, s.ref, s.worktree, s.last_event, s.slot_generation FROM sessions s WHERE s.status IN ${ACTIVE}`).all() as any[];
     for (const s of rows) {
       if (!s.worktree) continue;
       if (hasPlanFile(s.worktree)) { this.move(s.ref, ["planning", "plan_ready"], "shipping"); continue; }
-      if (s.last_event === "Stop" && hasPlanPage(s.worktree) && this.move(s.ref, ["planning"], "plan_ready")) {
-        const t = this.db.prepare("SELECT review FROM tickets WHERE ref = ?").get(s.ref) as any;
-        if (t?.review) this.db.prepare("UPDATE tickets SET review = ? WHERE ref = ?").run(JSON.stringify({ ...JSON.parse(t.review), kind: "plan" }), s.ref);
+      if (s.last_event === "Stop" && hasPlanPage(s.worktree)) {
+        const t = this.db.prepare("SELECT milestone, review FROM tickets WHERE ref = ?").get(s.ref) as any;
+        if (t?.milestone !== "planning") continue;
+        const review = t.review && JSON.parse(t.review);
+        if (review?.sessionId === s.id && review.slotGeneration === s.slot_generation) {
+          this.db.prepare("UPDATE tickets SET review = ? WHERE ref = ?").run(JSON.stringify({ ...review, kind: "plan" }), s.ref);
+        }
+        this.move(s.ref, ["planning"], "plan_ready");
       }
     }
   }
@@ -55,14 +61,24 @@ export class Detectors {
     this.tail.set(sid, buf);
     const base = this.cfg.lavish.localUrl.replace(/\/$/, "");
     const m = buf.match(new RegExp(`${base.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[^\\s"'<>)\\]]*`));
-    if (!m || this.seen.has(`${sid} ${m[0]}`)) return;
-    this.seen.add(`${sid} ${m[0]}`);
-    this.tail.set(sid, "");
-    const s = this.db.prepare("SELECT ref, worktree FROM sessions WHERE id = ?").get(sid) as any;
+    if (!m) return;
+    const getSession = () => this.db.prepare(`SELECT ref, worktree, slot_generation FROM sessions WHERE id = ? AND status IN ${ACTIVE}`).get(sid) as
+      { ref: string; worktree: string | null; slot_generation: number } | undefined;
+    const s = getSession();
     if (!s) return;
+    const key = `${sid} ${s.slot_generation} ${m[0]}`;
+    if (this.seen.has(key)) return;
+    this.seen.add(key);
+    this.tail.set(sid, "");
+    this.pendingReview.set(sid, key);
+    let thumbnailUrl: string | null;
+    try { thumbnailUrl = await this.thumb.take(sid, m[0]); }
+    catch { thumbnailUrl = null; }
+    if (this.pendingReview.get(sid) !== key) return;
+    this.pendingReview.delete(sid);
+    if (getSession()?.slot_generation !== s.slot_generation) return;
     const kind = s.worktree && hasPlanPage(s.worktree) ? "plan" : "questions";
-    const thumbnailUrl = await this.thumb.take(sid, m[0]);
-    const review = { kind, url: publicUrl(this.cfg, m[0]), thumbnailUrl, openedAt: new Date().toISOString() };
+    const review = { kind, url: publicUrl(this.cfg, m[0]), thumbnailUrl, openedAt: new Date().toISOString(), sessionId: sid, slotGeneration: s.slot_generation };
     this.db.prepare("UPDATE tickets SET review = ? WHERE ref = ?").run(JSON.stringify(review), s.ref);
     this.bus.emit({ type: "review.opened", sessionId: sid, ref: s.ref, kind, url: review.url, thumbnailUrl });
   }

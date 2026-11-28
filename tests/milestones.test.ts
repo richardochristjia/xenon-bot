@@ -71,6 +71,25 @@ describe("detectors", () => {
     await s.det.onOutput("s1", "http://127.0.0.1:4387/r/abc again");
     expect(s.events.filter((x) => x.type === "review.opened")).toHaveLength(1);
   });
+  it("only publishes the newest review capture for the current launch", async () => {
+    const s = setup("plan_ready");
+    s.page("<h2>Acceptance Criteria</h2>");
+    const captured = new Map<string, () => void>();
+    const thumb = new Thumbnailer(join(s.wt, "data"), (url) => new Promise((done) => captured.set(url, done)));
+    const det = new Detectors(s.db, cfg, s.bus, thumb);
+    const base = "http://127.0.0.1:4387/r/";
+    const old = det.onOutput("s1", `${base}old `), newer = det.onOutput("s1", `${base}new `);
+    captured.get(`${base}new`)!();
+    await newer;
+    captured.get(`${base}old`)!();
+    await old;
+    const stale = det.onOutput("s1", `${base}stale `);
+    s.db.exec("UPDATE sessions SET slot_generation = 1");
+    captured.get(`${base}stale`)!();
+    await stale;
+    expect(s.events.filter((e) => e.type === "review.opened").map((e) => e.url)).toEqual(["https://lavish.xenon.example/r/new"]);
+    expect(JSON.parse(String(s.db.prepare("SELECT review FROM tickets").get()?.review))).toMatchObject({ sessionId: "s1", slotGeneration: 0 });
+  });
 });
 
 describe("gitea", () => {

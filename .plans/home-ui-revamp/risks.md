@@ -1,0 +1,3 @@
+- HostRunner has no trusted binary prompt/notification identity (`src/server/runner.ts`); Home uses the terminal and retired HTTP input writes nothing. Real PTY verification is required before enabling any future quick reply.
+- Legacy review records lack launch identity (`src/server/detectors.ts`); Home takes the terminal fallback until the current launch emits its review URL again. Existing session detail still shows its saved review.
+- Companion CLI must be delivered and installed before Xenon; manual production check remains outside Build.

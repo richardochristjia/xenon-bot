@@ -208,14 +208,22 @@ describe("hooks (AC10)", () => {
   });
 });
 
-describe("quick reply and terminal (AC11, AC12)", () => {
-  it("writes exactly y\\n to the pty", async () => {
-    const s = setup();
+describe("terminal fallback", () => {
+  it("never writes or acknowledges a generic, concurrent, stale or unavailable HTTP reply", async () => {
+    const s = setup(), notes = new Notifications(s.db, s.bus);
     s.ticket("FRONTENDWO-1");
-    const sid = ((await s.sessions.approve("FRONTENDWO-1")).body as any).sessionId;
-    expect(await s.sessions.handle("POST", `/api/sessions/${sid}/input`, { data: "y\n" })).toMatchObject({ status: 200 });
-    expect(s.ptys[0].written).toEqual(["y\n"]);
-    expect((await s.sessions.handle("POST", "/api/sessions/zzz/input", { data: "y\n" }))?.status).toBe(409);
+    const sid = ((await s.sessions.approve("FRONTENDWO-1")).body as { sessionId: string }).sessionId;
+    const send = (id: string) => s.sessions.handle("POST", `/api/sessions/${id}/input`);
+    s.ptys[0].emit("Apply changes? [y/n]"); // unstructured output is not a trusted interaction
+    expect(await Promise.all([send(sid), send(sid), send("unavailable")])).toEqual([null, null, null]);
+    expect(s.ptys[0].written).toEqual([]);
+    expect(notes.list()).toMatchObject([{ kind: "waiting", read: false }]);
+    s.ptys[0].exit(1);
+    const restart = s.sessions.restart(sid);
+    expect(restart.status).toBe(200);
+    expect(await send(sid)).toBeNull();
+    expect(s.ptys.map((p) => p.written)).toEqual([[], []]);
+    expect(notes.list().map((n) => [n.kind, n.read])).toEqual([["waiting", false], ["error", false], ["waiting", false]]);
   });
 
   it("replays scrollback on connect, forwards input and resize", async () => {
@@ -249,7 +257,7 @@ describe("recovery and resume", () => {
     s.db.prepare("UPDATE sessions SET prompted=?, started_at=ref").run(prompted); // deterministic start order
     return (s.db.prepare("SELECT id FROM sessions ORDER BY ref").all() as any[]).map((r) => r.id as string);
   };
-  const post = (s: ReturnType<typeof setup>, sid: string, a = "resume") => s.sessions.handle("POST", `/api/sessions/${sid}/${a}`, {});
+  const post = (s: ReturnType<typeof setup>, sid: string, a = "resume") => s.sessions.handle("POST", `/api/sessions/${sid}/${a}`);
 
   it("1: resumes prompted rows with --resume up to the cap", async () => {
     const s = setup(), ids = await running(s, 2);

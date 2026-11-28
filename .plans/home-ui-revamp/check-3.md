@@ -1,0 +1,3 @@
+- `HostRunner` exposes raw PTY bytes only (`src/server/runner.ts`); `Stop`/`Notification` do not prove permission or binary semantics. Remove Home y/n and its unused HTTP input route; keep authenticated WebSocket terminal as the fallback.
+- Review records previously had no session identity and thumbnails complete asynchronously (`src/server/detectors.ts`); bind new review records to the live launch and reject stale completions for Home routing.
+- Shared shortcuts previously intercepted slot jumps on Home (`src/components/Shell.tsx`); leave global navigation outside Home and use local select/advance logic on Home.

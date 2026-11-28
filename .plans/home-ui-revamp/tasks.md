@@ -11,9 +11,9 @@
 - [x] Expose wait transition time, slot recovery and exit metadata; keep Queue sort intact.
 
 ## Actions and session state
-- [ ] Keep gate, review, generic waiting and recovery targets accurate; scope shortcuts to home.
-- [ ] Establish trusted binary support or terminal fallback; reject stale/replayed input, acknowledge exact related notification, reconcile on existing events; never infer permission or prompt semantics from output.
-- [ ] Cover confirmed, stale, concurrent, generic wait and unavailable runner with fake runner/browser tests.
+- [x] Keep gate, review, generic waiting and recovery targets accurate; scope shortcuts to home.
+- [x] Establish terminal fallback; reject legacy HTTP input, reconcile on existing events; no notification acknowledged by unsupported replies.
+- [x] Cover stale, concurrent, generic wait and unavailable runner with fake runner tests; browser fallback and WS reconciliation in Home UI verification. Confirmed-binary case not applicable to current runner.
 
 ## Home UI
 - [ ] Build honeycomb, adaptive roster, status legend/meter and peek from shared live state; preserve shell themes and unrelated screens.

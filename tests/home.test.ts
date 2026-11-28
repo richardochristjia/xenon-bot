@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { homeSlots } from "../src/lib/home.ts";
+import { homeAttention, homeSessionAction, homeSlots } from "../src/lib/home.ts";
 import type { Session, Ticket, XState } from "../src/lib/store.tsx";
 
 const ticket = (ref: string, fields: Partial<Ticket> = {}): Ticket => ({
@@ -25,5 +25,35 @@ describe("homeSlots", () => {
     expect(homeSlots(state([failed], [retry, old]))[1].session).toBe(retry);
     expect(homeSlots(state([failed], [retry], 1))[1]).toMatchObject({ enabled: false, session: undefined });
     expect(homeSlots(state([], [old]))[0].session).toBeUndefined();
+  });
+});
+
+describe("homeAttention", () => {
+  it("dedupes waiting agents and ticket requests and orders by priority, transition time and ref", () => {
+    const plan = ticket("PLAN", { milestone: "plan_ready", priority: "urgent", review: { kind: "plan", url: "https://review.example/plan", sessionId: "plan", slotGeneration: 2 } });
+    const generic = ticket("WAIT", { milestone: "planning", priority: "urgent" });
+    const gate = ticket("GATE", { milestone: "prompt_ready", priority: "high" });
+    const info = ticket("INFO", { milestone: "needs_info", priority: "high" });
+    const planSession = session("plan", "PLAN", { slot: 2, status: "waiting_on_you", slotGeneration: 2 });
+    const waitingSession = session("wait", "WAIT", { status: "waiting_on_you", waitStartedAt: "2026-11-27T00:00:00Z" });
+    const previewLooksBinary = { ...waitingSession, lastOutputLine: "Apply now? [y/n]" };
+    const s = state([info, generic, gate, plan], [planSession, previewLooksBinary]);
+    const { waiting, requests } = homeAttention(s);
+    expect([...waiting]).toEqual(["plan", "wait"]);
+    expect(requests.map((r) => [r.ticket.ref, r.kind, r.action.href])).toEqual([
+      ["WAIT", "Session wait", "/sessions/WAIT"], ["PLAN", "Gate 2", "https://review.example/plan"],
+      ["GATE", "Gate 1", "/tickets/GATE"], ["INFO", "Needs info", "/tickets/INFO"],
+    ]);
+    planSession.status = "working";
+    expect(homeAttention(s).waiting.has("plan")).toBe(true);
+    planSession.slotGeneration = 3;
+    expect(homeAttention(s).waiting.has("plan")).toBe(false);
+    planSession.status = "waiting_on_you";
+    expect(homeSessionAction(planSession, plan)).toEqual({ label: "Open terminal", href: "/sessions/PLAN" });
+    if (!plan.review) throw new Error("fixture review missing");
+    plan.review.slotGeneration = 3;
+    plan.review.url = "javascript:void(0)";
+    expect(homeSessionAction(planSession, plan).label).toBe("Open terminal");
+    expect(homeSessionAction({ ...planSession, status: "failed" }, plan).label).toBe("Open recovery");
   });
 });
