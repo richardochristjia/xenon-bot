@@ -79,10 +79,11 @@ export default function SessionPage() {
             <span style={{ flex: 1 }} /><MilestoneLabel t={t} /><StatusChip s={cur} />
             <span className="muted">started {ago(cur.startedAt)} ago</span>
           </div>
-          {status === "failed" && (
+          {(status === "failed" || status === "interrupted") && (
             <div className="banner bad" role="alert">
-              <b>Failed · ended without a PR</b> <span className="mono ellipsis">{cur.lastOutputLine}</span><span style={{ flex: 1 }} />
-              <button type="button" className="btn strong" onClick={() => void post(`/api/sessions/${cur.id}/restart`)}>Restart session</button>
+              <b>{status === "failed" ? "Failed · ended without a PR" : "Interrupted · server restarted"}</b> <span className="mono ellipsis">{cur.lastOutputLine}</span><span style={{ flex: 1 }} />
+              <button type="button" className="btn strong" onClick={() => void post(`/api/sessions/${cur.id}/resume`)}>Resume</button>
+              <button type="button" className="btn" onClick={() => void post(`/api/sessions/${cur.id}/restart`)}>Start over</button>
               <button type="button" className="btn" onClick={() => setHist(!hist)}>Open terminal history</button>
             </div>
           )}
@@ -93,7 +94,7 @@ export default function SessionPage() {
           {tabs.map((s) => <div key={s.id} className="pane" hidden={!shown.has(s.ticketRef)}>
             {split && <div className="panehead mono">{s.ticketRef} · {AGENTS[agentOf(s)].name}</div>}
             <Terminal sid={s.id} live={LIVE.includes(s.status)} visible={shown.has(s.ticketRef)} focusKey={split} />
-            {!LIVE.includes(s.status) && shown.has(s.ticketRef) && <div className="termend mono">{s.status === "failed" ? "Session failed." : "Session ended."} {(hist || s.status !== "failed") && s.lastOutputLine ? `Last output: ${s.lastOutputLine}` : ""}</div>}
+            {!LIVE.includes(s.status) && shown.has(s.ticketRef) && <div className="termend mono">{s.status === "failed" ? "Session failed." : s.status === "interrupted" ? "Session interrupted." : "Session ended."} {(hist || (s.status !== "failed" && s.status !== "interrupted")) && s.lastOutputLine ? `Last output: ${s.lastOutputLine}` : ""}</div>}
           </div>)}
           {cur && reconnecting && <div className="termnote" role="status">Reconnecting… Restoring terminal history</div>}
         </div>

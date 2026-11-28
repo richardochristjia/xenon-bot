@@ -40,7 +40,6 @@ const sync = new Sync(db, cfg, plane, bus);
 const writeback = new Writeback(db, plane, bus);
 const { spawn } = await import("node-pty");
 const sessions = new Sessions(db, cfg, sync, writeback, new HostRunner(spawn as never), bus, { dataDir: join(process.cwd(), "data"), port: cfg.port });
-sessions.recover();
 const hooks = new Hooks(db, bus);
 const tickets = new Tickets(db, sync, new Draft(db, cfg, env, bus), writeback, sessions);
 const gitea = new Gitea(db, cfg, env.giteaToken, bus, writeback);
@@ -48,6 +47,7 @@ const notes = new Notifications(db, bus);
 const detectors = new Detectors(db, cfg, bus, new Thumbnailer(join(process.cwd(), "data")));
 sessions.onOutput.add((sid, data) => void detectors.onOutput(sid, data).catch(() => {}));
 sessions.beforeEnd = (ref) => gitea.check(ref);
+sessions.recover(); // after Notifications and the exit hooks exist, so its events and resumed exits are handled
 const api = new Api(db, cfg, bus, sync, gitea, notes, { giteaToken: !!env.giteaToken, claudeToken: !!env.claudeOauthToken });
 if (!fixtureMode) { sync.startAutoSync(); detectors.start(); gitea.start(); }
 

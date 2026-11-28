@@ -108,10 +108,12 @@ export class Sessions {
     while (used.has(slot)) slot++;
     const sid = resumeSid ?? randomUUID(), token = randomBytes(24).toString("base64url"), now = new Date().toISOString();
     // a fresh session waits for the human to press Enter on the prefilled brief; UserPromptSubmit then sets working
-    const status = resumeSid ? "working" : "waiting_on_you";
-    if (resumeSid) this.db.prepare("UPDATE sessions SET status='working', slot=?, hook_token=?, ended_at=NULL, current_tool=NULL WHERE id=?").run(slot, token, sid);
+    // an interactive resume also waits for input; no hook fires until the human types
+    const status = "waiting_on_you";
+    if (resumeSid) this.db.prepare("UPDATE sessions SET status=?, slot=?, hook_token=?, ended_at=NULL, current_tool=NULL WHERE id=?").run(status, slot, token, sid);
     else this.db.prepare("INSERT INTO sessions (id, ref, slot, status, hook_token, worktree, started_at) VALUES (?,?,?,?,?,?,?)").run(sid, ref, slot, status, token, wt, now);
-    this.db.prepare("UPDATE tickets SET milestone='planning', queue_position=NULL WHERE ref=?").run(ref);
+    // a resume keeps milestones such as shipping; only a failed ticket goes back to planning
+    this.db.prepare("UPDATE tickets SET milestone = CASE WHEN ? = 0 OR milestone = 'failed' THEN 'planning' ELSE milestone END, queue_position=NULL WHERE ref=?").run(resumeSid ? 1 : 0, ref);
     const settingsPath = writeSettings(join(this.o.dataDir, "sessions"), sid, token, this.o.port);
     const h = this.runner.start({
       sid, cwd: wt, settingsPath, model: d.model ?? "sonnet", ref, resume: !!resumeSid,
@@ -155,23 +157,41 @@ export class Sessions {
     }
   }
 
-  /** Boot: rows left running by a previous server process cannot have a pty any more. */
+  /** Boot: rows left running by a previous server process cannot have a pty any more; resume them oldest first while slots are free. */
   recover() {
+    const ids = (this.db.prepare(`SELECT id FROM sessions WHERE status IN ${RUNNING} ORDER BY started_at`).all() as any[]).map((r) => r.id as string);
     this.db.prepare(`UPDATE sessions SET status='interrupted', ended_at=? WHERE status IN ${RUNNING}`).run(new Date().toISOString());
+    for (const id of ids) {
+      const resumed = this.running() < this.cfg.maxConcurrent;
+      // emitted first so Notifications can suppress the resume's own waiting_on_you row
+      this.bus.emit({ type: "session.recovered", id, resumed });
+      if (!resumed) continue;
+      try { this.resume(id); } catch { /* e.g. worktree gone: the row stays interrupted, boot continues */ }
+    }
+    void this.startNext();
   }
 
+  /** Failed or interrupted row that may be relaunched, with the guard shared by resume and restart. */
+  private relaunchable(sid: string): { s?: any; err?: Res } {
+    const s = this.db.prepare("SELECT ref, worktree, status, prompted FROM sessions WHERE id = ?").get(sid) as any;
+    if (!s) return { err: { status: 404, body: { error: "not_found" } } };
+    if (!["failed", "interrupted"].includes(s.status) || this.running() >= this.cfg.maxConcurrent) return { err: { status: 409, body: { error: "not resumable" } } };
+    return { s };
+  }
+
+  /** Start over: a new conversation with the brief prefilled; the old row ends. */
   restart(sid: string): Res {
-    const s = this.db.prepare("SELECT ref, worktree, status FROM sessions WHERE id = ?").get(sid) as any;
-    if (!s) return { status: 404, body: { error: "not_found" } };
-    if (s.status !== "failed" || this.running() >= this.cfg.maxConcurrent) return { status: 409, body: { error: "not restartable" } };
+    const { s, err } = this.relaunchable(sid);
+    if (err) return err;
+    this.db.prepare("UPDATE sessions SET status='ended', ended_at=COALESCE(ended_at, ?) WHERE id=?").run(new Date().toISOString(), sid);
     return { status: 200, body: { sessionId: this.launch(s.ref, s.worktree) } };
   }
 
+  /** Continue the same conversation; a row Claude never got a prompt for has none, so it starts fresh. */
   resume(sid: string): Res {
-    const s = this.db.prepare("SELECT ref, worktree, status FROM sessions WHERE id = ?").get(sid) as any;
-    if (!s) return { status: 404, body: { error: "not_found" } };
-    if (s.status !== "interrupted" || this.running() >= this.cfg.maxConcurrent) return { status: 409, body: { error: "not resumable" } };
-    return { status: 200, body: { sessionId: this.launch(s.ref, s.worktree, sid) } };
+    const { s, err } = this.relaunchable(sid);
+    if (err) return err;
+    return s.prompted ? { status: 200, body: { sessionId: this.launch(s.ref, s.worktree, sid) } } : this.restart(sid);
   }
 
   /** Raw write to the pty: quick reply (`y\n`) and terminal keystrokes. */

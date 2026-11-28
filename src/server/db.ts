@@ -30,6 +30,8 @@ const MIGRATIONS = [
      id_hash TEXT PRIMARY KEY, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, display_name TEXT);
    CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);`,
   `ALTER TABLE drafts ADD COLUMN block_kind TEXT;`,
+  // prompted: Claude has a conversation for this sid (first UserPromptSubmit); old rows backfilled from last_event
+  `ALTER TABLE sessions ADD COLUMN prompted INTEGER NOT NULL DEFAULT 0; UPDATE sessions SET prompted = 1 WHERE last_event IS NOT NULL;`,
 ];
 
 export type DB = DatabaseSync;

@@ -113,11 +113,11 @@ describe("events + fixture", () => {
     bus.emit({ type: "session.preview", id: "b", line: "x" });
     expect(got).toHaveLength(2);
   });
-  it("fixture reaches S1-S10 (AC24)", () => {
+  it("fixture reaches S1-S11 (AC24)", () => {
     const f = new Fixture();
     for (const s of SCENARIOS) { expect(f.set(s)).toBe(true); expect(f.state().scenario).toBe(s); }
-    expect(f.set("S11")).toBe(false);
-    expect(new Set(SCENARIOS.map((s) => JSON.stringify((f.set(s), f.state())))).size).toBe(10);
+    expect(f.set("S12")).toBe(false);
+    expect(new Set(SCENARIOS.map((s) => JSON.stringify((f.set(s), f.state())))).size).toBe(11);
   });
   it("fixture serves ticket and session detail", () => {
     const f = new Fixture(); f.set("S10");

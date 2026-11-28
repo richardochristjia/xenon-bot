@@ -73,6 +73,7 @@ export function StatusChip({ s }: { s?: Pick<Session, "status" | "currentTool"> 
   if (s.status === "working") return <span className="chip working mono"><i className="dot" />working{s.currentTool ? ` · ${s.currentTool}` : ""}</span>;
   if (s.status === "idle") return <span className="chip idle"><i className="dot" />Idle</span>;
   if (s.status === "failed") return <span className="chip failed"><i className="dot" />Failed</span>;
+  if (s.status === "interrupted") return <span className="chip failed"><i className="dot" />Interrupted</span>;
   return <span className="chip ended"><i className="dot" />Ended</span>;
 }
 
