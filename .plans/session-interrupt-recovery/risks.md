@@ -25,3 +25,5 @@
 ## Gap analysis
 - AC6/AC7 (e2e) stay unticked: `playwright.config.ts` hardcodes port 4600 in `url` and `baseURL` (no env override), and a second Next dev server in this directory is refused while pid 88395 runs, so no free-port route exists without editing committed config or killing it. `tests/ac-server.test.ts` already uses a free port and fails only on that Next dev lock.
 - Untested (review.md "Consider"): the `prompted` backfill, the `prompted OR ?` guard against Stop, and the swallow in `recover()`.
+
+- Final verify: in-repo `tests/ac-server.test.ts` and e2e could not run (another Next dev server holds the directory lock and port 4600). Run in a scratch export of HEAD on port 4611 with the fixture backend: e2e 12/12 and ac-server 3/3 passed. Rerun `npm test` and `npm run e2e` in the repo once that server is gone.
