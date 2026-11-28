@@ -19,8 +19,4 @@ export function Timeline({ milestone }: { milestone: Milestone }) {
 
 export const Skeleton = ({ w = "100%", h = 12 }: { w?: string | number; h?: number }) => <span className="sk" style={{ width: w, height: h, display: "block" }} aria-hidden="true" />;
 
-/** Plane HTML to plain text: tags dropped, never injected as markup. */
-export function plain(html?: string | null): string {
-  return (html ?? "").replace(/<(br|\/p|\/li|\/h\d)[^>]*>/gi, "\n").replace(/<[^>]+>/g, "")
-    .replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&").trim();
-}
+export { plain } from "@/lib/plane-text";

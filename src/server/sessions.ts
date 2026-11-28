@@ -113,8 +113,9 @@ export class Sessions {
       prefill: resumeSid ? undefined : `/forge ${d.prompt}`,
     }, (code) => this.onExit(sid, code));
     // written only once the pty exists, so a failed spawn leaves the DB as it was. Both start waiting_on_you: the human presses Enter on the prefilled brief or types; UserPromptSubmit then sets working
-    if (resumeSid) this.db.prepare("UPDATE sessions SET status='waiting_on_you', slot=?, hook_token=?, ended_at=NULL, current_tool=NULL WHERE id=?").run(slot, token, sid);
-    else this.db.prepare("INSERT INTO sessions (id, ref, slot, status, hook_token, worktree, started_at) VALUES (?,?,?,'waiting_on_you',?,?,?)").run(sid, ref, slot, token, wt, now);
+    const { generation } = this.db.prepare("SELECT COALESCE(MAX(slot_generation), 0) + 1 AS generation FROM sessions").get() as { generation: number };
+    if (resumeSid) this.db.prepare("UPDATE sessions SET status='waiting_on_you', slot=?, hook_token=?, ended_at=NULL, current_tool=NULL, exit_code=NULL, slot_generation=? WHERE id=?").run(slot, token, generation, sid);
+    else this.db.prepare("INSERT INTO sessions (id, ref, slot, status, hook_token, worktree, started_at, wait_started_at, slot_generation) VALUES (?,?,?,'waiting_on_you',?,?,?,?,?)").run(sid, ref, slot, token, wt, now, now, generation);
     // a resume keeps milestones such as shipping; only a failed ticket goes back to planning
     this.db.prepare("UPDATE tickets SET milestone = CASE WHEN ? = 0 OR milestone = 'failed' THEN 'planning' ELSE milestone END, queue_position=NULL WHERE ref=?").run(resumeSid ? 1 : 0, ref);
     this.live.set(sid, h);
@@ -135,8 +136,8 @@ export class Sessions {
     if (this.beforeEnd) await this.beforeEnd(s.ref).catch(() => {});
     const t = this.db.prepare("SELECT pr, milestone FROM tickets WHERE ref = ?").get(s.ref) as any;
     const failed = !t.pr && t.milestone !== "done";
-    this.db.prepare("UPDATE sessions SET status=?, ended_at=?, scrollback_tail=?, current_tool=NULL WHERE id=?")
-      .run(failed ? "failed" : "ended", new Date().toISOString(), tail, sid);
+    this.db.prepare("UPDATE sessions SET status=?, ended_at=?, scrollback_tail=?, current_tool=NULL, exit_code=? WHERE id=?")
+      .run(failed ? "failed" : "ended", new Date().toISOString(), tail, Number.isInteger(code) ? code : null, sid);
     if (failed) this.db.prepare("UPDATE tickets SET milestone='failed' WHERE ref=?").run(s.ref);
     audit(this.db, "xenon", "session.stop", sid, !failed);
     this.bus.emit({ type: "session.ended", id: sid, exitCode: code, failed });

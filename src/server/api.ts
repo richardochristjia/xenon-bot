@@ -8,6 +8,7 @@ import type { Gitea } from "./gitea.ts";
 import type { Notifications } from "./notifications.ts";
 import { listAudit } from "./audit.ts";
 import { expandHome } from "./config.ts";
+import { plain } from "../lib/plane-text.ts";
 import { sortQueue, waitingOnYou, type QueueItem } from "../lib/domain.ts";
 
 type Res = { status: number; body: unknown };
@@ -27,7 +28,7 @@ export class Api {
   private setting = (k: string) => (this.db.prepare("SELECT value FROM settings WHERE key = ?").get(k) as any)?.value as string | undefined;
 
   state() {
-    const sess = this.db.prepare("SELECT id, ref, slot, status, current_tool, worktree, started_at, ended_at FROM sessions ORDER BY started_at DESC").all() as any[];
+    const sess = this.db.prepare("SELECT id, ref, slot, status, current_tool, worktree, started_at, ended_at, wait_started_at, exit_code, slot_generation FROM sessions ORDER BY started_at DESC").all() as any[];
     const latest = new Map<string, any>();
     for (const s of sess) if (!latest.has(s.ref)) latest.set(s.ref, s);
     const tickets = (this.db.prepare("SELECT * FROM tickets WHERE archived = 0").all() as any[]).map((t) => {
@@ -37,7 +38,7 @@ export class Api {
         session: s && { status: s.status, reviewWaiting: !!review && s.status === "waiting_on_you" },
       };
       Object.assign(item, {
-        title: t.title, planeState: t.state, labels: j(t.labels), url: t.url, queuePosition: t.queue_position,
+        title: t.title, createdAt: t.created_at, seen: !!t.seen, excerpt: plain(t.body_html), waitStartedAt: t.wait_started_at, planeState: t.state, labels: j(t.labels), url: t.url, queuePosition: t.queue_position,
         changedSinceDraft: !!t.changed_since_draft, pr: j(t.pr), wrongBase: !!t.wrong_base, review, sessionId: s?.id ?? null,
       });
       item.waitingOnYou = waitingOnYou(item);
@@ -49,12 +50,14 @@ export class Api {
       sessions: sess.map((s) => ({
         id: s.id, ticketRef: s.ref, slot: s.slot, status: s.status, currentTool: s.current_tool,
         lastOutputLine: this.previews.get(s.id) ?? "", worktreePath: s.worktree, startedAt: s.started_at, endedAt: s.ended_at,
+        waitStartedAt: s.wait_started_at, exitCode: s.exit_code, slotGeneration: s.slot_generation,
       })),
       projects: this.projects(),
       connections: { planeCheck: this.sync.lastCheck(), planeBlocked: this.sync.draftBlockReason(), gitea: this.conn.giteaToken, claude: this.conn.claudeToken },
       notifications: this.notes.list(),
       unread: this.notes.unread(),
       capacity: { running: live.length, queued: tickets.filter((t) => t.queuePosition).length, max: this.cfg.maxConcurrent },
+      ...this.sync.status(),
       lastSync: this.setting("last_sync") ?? null,
     };
   }

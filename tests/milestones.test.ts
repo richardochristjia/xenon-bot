@@ -140,7 +140,7 @@ describe("api state", () => {
   it("returns queue, sessions, notifications and capacity", () => {
     const s = setup(), n = new Notifications(s.db, s.bus);
     new Hooks(s.db, s.bus).handle("s1", "tok", { hook_event_name: "Stop" });
-    const sync = { lastCheck: () => null, draftBlockReason: () => null };
+    const sync = { lastCheck: () => null, draftBlockReason: () => null, status: () => ({ syncing: false, banner: null }) };
     const st = new Api(s.db, cfg, s.bus, sync as never, {} as never, n, { giteaToken: false, claudeToken: false }).state() as any;
     expect(st.tickets[0]).toMatchObject({ ref: "T-1", waitingOnYou: true, sessionId: "s1" });
     expect(st.sessions[0].status).toBe("waiting_on_you");

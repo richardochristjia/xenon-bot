@@ -1,0 +1,3 @@
+- Sync did not retain last attempt status (`src/server/sync.ts`); expose live busy/failure separately from last successful sync, keeping failed pulls atomic.
+- Ticket and session page detail APIs are GET (`src/server/tickets.ts`, `src/server/api.ts`); mark via authenticated POST from mounted detail, not GET or page prefetch.
+- Session rows can resume into a different slot (`src/server/sessions.ts`); use a launch/slot assignment timestamp, preserving original started time and Queue ordering.

@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/Shell";
 import { Terminal } from "@/components/Terminal";
 import { Timeline } from "@/components/parts";
 import { Kbd, MilestoneLabel, ProjectBadge, projectOf, StatusChip } from "@/components/ui";
-import { ago, agentOf, json, LIVE, newestPerTicket, ticketOf, useXenon, type Session, type Ticket } from "@/lib/store";
+import { ago, agentOf, json, LIVE, newestPerTicket, ticketOf, useMarkTicketSeen, useXenon, type Session, type Ticket } from "@/lib/store";
 
 interface Detail { session: { id: string; worktree?: string }; pr: Ticket["pr"]; wrongBase: boolean; review: Ticket["review"]; writebacks: { id: number; kind: string; payload: string; ok: number; error?: string; at: string }[] }
 const RELAUNCHABLE = ["failed", "interrupted"];
@@ -27,6 +27,8 @@ export default function SessionPage() {
   const tabs = [...byRef.values()].filter((s) => LIVE.includes(s.status) || s.ticketRef === params.ref).sort((a, b) => a.slot - b.slot);
   const cur = byRef.get(active), t = ticketOf(state, active);
   const sid = cur?.id, status = cur?.status;
+  useMarkTicketSeen(sid ? active : undefined);
+  useMarkTicketSeen(split && tabs.some((s) => s.ticketRef === split) ? split : undefined);
 
   useEffect(() => {
     if (!sid) { setD(null); return; }

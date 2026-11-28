@@ -150,7 +150,8 @@ describe("cap and queue (AC8)", () => {
     await wait(() => s.spawned.length === 2);
     expect(s.spawned[1].args).toContain("FRONTENDWO-2");
     expect(s.row("SELECT queue_position q FROM tickets WHERE ref='FRONTENDWO-3'").q).toBe(1);
-    expect(s.row("SELECT status FROM sessions WHERE ref='FRONTENDWO-1'").status).toBe("failed"); // exit without PR
+    expect(s.row("SELECT status, exit_code, wait_started_at FROM sessions WHERE ref='FRONTENDWO-1'")).toEqual({ status: "failed", exit_code: 1, wait_started_at: null });
+    expect(s.row("SELECT slot_generation g FROM sessions WHERE ref='FRONTENDWO-2'").g).toBe(2); // exit without PR
     s.ptys[1].exit(0);
     await wait(() => s.spawned.length === 3);
     expect((listAudit(s.db) as any[]).map((r) => r.action)).toEqual(expect.arrayContaining(["approve", "session.start", "session.stop"])); // AC20
@@ -186,9 +187,13 @@ describe("hooks (AC10)", () => {
     expect(hooks.handle("nope", token, {})).toBe(401);
     expect(s.row("SELECT status FROM sessions").status).toBe("waiting_on_you"); // AC8: waits for Enter
     expect(post({ hook_event_name: "UserPromptSubmit" })).toBe(200);
-    expect(s.row("SELECT status FROM sessions").status).toBe("working");
+    expect(s.row("SELECT status, wait_started_at FROM sessions")).toEqual({ status: "working", wait_started_at: null });
     expect(post({ hook_event_name: "Stop" })).toBe(200);
     expect(s.row("SELECT status FROM sessions").status).toBe("waiting_on_you");
+    expect(s.row("SELECT wait_started_at FROM sessions").wait_started_at).toMatch(/Z$/);
+    s.db.prepare("UPDATE sessions SET wait_started_at = 'unchanged'").run();
+    post({ hook_event_name: "Notification" });
+    expect(s.row("SELECT wait_started_at FROM sessions").wait_started_at).toBe("unchanged");
     post({ hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: { command: "x".repeat(60) } });
     expect(s.row("SELECT status, current_tool t FROM sessions")).toMatchObject({ status: "working", t: `Bash: ${"x".repeat(40)}` });
     post({ hook_event_name: "PostToolUse", tool_name: "Edit", tool_input: { file_path: "/a/b/c.ts" } });

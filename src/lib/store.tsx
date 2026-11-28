@@ -4,6 +4,7 @@ import { sortQueue, waitingOnYou, type Milestone, type Priority } from "./domain
 
 export interface Ticket {
   ref: string; title: string; milestone: Milestone; priority: Priority; updatedAt: string; waitingSince?: string;
+  createdAt?: string | null; seen?: boolean; excerpt?: string; waitStartedAt?: string | null;
   planeState?: string; labels?: string[]; url?: string; queuePosition?: number | null; changedSinceDraft?: boolean;
   pr?: { number: number; title: string; url: string; target?: string; state: string } | null;
   wrongBase?: boolean; review?: { kind: string; url: string; waiting?: boolean; thumbnailUrl?: string | null } | null;
@@ -12,6 +13,7 @@ export interface Ticket {
 }
 export interface Session {
   id: string; ticketRef: string; slot: number; status: "working" | "waiting_on_you" | "idle" | "ended" | "failed" | "interrupted";
+  waitStartedAt?: string | null; exitCode?: number | null; slotGeneration?: number;
   currentTool?: string | null; lastOutputLine?: string; worktreePath?: string; startedAt?: string; endedAt?: string | null;
 }
 export interface Project { planeLabel: string; repoPath: string; giteaRepo: string; baseBranch: string; health?: { repoFound: boolean; labelInPlane: boolean } }
@@ -54,6 +56,16 @@ interface Ctx {
 const C = createContext<Ctx | null>(null);
 export const useXenon = () => { const c = useContext(C); if (!c) throw new Error("no provider"); return c; };
 
+/** Mounted detail only; neither link prefetch nor API reads mark a ticket seen. */
+export function useMarkTicketSeen(ref?: string) {
+  const { refresh } = useXenon();
+  useEffect(() => {
+    if (!ref) return;
+    void fetch(`/api/tickets/${encodeURIComponent(ref)}/seen`, { method: "POST" })
+      .then((r) => { if (r.ok) void refresh(); }).catch(() => {});
+  }, [ref, refresh]);
+}
+
 const store = (fn: () => void) => { try { fn(); } catch { /* storage blocked */ } };
 
 export function XenonProvider({ children }: { children: ReactNode }) {
@@ -92,7 +104,7 @@ export function XenonProvider({ children }: { children: ReactNode }) {
     setSyncing(true);
     try {
       const r = await fetch("/api/sync", { method: "POST" });
-      if (!r.ok) toast("Sync failed", "error");
+      if (!r.ok || !(await r.json()).ok) toast("Sync failed", "error");
     } catch { toast("Sync failed: server unreachable", "error"); }
     setSyncing(false);
     await refresh();

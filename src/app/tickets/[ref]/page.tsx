@@ -7,7 +7,7 @@ import { AGENTS, SLOT_AGENTS } from "@/components/Avatar";
 import { PageHeader } from "@/components/Shell";
 import { Skeleton, Timeline, plain } from "@/components/parts";
 import { Kbd, MILESTONE, MilestoneLabel, PriorityBars, PRIORITY_LABEL, ProjectBadge, projectOf, toneOf } from "@/components/ui";
-import { ago, json, liveSession, ticketOf, useXenon } from "@/lib/store";
+import { ago, json, liveSession, ticketOf, useMarkTicketSeen, useXenon } from "@/lib/store";
 
 interface Detail {
   ticket: { title: string; state?: string; priority: string; labels: string; assignees: string; body_html?: string; url?: string; updated_at?: string };
@@ -19,6 +19,7 @@ const CONF = { low: 1, medium: 2, high: 3 } as const;
 export default function TicketPage() {
   const { ref } = useParams<{ ref: string }>(), router = useRouter();
   const { state, post, toast, loaded, refresh } = useXenon();
+  useMarkTicketSeen(ref);
   const t = ticketOf(state, ref);
   const [d, setD] = useState<Detail | null>(null), [missing, setMissing] = useState(false);
   const [text, setText] = useState(""), [orig, setOrig] = useState(""), [saved, setSaved] = useState<number | null>(null), [open, setOpen] = useState(true);

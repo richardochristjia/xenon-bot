@@ -1,10 +1,13 @@
-import { mkdtempSync, writeFileSync, chmodSync, readFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync, chmodSync, readFileSync, rmSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { validateConfig } from "../src/server/config.ts";
 import { openDb } from "../src/server/db.ts";
 import { EventBus, type XenonEvent } from "../src/server/events.ts";
+import { Api } from "../src/server/api.ts";
+import { Notifications } from "../src/server/notifications.ts";
 import { Plane } from "../src/server/plane.ts";
 import { Sync } from "../src/server/sync.ts";
 import { Tickets } from "../src/server/tickets.ts";
@@ -33,10 +36,10 @@ const issue = (reference: string, over: object = {}) => ({
 const data = (issues: object[], labels = cfg().projects.map((p) => p.planeLabel), members: object[] = []) =>
   ({ "issues.list": { issues }, "labels.list": { labels: labels.map((name) => ({ name })) }, "projects.members": { members } });
 
-function setup(d: object) {
-  const s = stub(d), c = cfg(), db = openDb(":memory:"), bus = new EventBus(), events: XenonEvent[] = [];
+function setup(d: object, path = ":memory:") {
+  const s = stub(d), c = cfg(), db = openDb(path), bus = new EventBus(), events: XenonEvent[] = [];
   bus.on((e) => events.push(e));
-  return { s, c, db, events, sync: new Sync(db, c, new Plane(c, s.bin), bus) };
+  return { s, c, db, bus, events, sync: new Sync(db, c, new Plane(c, s.bin), bus) };
 }
 
 describe("sort (AC1)", () => {
@@ -75,6 +78,57 @@ describe("sync (AC2, AC21, AC23)", () => {
     expect(s.argv()).not.toMatch(/comment|state/); // no Plane write
     expect(s.argv()).toMatch(/--project FRONTENDWO --workspace it-payroll-2026/);
   });
+  it("keeps creation, update and seen independent across sync failures and old CLI output", async () => {
+    const legacy = issue("OLD", { body_html: '<p>First &amp; &#x1f680;</p><div data-x=">">Second</div><script>no</script>' });
+    const { s, c, db, bus, sync, events } = setup(data([legacy, issue("BAD", { created_at: "2026-02-30T00:00:00Z" })]));
+    const api = new Api(db, c, bus, sync, {} as never, new Notifications(db, bus), { giteaToken: false, claudeToken: false });
+    const tickets = new Tickets(db, sync, { draft: async () => { throw Error("fixture draft failure"); } } as never, {} as never, {} as never, bus);
+    const old = () => api.state().tickets.find((t) => t.ref === "OLD");
+    const pending = sync.sync();
+    expect(api.state().syncing).toBe(true);
+    expect(await sync.sync()).toEqual({ ok: false, kind: "busy" });
+    await pending;
+    expect(old()).toMatchObject({ seen: false, createdAt: null, updatedAt: legacy.updated_at, excerpt: "First & 🚀\nSecond" });
+    expect(api.state().tickets.find((t) => t.ref === "BAD")?.createdAt).toBeNull();
+    expect((await tickets.handle("GET", "/api/tickets/OLD", {}))?.status).toBe(200);
+    expect(old()?.seen).toBe(false);
+    expect((await tickets.handle("POST", "/api/tickets/MISSING/seen", {}))?.status).toBe(404);
+    expect((await tickets.handle("POST", "/api/tickets/OLD/draft", {}))?.status).toBe(200);
+    expect((await tickets.handle("POST", "/api/tickets/OLD/seen", {}))?.status).toBe(200);
+    expect(events.filter((e) => e.type === "ticket.seen")).toHaveLength(1);
+    expect(old()).toMatchObject({ seen: true, milestone: "new" });
+
+    s.set(data([{ ...legacy, created_at: "2025-12-31T17:02:00-07:00" }]));
+    await sync.sync();
+    expect(old()).toMatchObject({ seen: true, createdAt: "2026-01-01T00:02:00.000Z" });
+    const lastSync = api.state().lastSync;
+    s.set({ error: { code: "auth_error", message: "nope" } });
+    await sync.sync();
+    expect(api.state()).toMatchObject({ syncing: false, banner: { kind: "auth" }, lastSync });
+    expect(old()).toMatchObject({ seen: true, createdAt: "2026-01-01T00:02:00.000Z" });
+    s.set(data([legacy]));
+    await sync.sync();
+    expect(api.state().banner).toBeNull();
+    expect(old()).toMatchObject({ seen: true, createdAt: "2026-01-01T00:02:00.000Z" });
+  });
+  it("backfills seen in a v3 database, defaults new rows unseen, and persists both after reload", () => {
+    const dir = mkdtempSync(join(tmpdir(), "xenon-v3-")), path = join(dir, "legacy.db");
+    try {
+      const legacy = new DatabaseSync(path);
+      legacy.exec(`CREATE TABLE tickets (ref TEXT PRIMARY KEY, milestone TEXT);
+        CREATE TABLE sessions (id TEXT PRIMARY KEY, status TEXT);
+        INSERT INTO tickets VALUES ('OLD', 'new'); PRAGMA user_version = 3;`);
+      legacy.close();
+      const db = openDb(path);
+      db.prepare("INSERT INTO tickets (ref, milestone) VALUES ('NEW', 'new')").run();
+      db.close();
+      const reopened = openDb(path);
+      expect(reopened.prepare("SELECT ref, seen, created_at FROM tickets ORDER BY ref").all()).toEqual([
+        { ref: "NEW", seen: 0, created_at: null }, { ref: "OLD", seen: 1, created_at: null },
+      ]);
+      reopened.close();
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
   it("flags changed_since_draft without drafting; first_seen_at stays", async () => {
     const { s, db, sync } = setup(data([issue("FRONTENDWO-1")]));
     await sync.sync();
@@ -89,9 +143,9 @@ describe("sync (AC2, AC21, AC23)", () => {
     expect((db.prepare("SELECT COUNT(*) n FROM drafts").get() as any).n).toBe(1);
   });
   it("keeps a skipped ticket archived; a Done ticket reopened in Plane comes back", async () => {
-    const { s, db, sync } = setup(data([issue("FRONTENDWO-1"), issue("FRONTENDWO-2", { state: "Done" })]));
+    const { s, db, sync, bus } = setup(data([issue("FRONTENDWO-1"), issue("FRONTENDWO-2", { state: "Done" })]));
     await sync.sync();
-    await new Tickets(db, sync, {} as never, {} as never, {} as never).handle("POST", "/api/tickets/FRONTENDWO-1/skip", {});
+    await new Tickets(db, sync, {} as never, {} as never, {} as never, bus).handle("POST", "/api/tickets/FRONTENDWO-1/skip", {});
     await sync.sync();
     const archived = () => (db.prepare("SELECT ref, archived FROM tickets ORDER BY ref").all() as any[]).map((r) => r.archived);
     expect(archived()).toEqual([1, 1]);

@@ -32,6 +32,25 @@ const MIGRATIONS = [
   `ALTER TABLE drafts ADD COLUMN block_kind TEXT;`,
   // prompted: Claude has a conversation for this sid (first UserPromptSubmit); old rows backfilled from last_event
   `ALTER TABLE sessions ADD COLUMN prompted INTEGER NOT NULL DEFAULT 0; UPDATE sessions SET prompted = 1 WHERE last_event IS NOT NULL;`,
+  `ALTER TABLE tickets ADD COLUMN created_at TEXT;
+   ALTER TABLE tickets ADD COLUMN seen INTEGER NOT NULL DEFAULT 0;
+   UPDATE tickets SET seen = 1;`,
+  `ALTER TABLE tickets ADD COLUMN wait_started_at TEXT;
+   ALTER TABLE sessions ADD COLUMN wait_started_at TEXT;
+   ALTER TABLE sessions ADD COLUMN exit_code INTEGER;
+   ALTER TABLE sessions ADD COLUMN slot_generation INTEGER NOT NULL DEFAULT 0;
+   CREATE TRIGGER ticket_wait_transition AFTER UPDATE OF milestone ON tickets
+     WHEN NEW.milestone IS NOT OLD.milestone
+     BEGIN
+       UPDATE tickets SET wait_started_at = CASE WHEN NEW.milestone IN ('needs_info','prompt_ready','plan_ready')
+         THEN strftime('%Y-%m-%dT%H:%M:%fZ','now') ELSE NULL END WHERE ref = NEW.ref;
+     END;
+   CREATE TRIGGER session_wait_transition AFTER UPDATE OF status ON sessions
+     WHEN NEW.status IS NOT OLD.status
+     BEGIN
+       UPDATE sessions SET wait_started_at = CASE WHEN NEW.status = 'waiting_on_you'
+         THEN strftime('%Y-%m-%dT%H:%M:%fZ','now') ELSE NULL END WHERE id = NEW.id;
+     END;`,
 ];
 
 export type DB = DatabaseSync;

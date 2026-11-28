@@ -11,7 +11,18 @@ export class PlaneError extends Error {
 export interface PlaneIssue {
   id: string; reference: string; title: string; state: string; priority: string | null;
   url: string; body_html: string | null; labels: string[];
-  assignees: { id: string; display_name: string }[]; updated_at: string;
+  assignees: { id: string; display_name: string }[]; updated_at: string; created_at?: string | null;
+}
+
+export function planeCreatedAt(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const parts = /^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.exec(value);
+  if (!parts || parts[0] !== value) return null;
+  const [, y, month, day] = parts;
+  const leap = +y % 4 === 0 && (+y % 100 !== 0 || +y % 400 === 0);
+  if (+day > [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][+month - 1]) return null;
+  const time = Date.parse(value);
+  return Number.isFinite(time) ? new Date(time).toISOString() : null;
 }
 
 /** Wrapper around the `plane` CLI: always `--json`, always the configured profile. */

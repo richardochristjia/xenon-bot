@@ -6,9 +6,9 @@
 - [x] Capture commit and tested patch for parent delivery; record CLI upgrade prerequisite. Companion `home-ui-created-at@4bf5131ec751710dae04f9aec03f30d3de26f591`; apply `plane-cli-created-at.patch` and upgrade CLI before Xenon.
 
 ## Dashboard data
-- [ ] Migrate SQLite, sync/persist dates while preserving local seen, derive plain-text excerpt, expose validated state and measured sync/stale status.
-- [ ] Mark seen only on actual detail open or accepted draft; cover existing rows, old CLI, unknown dates, resync and failure.
-- [ ] Expose wait transition time, slot recovery and exit metadata; keep Queue sort intact.
+- [x] Migrate SQLite, sync/persist dates while preserving local seen, derive plain-text excerpt, expose validated state and measured sync/stale status.
+- [x] Mark seen only on actual detail open or accepted draft; cover existing rows, old CLI, unknown dates, resync and failure.
+- [x] Expose wait transition time, slot recovery and exit metadata; keep Queue sort intact.
 
 ## Actions and session state
 - [ ] Keep gate, review, generic waiting and recovery targets accurate; scope shortcuts to home.
