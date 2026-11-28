@@ -145,9 +145,74 @@ test("Sessions page fits a 1440x900 window and uses small terminal rows", async 
 test("Settings screen", async ({ page }) => {
   await login(page);
   await page.goto("/settings");
-  await expect(page.getByRole("heading", { name: "Projects & settings" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Registered projects" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Audit log" })).toBeVisible();
   await axe(page);
+});
+
+test("Sessions: empty state and rail highlight (S1)", async ({ page }) => {
+  await login(page, "S1");
+  await page.goto("/");
+  await page.getByRole("link", { name: "Sessions" }).click();
+  await expect(page).toHaveURL(/\/sessions$/);
+  await expect(page.getByRole("link", { name: "Sessions" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { name: "No sessions yet" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open queue" })).toBeVisible();
+  await axe(page);
+});
+
+test("Sessions: live first, row opens terminal (S10)", async ({ page }) => {
+  await login(page, "S10");
+  await page.goto("/sessions");
+  const rows = page.locator("ul.needlist a");
+  await expect(rows).toHaveCount(3);
+  await expect(rows.first()).toContainText(/working|waiting|idle|running/i);
+  await rows.filter({ hasText: "FRONTENDWO-17" }).click();
+  await expect(page).toHaveURL(/\/sessions\/FRONTENDWO-17$/);
+});
+
+test("Sessions: failed and interrupted rows (S7, S11)", async ({ page }) => {
+  for (const [sc, word] of [["S7", "failed"], ["S11", "interrupted"]]) {
+    await login(page, sc);
+    await page.goto("/sessions");
+    await expect(page.locator("ul.needlist a").filter({ hasText: "FRONTENDWO-13" })).toContainText(new RegExp(word, "i"));
+  }
+});
+
+test("Projects: rail, rows, banner (S1, S5)", async ({ page }) => {
+  await login(page, "S1");
+  await page.goto("/");
+  await page.getByRole("link", { name: "Projects" }).click();
+  await expect(page).toHaveURL(/\/projects$/);
+  await expect(page.getByRole("link", { name: "Projects" })).toHaveAttribute("aria-current", "page");
+  await expect(page.locator("tbody tr")).toHaveCount(5);
+  await axe(page);
+  await login(page, "S5");
+  await page.goto("/projects");
+  await expect(page.getByRole("alert").filter({ hasText: "Athenix_Frontend" })).toBeVisible();
+});
+
+test("Sessions and Projects: failed load shows Retry", async ({ page }) => {
+  await login(page, "S1");
+  await page.route("**/api/state", (r) => r.fulfill({ status: 500, body: "" }));
+  for (const [path, h] of [["/sessions", "Sessions didn't load"], ["/projects", "Projects didn't load"]]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: h })).toBeVisible();
+    await expect(page.locator("main").getByRole("button", { name: "Retry" })).toBeVisible();
+    await expect(page.getByText("No sessions yet")).toHaveCount(0);
+  }
+});
+
+test("Favicon is public, other pages stay gated", async ({ browser }) => {
+  const ctx = await browser.newContext({ baseURL: "http://127.0.0.1:4600" });
+  const r = await ctx.request.get("/icon.svg");
+  expect([r.status(), r.headers()["content-type"]]).toEqual([200, "image/svg+xml"]);
+  for (const p of ["/settings", "/sessions"]) expect((await ctx.request.get(p, { maxRedirects: 0 })).status()).toBe(302);
+  const page = await ctx.newPage();
+  await page.goto("/login");
+  expect(await page.locator('link[rel="icon"]').first().getAttribute("href")).toMatch(/^\/icon\.svg/);
+  await ctx.close();
 });
 
 test("Shortcuts: ?, S, n, cmd+1 and escape", async ({ page }) => {
