@@ -1,0 +1,1 @@
+- Plan holds: `at()` at src/app/login/page.tsx:21 is the only producer of left/top for electrons and riders; read the helper and its two callers in Orbits.
