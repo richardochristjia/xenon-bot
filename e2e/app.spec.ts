@@ -137,6 +137,7 @@ test("Removed notice shows on /login?reason=removed only", async ({ page }) => {
 });
 
 test("Login page hydrates without a mismatch warning", async ({ page }) => {
+  test.skip(process.env.XENON_E2E_PRODUCTION === "1", "hydration mismatch is only reported in dev");
   const texts: string[] = [];
   page.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") texts.push(m.text()); });
   await page.goto("/login", { waitUntil: "networkidle" });
