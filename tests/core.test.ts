@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { bindGuard, validateConfig } from "../src/server/config.ts";
 import { openDb } from "../src/server/db.ts";
-import { Auth, clientIp } from "../src/server/auth.ts";
+import { Auth, clientIp, viewerBlock } from "../src/server/auth.ts";
 import { audit, listAudit } from "../src/server/audit.ts";
 import { EventBus } from "../src/server/events.ts";
 import { Fixture, fixtureApi, SCENARIOS } from "../src/server/fixture.ts";
@@ -156,6 +156,16 @@ describe("auth", () => {
     expect(run("/queue")).toEqual({ ok: false, status: 302 });
     for (const p of ["/login", "/auth/login", "/internal/hooks/abc", "/icon.svg"]) expect(run(p).ok).toBe(true);
     for (const p of ["/icon.svg.map", "/settings", "/sessions"]) expect(run(p)).toEqual({ ok: false, status: 302 });
+  });
+});
+
+describe("viewerBlock", () => {
+  it("refuses changes except logout, and the owner-only routes", () => {
+    for (const m of ["POST", "PUT", "DELETE", "PATCH"]) expect(viewerBlock(m, "/api/tickets/A-1/approve")).toBe(403);
+    expect(viewerBlock("POST", "/auth/logout")).toBeNull();
+    for (const m of ["GET", "HEAD", "OPTIONS"]) expect(viewerBlock(m, "/api/state")).toBeNull();
+    expect(viewerBlock("GET", "/settings")).toBe(302);
+    for (const p of ["/api/settings", "/api/audit", "/api/checks", "/api/fixture/state"]) expect(viewerBlock("GET", p)).toBe(403);
   });
 });
 

@@ -226,13 +226,13 @@ describe("terminal fallback", () => {
     expect(notes.list().map((n) => [n.kind, n.read])).toEqual([["waiting", false], ["error", false], ["waiting", false]]);
   });
 
-  it("replays scrollback on connect, forwards input and resize", async () => {
+  it.each([[false, ["ls\r"], [100, 30]], [true, [], [0, 0]]])("replays scrollback, readOnly=%s: input %j, size %j", async (readOnly, written, size) => {
     const s = setup();
     s.ticket("FRONTENDWO-1");
     const sid = ((await s.sessions.approve("FRONTENDWO-1")).body as any).sessionId;
     s.ptys[0].emit("hello\r\nworld");
     const wss = new WebSocketServer({ noServer: true }), http = createServer();
-    http.on("upgrade", (req, sock, head) => s.sessions.attachTerminal(wss, req, sock, head, req.url!.slice(1)));
+    http.on("upgrade", (req, sock, head) => s.sessions.attachTerminal(wss, req, sock, head, req.url!.slice(1), readOnly));
     await new Promise<void>((r) => http.listen(0, "127.0.0.1", r));
     const ws = new WebSocket(`ws://127.0.0.1:${(http.address() as any).port}/${sid}`);
     const got: string[] = [];
@@ -242,11 +242,13 @@ describe("terminal fallback", () => {
     expect(got[0]).toBe("hello\r\nworld");
     ws.send("ls\r");
     ws.send(JSON.stringify({ type: "resize", cols: 100, rows: 30 }));
-    await wait(() => s.ptys[0].size[0] === 100);
-    expect(s.ptys[0].written).toEqual(["ls\r"]);
-    expect(s.ptys[0].size).toEqual([100, 30]);
-    await wait(() => got.includes("ls\r")); // live output reaches the client after replay
-    expect(got).toContain("ls\r");
+    if (!readOnly) await wait(() => s.ptys[0].size[0] === 100);
+    else await new Promise((r) => setTimeout(r, 100)); // nothing to wait for: the input must never arrive
+    expect(s.ptys[0].written).toEqual(written);
+    expect(s.ptys[0].size).toEqual(size);
+    s.ptys[0].emit("more");
+    await wait(() => got.includes("more"));
+    if (!readOnly) await wait(() => got.includes("ls\r")); // live output reaches the client after replay
     ws.close(); http.close();
   });
 });

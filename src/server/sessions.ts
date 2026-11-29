@@ -204,7 +204,7 @@ export class Sessions {
   }
 
   /** `/ws/terminal/:id` after the caller authenticated: replay scrollback, then raw data both ways. */
-  attachTerminal(wss: WebSocketServer, req: IncomingMessage, socket: Duplex, head: Buffer, sid: string) {
+  attachTerminal(wss: WebSocketServer, req: IncomingMessage, socket: Duplex, head: Buffer, sid: string, readOnly = false) {
     const h = this.live.get(sid);
     if (!h) { socket.write("HTTP/1.1 404 Not Found\r\n\r\n"); return socket.destroy(); }
     wss.handleUpgrade(req, socket, head, (ws) => {
@@ -212,6 +212,7 @@ export class Sessions {
       if (back) ws.send(back);
       const off = h.onData((d) => ws.readyState === ws.OPEN && ws.send(d));
       ws.on("message", (raw) => {
+        if (readOnly) return; // viewers watch only: no keystrokes, no resize
         const s = raw.toString();
         try {
           const j = JSON.parse(s);

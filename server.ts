@@ -6,7 +6,7 @@ import next from "next";
 import { WebSocketServer } from "ws";
 import { bindGuard, loadConfig, loadEnv } from "./src/server/config.ts";
 import { openDb } from "./src/server/db.ts";
-import { Auth, clientIp } from "./src/server/auth.ts";
+import { Auth, clientIp, viewerBlock } from "./src/server/auth.ts";
 import { EventBus } from "./src/server/events.ts";
 import { Fixture, fixtureApi, fixtureTerminal } from "./src/server/fixture.ts";
 import { Plane } from "./src/server/plane.ts";
@@ -81,6 +81,10 @@ const server = createServer(async (req, res) => {
   const path = url.pathname ?? "/";
   try {
     if (!auth.gate(req, res, path)) return;
+    const me = auth.session(req);
+    const blocked = me?.role === "viewer" ? viewerBlock(req.method ?? "GET", path) : null;
+    if (blocked === 302) return void res.writeHead(302, { location: "/" }).end();
+    if (blocked) return json(res, 403, { error: "forbidden" });
     if (!["GET", "HEAD", "OPTIONS"].includes(req.method ?? "GET") && !path.startsWith("/internal/hooks/") && foreignOrigin(req))
       return json(res, 403, { error: "bad_origin" });
     if (path === "/auth/login" && req.method === "POST") {
@@ -88,7 +92,7 @@ const server = createServer(async (req, res) => {
       return json(res, r.status, r.body, r.cookie ? { "set-cookie": r.cookie } : {});
     }
     if (path === "/auth/logout" && req.method === "POST") return json(res, 200, {}, { "set-cookie": auth.logout(req) });
-    if (path === "/api/state") return json(res, 200, { ...(fixture?.state() ?? api.state()), me: auth.session(req)?.displayName });
+    if (path === "/api/state") return json(res, 200, { ...(fixture?.state() ?? api.state()), me: me?.displayName, role: me?.role });
     if (fixture && path.startsWith("/api/")) {
       if (path === "/api/fixture/state") {
         if (!fixture.set(String(url.query.id))) return json(res, 400, { error: "unknown scenario" });
@@ -143,11 +147,12 @@ const server = createServer(async (req, res) => {
 server.on("upgrade", (req, socket, head) => {
   const path = parse(req.url ?? "/").pathname ?? "/";
   if (path === "/ws/events" || path.startsWith("/ws/terminal/")) {
-    if (!auth.session(req)) { socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n"); return socket.destroy(); }
+    const me = auth.session(req);
+    if (!me) { socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n"); return socket.destroy(); }
     if (foreignOrigin(req)) { socket.write("HTTP/1.1 403 Forbidden\r\n\r\n"); return socket.destroy(); }
     if (path === "/ws/events") return bus.attach(wss, req, socket, head);
-    if (fixture) return fixtureTerminal(wss, req, socket, head);
-    return sessions.attachTerminal(wss, req, socket, head, path.slice("/ws/terminal/".length));
+    if (fixture) return fixtureTerminal(wss, req, socket, head, me.role === "viewer");
+    return sessions.attachTerminal(wss, req, socket, head, path.slice("/ws/terminal/".length), me.role === "viewer");
   }
   if (dev) return void upgradeNext(req, socket, head); // Next HMR
   socket.destroy();
