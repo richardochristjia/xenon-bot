@@ -40,26 +40,26 @@
 - [x] Add Space Grotesk 700 to the Google Fonts link in `src/app/layout.tsx`
 
 ## Phase 6: Tests, README, record
-- [ ] e2e: the viewer walkthrough (no actions, Viewer badge, axe), owner flows unchanged
-- [ ] e2e: login at 1440px and 390px (no horizontal scroll, axe), error messages and `aria-invalid`, removed notice, reduced motion
-- [ ] README: config table without `allowedPlaneUserIds`, viewers explained, `fixture-viewer` token
+- [x] e2e: the viewer walkthrough (no actions, Viewer badge, axe), owner flows unchanged
+- [x] e2e: login at 1440px and 390px (no horizontal scroll, axe), error messages and `aria-invalid`, removed notice, reduced motion
+- [x] README: config table without `allowedPlaneUserIds`, viewers explained, `fixture-viewer` token
 
 ## Verification
-- [ ] AC1: the owner's token signs in as `owner`, and existing owner flows pass
-- [ ] AC2: a Frontend Work member signs in as `viewer`, and a non-member gets 403 `not_allowed`
-- [ ] AC3: a viewer gets 403 on every POST/PUT route, and `POST /auth/logout` returns 200
-- [ ] AC4: a viewer can't reach `/settings`, `/api/settings`, `/api/audit` or `/api/checks`
-- [ ] AC5: viewer terminal input and resize never reach the pty, and output still streams
-- [ ] AC6: after a Sync drops a viewer, their next request is 401 / 302 `/login?reason=removed`
-- [ ] AC7: session rows without a Plane user id get 401
-- [ ] AC8: drafting is not blocked when Frontend Work has extra members
-- [ ] AC9: the viewer UI shows no action controls and has a Viewer badge
-- [ ] AC10: the login page matches canvas 09: two panels at 1440px, stacked at 390px, no horizontal scroll, axe clean
-- [ ] AC11: each login error shows its own message, and token errors set `aria-invalid`
-- [ ] AC12: a removed viewer lands on `/login?reason=removed` and sees the notice
-- [ ] AC13: the orbit animation stops under `prefers-reduced-motion`
-- [ ] AC14: the sidebar logo and favicon show the atom-o icon, and the login page shows the "xenon" wordmark
-- [ ] Record Updates: (1) review the complete implementation. (2a) If it matches the plan's Record Updates, write those exact entries into `.agents/RECORD.md`, replacing the two amended entries. (2b) If it diverged, write no wrong entry and surface the divergence in the final summary instead
+- [x] AC1: the owner's token signs in as `owner`, and existing owner flows pass
+- [x] AC2: a Frontend Work member signs in as `viewer`, and a non-member gets 403 `not_allowed`
+- [x] AC3: a viewer gets 403 on every POST/PUT route, and `POST /auth/logout` returns 200
+- [x] AC4: a viewer can't reach `/settings`, `/api/settings`, `/api/audit` or `/api/checks`
+- [x] AC5: viewer terminal input and resize never reach the pty, and output still streams
+- [x] AC6: after a Sync drops a viewer, their next request is 401 / 302 `/login?reason=removed`
+- [x] AC7: session rows without a Plane user id get 401
+- [x] AC8: drafting is not blocked when Frontend Work has extra members
+- [x] AC9: the viewer UI shows no action controls and has a Viewer badge
+- [ ] AC10: the login page matches canvas 09: two panels at 1440px, stacked at 390px, no horizontal scroll, axe clean (not ticked: layout, stacking, no horizontal scroll and axe verified in e2e at 1440/390, but pixel match to canvas 09 was not checked, it was unreachable offline)
+- [x] AC11: each login error shows its own message, and token errors set `aria-invalid`
+- [x] AC12: a removed viewer lands on `/login?reason=removed` and sees the notice
+- [x] AC13: the orbit animation stops under `prefers-reduced-motion`
+- [x] AC14: the sidebar logo and favicon show the atom-o icon, and the login page shows the "xenon" wordmark
+- [x] Record Updates: (1) review the complete implementation. (2a) If it matches the plan's Record Updates, write those exact entries into `.agents/RECORD.md`, replacing the two amended entries. (2b) If it diverged, write no wrong entry and surface the divergence in the final summary instead (matched; entries written)
 
 ## Manual checks
 - [ ] manual: a teammate in Frontend Work creates a Plane token, signs in, watches a running session's terminal and finds no way to act
