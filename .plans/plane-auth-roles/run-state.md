@@ -25,3 +25,19 @@ outcome: fix #2 (removed reason on 401 + redirect), #3 (assert viewer output), n
 ## Fix
 status: done
 outcome: removed reason on 401 + client redirect (core + e2e tests fail without it), viewer output assertion (fails under mutation), readOnly defaults dropped (tsc fails on omitted flag); lint clean, 99/99 unit, 35/35 e2e (port 4601 override, reverted)
+
+## Fix, once
+status: done
+outcome: 3 fixes with failing-without tests (75ad7ee, ee2636f, 82e0bf2) + docs(plan) 1d29733; lint clean, 99/99 unit, 35/35 e2e
+
+## Simplify and deslop
+status: done
+outcome: c91b737 small cleanup (lookup returns userId, duplicate aria-label removed); lint clean, unit tests pass
+
+## Spec check
+status: done
+outcome: no code gaps; AC10 canvas-09 match unverifiable (canvas not in repo); Record matches; 2378506 docs(plan)
+
+## Verify
+status: done
+outcome: lint/tsc clean, 99/99 unit, 35/35 e2e (port 4601 override); fbfca69 fixed stale e2e logo selector
