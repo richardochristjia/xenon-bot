@@ -21,3 +21,5 @@
 - Falsify: a literal `false` at `server.ts:155` would pass the suite (no real-mode test). Check: manual viewer terminal against real Plane.
 - Fix round: the new removed-tab e2e fakes the 401 with `page.route`; the real chain (Sync removes member, `sync.finished`, `/api/state` 401 with reason) is covered only by the unit gate test plus that e2e, not end to end. Check: the manual "remove a teammate, Sync" step.
 - Simplify/deslop pass: `Sync.draftBlockReason()` still always returns null and keeps its five callers (api, tickets, sessions, server, UI); removing it changes the `blocked`/`blockReason` API fields, so it was left. `tests/ac-server.test.ts` passed on a temporary `distDir` override (reverted) because the user's dev server holds the Next lock.
+
+- Spec check: AC10 pixel match to canvas 09 is unverified (canvas unavailable). `docs/design/HANDOFF.md:565` is stale against the new login (single-user wording).
