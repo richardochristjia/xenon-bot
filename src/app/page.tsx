@@ -11,6 +11,8 @@ import { homeAttention, homeSlots } from "@/lib/home";
 import { useXenon } from "@/lib/store";
 import "./home.css";
 
+const MIN_SPLIT_CONTENT_HEIGHT = 656; // 400px canvas + 184px frame/footer + up to 72px heading.
+
 export default function Agents() {
   const { state, post, loaded, error, refresh, sync, syncing: requested } = useXenon();
   const [selected, setSelected] = useState<number | null>(null);
@@ -40,7 +42,7 @@ export default function Agents() {
     if (!element) return;
     // Reserve the canvas minimum plus desktop padding, footer, gaps and a wrapped heading.
     // The header has the same width in both layouts, so stacking cannot feed back into this check.
-    const measure = () => setFitsSplit(window.innerHeight - element.getBoundingClientRect().height >= 620);
+    const measure = () => setFitsSplit(window.innerHeight - element.getBoundingClientRect().height >= MIN_SPLIT_CONTENT_HEIGHT);
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     window.addEventListener("resize", measure);

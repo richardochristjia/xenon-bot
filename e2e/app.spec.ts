@@ -21,9 +21,11 @@ test("AC17: no cookie gets 401 for API and redirect for pages", async ({ request
   expect([r.status(), r.headers().location]).toEqual([302, "/login"]);
 });
 
-test("AC17: WebSockets without a cookie are refused", async () => {
+test("AC17: WebSockets without a cookie are refused", async ({ baseURL }) => {
   for (const p of ["/ws/events", "/ws/terminal/s-13"]) {
-    const status = await new Promise((res) => { const w = new WebSocket(`ws://127.0.0.1:4600${p}`); w.on("unexpected-response", (_q, r) => res(r.statusCode)); w.on("error", () => res("error")); });
+    const url = new URL(p, baseURL);
+    url.protocol = "ws:";
+    const status = await new Promise((res) => { const w = new WebSocket(url); w.on("unexpected-response", (_q, r) => res(r.statusCode)); w.on("error", () => res("error")); });
     expect(status).toBe(401);
   }
 });
@@ -44,9 +46,14 @@ test("Agents screen", async ({ page }) => {
   await login(page);
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Agents", level: 1 })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Needs you", exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Plane tickets" })).toBeVisible();
-  await expect(page.getByText("FRONTENDWO-17").first()).toBeVisible();
+  await expect(page.getByRole("tab", { name: /Plane tickets/ })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("heading", { name: "Needs you", exact: true })).toHaveCount(0);
+  const plane = page.getByRole("tabpanel", { name: /Plane tickets/ });
+  await expect(plane.getByRole("heading", { name: "Plane tickets" })).toBeAttached();
+  await expect(plane.getByText("FRONTENDWO-17")).toBeVisible();
+  await axe(page);
+  await page.getByRole("tab", { name: /Needs you/ }).click();
+  await expect(page.getByRole("tabpanel", { name: /Needs you/ }).getByRole("heading", { name: "Needs you", exact: true })).toBeAttached();
   await axe(page);
 });
 
@@ -236,9 +243,12 @@ test("Favicon is public, other pages stay gated", async ({ browser }) => {
 test("Shortcuts: ?, S, n, cmd+1 and escape", async ({ page }) => {
   await login(page);
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Needs you", exact: true })).toBeVisible();
+  const planeTab = page.getByRole("tab", { name: /Plane tickets/ });
+  await expect(planeTab).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("?");
   await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
+  await page.keyboard.press("n");
+  await expect(planeTab).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.keyboard.press("s");
@@ -247,7 +257,7 @@ test("Shortcuts: ?, S, n, cmd+1 and escape", async ({ page }) => {
   await expect(page.locator(".qrow").first()).toBeVisible();
   await expect(async () => { await page.keyboard.press("n"); await expect(page).toHaveURL(/\/(tickets|sessions)\/FRONTENDWO-/, { timeout: 1000 }); }).toPass();
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Needs you", exact: true })).toBeVisible();
+  await expect(planeTab).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Control+1");
   await expect(page.getByRole("region", { name: "Helium latest output" })).toBeVisible();
   await page.keyboard.press("Enter");
@@ -289,8 +299,11 @@ test("Home feed sorts all open tickets by creation and keeps unseen separate fro
   await expect(feed.getByText("Creation date unavailable")).toBeVisible();
   const footer = rows.filter({ hasText: "Update footer links" });
   await expect(footer.getByLabel("Unseen ticket")).toBeVisible();
-  await expect(footer).toContainText("<img src=x onerror=alert(1)>");
-  await expect(footer.locator("img, em")).toHaveCount(0);
+  await expect(footer).not.toContainText("<img src=x onerror=alert(1)>");
+  await expect(footer.locator(".home-ticket-heading").getByRole("link")).toHaveText("Update footer links");
+  await expect(footer.locator(".home-owner, .home-excerpt")).toHaveCount(0);
+  await expect(rows.filter({ hasText: "FRONTENDWO-16" }).locator(".home-owner")).toHaveText("Neon");
+  await expect(rows.filter({ hasText: "FRONTENDWO-14" }).locator(".home-owner .avatar")).toHaveAttribute("aria-label", "Xenon");
   const getSeen = async () => (await (await page.request.get("/api/state")).json()).tickets.find((t: { ref: string }) => t.ref === "FRONTENDWO-15").seen;
   await page.request.get("/api/tickets/FRONTENDWO-15");
   expect(await getSeen()).toBe(false);
@@ -307,16 +320,23 @@ test("Home feed sorts all open tickets by creation and keeps unseen separate fro
   await expect(feed.getByRole("button", { name: "New 0" })).toBeVisible();
   await expect(feed.getByText("No tickets match this filter.")).toBeVisible();
   await expect(page.getByText("Drafting FRONTENDWO-15")).toBeVisible();
-  await feed.getByRole("button", { name: "With agents 3" }).click();
+  await feed.getByRole("button", { name: "Agents 3" }).click();
   await expect(rows).toHaveCount(3);
-  await feed.getByRole("button", { name: "Needs you 4" }).click();
+  const forYou = feed.getByRole("button", { name: "For you 4" });
+  await forYou.focus();
+  await page.keyboard.press("Space");
+  await expect(forYou).toHaveAttribute("aria-pressed", "true");
   await expect(rows).toHaveCount(4);
 });
 
 test("Home requests route to review, comment or terminal; waits and bell update independently via WS", async ({ page }) => {
   await login(page, "S12");
   await page.goto("/");
+  const needsTab = page.getByRole("tab", { name: "Needs you 4 waiting" });
+  const planeTab = page.getByRole("tab", { name: "Plane tickets 6 open" });
+  await needsTab.click();
   const requests = page.getByRole("region", { name: "Needs you" });
+  await expect(requests.getByText(/^4 items · sorted by priority · oldest waiting/)).toBeVisible();
   const review = requests.getByRole("link", { name: "Open review" });
   await expect(review).toHaveAttribute("href", "https://lavish.example.test/plan/17");
   await expect(requests.getByRole("link", { name: "Review prompt" })).toHaveAttribute("href", "/tickets/FRONTENDWO-12");
@@ -326,6 +346,7 @@ test("Home requests route to review, comment or terminal; waits and bell update 
   const bell = page.getByRole("button", { name: "Notifications, 4 unread" });
   await expect(bell).toBeVisible();
   const slot = page.getByRole("button", { name: /^Neon, Waiting on you/ });
+  await planeTab.click();
   await slot.click();
   const peek = page.getByRole("region", { name: "Neon latest output" });
   await expect(peek).toContainText("[y/n]");
@@ -335,6 +356,12 @@ test("Home requests route to review, comment or terminal; waits and bell update 
   await page.keyboard.press("y");
   await page.keyboard.press("n");
   await expect(review).toBeFocused();
+  await expect(needsTab).toHaveAttribute("aria-selected", "true");
+  const actions = requests.locator(".home-request-action");
+  for (const index of [1, 2, 3, 0]) {
+    await page.keyboard.press("n");
+    await expect(actions.nth(index)).toBeFocused();
+  }
   expect(inputPosts).toBe(0);
   expect((await page.request.post("/api/sessions/s-16/input", { data: { data: "y\n" } })).status()).toBe(404);
   await expect(bell).toBeVisible();
@@ -363,7 +390,15 @@ test("Home preserves rows while syncing or stale and distinguishes empty, full a
   await expect(disabled.locator(".home-cell-avatar")).toHaveCSS("filter", "grayscale(1)");
   await expect(idle).toBeEnabled();
   await expect(idle.locator(".home-cell-avatar")).toHaveCSS("filter", "none");
+  const needs = page.getByRole("tab", { name: /Needs you/ });
+  const plane = page.getByRole("tab", { name: /Plane tickets/ });
+  await expect(needs).toHaveAccessibleName("Needs you 0 waiting");
+  await expect(needs.locator(".home-tab-count")).not.toHaveClass(/waiting/);
+  await page.keyboard.press("n");
+  await expect(plane).toHaveAttribute("aria-selected", "true");
+  await needs.click();
   await expect(page.getByText("Nothing needs you right now.")).toBeVisible();
+  await plane.click();
   await expect(page.getByText("Sync Frontend Work to pull open tickets.")).toBeVisible();
   const scenario = (id: string) => page.request.get(`/api/fixture/state?id=${id}`);
   await scenario("S2");
@@ -380,6 +415,7 @@ test("Home preserves rows while syncing or stale and distinguishes empty, full a
   await expect(page.locator(".home-ticket")).toHaveCount(5);
   await scenario("S10");
   await expect(page.locator(".capacity")).toContainText("3 / 3 running · 1 queued");
+  await needs.click();
   await expect(page.getByRole("link", { name: "View queued prompt" })).toHaveAttribute("href", "/tickets/FRONTENDWO-12");
   await scenario("S7");
   await page.getByRole("button", { name: /Helium, Failed · exit 1/ }).click();
@@ -388,43 +424,192 @@ test("Home preserves rows while syncing or stale and distinguishes empty, full a
   await expect(page.getByRole("button", { name: /Helium, Interrupted/ })).toHaveAttribute("aria-pressed", "true");
 });
 
-test("Home geometry reflows at six widths with wrapped output, light/system and reduced motion", async ({ browser, baseURL }) => {
-  const context = await browser.newContext({ baseURL, hasTouch: true, reducedMotion: "reduce", colorScheme: "light" });
-  const page = await context.newPage();
+async function longHomeFixture(page: Page) {
+  await login(page, "S12");
+  const title = `Unbroken${"title".repeat(40)}`;
+  await page.route("/api/state", async (route) => {
+    const response = await route.fetch(), state = await response.json();
+    const ticket = state.tickets.find((t: { ref: string }) => t.ref === "FRONTENDWO-15");
+    const extra = Array.from({ length: 100 }, (_, i) => ({ ...ticket, ref: `FRONTENDWO-${100 + i}`, title }));
+    await route.fulfill({ response, json: { ...state, tickets: [...state.tickets, ...extra] } });
+  });
+  return title;
+}
+
+test("Home desktop fixes stage and tabs while the active panel scrolls, then resets scroll on tab activation", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await longHomeFixture(page);
+  await page.goto("/");
+  const stage = page.locator(".home-stage"), bar = page.getByRole("tablist"), header = page.locator(".pagehead");
+  const plane = page.getByRole("tab", { name: "Plane tickets 106 open" });
+  const needs = page.getByRole("tab", { name: "Needs you 4 waiting" });
+  const panel = page.getByRole("tabpanel", { name: /Plane tickets/ });
+  await expect(panel).toHaveCSS("overflow-y", "auto");
+  await expect(needs.locator(".home-tab-count")).toHaveCSS("background-color", "rgb(245, 165, 36)");
+  const before = await Promise.all([stage.boundingBox(), bar.boundingBox(), header.boundingBox()]);
+  expect(before.map((r) => r?.width)).toEqual([896, 384, 1376]);
+  expect(before[1]!.x - before[0]!.x - before[0]!.width).toBe(32);
+  const scroll = () => panel.evaluate((el) => el.scrollTop);
+  await panel.hover();
+  await page.mouse.wheel(0, 700);
+  await expect.poll(scroll).toBeGreaterThan(0);
+  expect(await page.evaluate(() => [scrollY, document.documentElement.scrollHeight])).toEqual([0, 900]);
+  expect(await Promise.all([stage.boundingBox(), bar.boundingBox(), header.boundingBox()])).toEqual(before);
+
+  await plane.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(needs).toBeFocused();
+  await expect(plane).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Home");
+  await expect(plane).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(needs).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(needs).toHaveAttribute("aria-selected", "true");
+  await expect(needs.locator(".home-tab-count")).toHaveCSS("background-color", "rgb(245, 165, 36)");
+  await expect(panel).toHaveCount(0);
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("tabpanel", { name: /Needs you/ })).toBeFocused();
+  await page.reload();
+  await expect(needs).toHaveAttribute("aria-selected", "true");
+  await needs.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(plane).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(panel).toBeVisible();
+  await panel.evaluate((el) => { el.scrollTop = 700; });
+  await expect.poll(scroll).toBeGreaterThan(0);
+  await needs.click();
+  await plane.click();
+  await expect.poll(scroll).toBe(0);
+  const fresh = await page.context().newPage();
+  await fresh.goto("/");
+  await expect(fresh.getByRole("tab", { name: /Plane tickets/ })).toHaveAttribute("aria-selected", "true");
+  await fresh.close();
+});
+
+test("Home keeps filter and pending draft state through tab switches", async ({ page }) => {
+  await login(page, "S12");
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => { release = resolve; });
+  let posts = 0;
+  await page.route("/api/tickets/FRONTENDWO-15/draft", async (route) => { posts++; await pending; await route.continue(); });
+  await page.goto("/");
+  const newFilter = page.getByRole("button", { name: "New 1" });
+  await newFilter.click();
+  await page.getByRole("button", { name: "Draft prompt" }).click();
+  try {
+    await page.getByRole("tab", { name: /Needs you/ }).click();
+    await expect(page.getByRole("button", { name: "Starting…" })).toHaveCount(0);
+    await page.getByRole("tab", { name: /Plane tickets/ }).click();
+    await expect(newFilter).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: "Starting…" })).toBeDisabled();
+    await expect.poll(() => posts).toBe(1);
+  } finally { release(); }
+  await expect(page.getByRole("button", { name: "New 0" })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("Home flower and footer fit changing canvas, with page scroll fallback for short windows and tall banners", async ({ page }) => {
   await login(page, "S12");
   await page.goto("/");
   const slot = page.getByRole("button", { name: /^Neon, Waiting on you/ });
   const output = page.getByRole("region", { name: "Neon latest output" });
-  for (const width of [1440, 1280, 1024, 820, 768, 390]) {
-    await page.setViewportSize({ width, height: 900 });
-    await expect(slot).toBeVisible();
-    const tile = (await slot.boundingBox())!;
-    if (width >= 1280) expect([Math.round(tile.width), Math.round(tile.height)]).toEqual([236, 272]);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    const { requestX, feedX } = await page.locator(".home-columns").evaluate((div) => ({
-      requestX: div.children[0].getBoundingClientRect().x, feedX: div.children[1].getBoundingClientRect().x,
+  const cells = page.locator(".home-hex");
+  const boxes = () => cells.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()));
+  for (const [width, height] of [[1440, 800], [1440, 840], [1440, 900], [1440, 1200], [1280, 1200], [1140, 900], [1024, 900], [820, 900], [1440, 720]]) {
+    await page.setViewportSize({ width, height });
+    const locked = width >= 1140 && height >= 800;
+    await expect(page.getByRole("tabpanel", { name: /Plane tickets/ })).toHaveCSS("overflow-y", locked ? "auto" : "visible");
+    if (locked) {
+      expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(height);
+      const footer = page.locator(".home-stage-footer");
+      await expect(footer).toHaveCSS("height", "64px");
+      expect(await footer.evaluate((el) => [...el.querySelectorAll(".home-key, .home-meter > *")].every((part) => {
+        const r = part.getBoundingClientRect(), bounds = el.getBoundingClientRect();
+        return r.bottom <= bounds.bottom && r.left >= bounds.left && r.right <= bounds.right;
+      }))).toBe(true);
+    }
+    const canvas = (await page.locator(".home-grid").boundingBox())!;
+    const before = await boxes();
+    expect(before).toHaveLength(7);
+    for (const { left, right, top, bottom } of before) {
+      expect(left).toBeGreaterThan(canvas.x + 6);
+      expect(right).toBeLessThan(canvas.x + canvas.width - 6);
+      expect(top).toBeGreaterThan(canvas.y + 6);
+      expect(bottom).toBeLessThan(canvas.y + canvas.height - 6);
+    }
+    const overflow = await cells.evaluateAll((els) => els.flatMap((el) => {
+      const cell = el.getBoundingClientRect();
+      return [...el.querySelectorAll(".home-cell-meta, .home-cell-avatar, .home-cell-name, .home-cell-status, .home-cell-ticket, .track")].filter((part) => {
+        const r = part.getBoundingClientRect();
+        // Pointy hex narrows linearly between each tip and the first/last quarter.
+        const taper = Math.max(0, cell.height / 4 - Math.min(r.top - cell.top, cell.bottom - r.bottom));
+        const inset = taper * 2 * cell.width / cell.height;
+        return r.top < cell.top || r.bottom > cell.bottom || r.left < cell.left + inset || r.right > cell.right - inset;
+      }).map((part) => `${el.className} ${part.className}`);
     }));
-    if (width >= 1280) expect(feedX - requestX).toBeCloseTo(476, 1);
-    else expect(feedX).toBe(requestX);
-    const capture = process.env.XENON_HOME_CAPTURE_DIR;
-    if (capture) await page.screenshot({ path: `${capture}/${width}.png`, fullPage: true, animations: "disabled" });
+    expect(overflow).toEqual([]);
+    const glowCentered = await slot.locator(".home-cell-avatar").evaluate((el) => {
+      const glow = getComputedStyle(el, "::before"), box = el.getBoundingClientRect(), avatar = el.firstElementChild!.getBoundingClientRect();
+      return Math.abs(parseFloat(glow.top) - box.height / 2) < 1 && Math.abs(parseFloat(glow.left) - box.width / 2) < 1
+        && Math.abs(avatar.width - box.width) < 1 && Math.abs(avatar.height - box.height) < 1;
+    });
+    expect(glowCentered).toBe(true);
+    await slot.click();
+    await expect(output).toContainText("long-unbroken-output-");
+    if (locked) {
+      expect(await boxes()).toEqual(before);
+      await expect(output.locator("p")).toHaveCSS("-webkit-line-clamp", "2");
+    }
+    await slot.click();
+    await expect(output).toHaveCount(0);
+  }
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await page.request.get("/api/fixture/state?id=S13");
+  const banner = page.getByRole("alert").filter({ hasText: "Plane rejected the token" });
+  await expect(banner).toBeVisible();
+  await banner.evaluate((el) => { el.style.minHeight = "200px"; });
+  await expect(page.getByRole("tabpanel", { name: /Plane tickets/ })).toHaveCSS("overflow-y", "visible");
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeGreaterThan(800);
+  await banner.evaluate((el) => { el.style.removeProperty("min-height"); });
+  await expect(page.getByRole("tabpanel", { name: /Plane tickets/ })).toHaveCSS("overflow-y", "auto");
+});
+
+test("Home phone roster, filters and titles fit with 44px targets, light/system and reduced motion", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, hasTouch: true, reducedMotion: "reduce", colorScheme: "light" });
+  const page = await context.newPage();
+  const title = await longHomeFixture(page);
+  await page.goto("/");
+  const slot = page.getByRole("button", { name: /^Neon, Waiting on you/ });
+  const output = page.getByRole("region", { name: "Neon latest output" });
+  const detectors = ".home-filter, .home-cell:is(button), .home-tablist button, .home-ticket-footer a, .home-queue-link, .railitem, .pagehead .btn, .pagehead .iconbtn";
+  for (const width of [768, 390, 372, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(page.locator(".home-og")).toBeHidden();
+    const filters = await page.locator(".home-filter").evaluateAll((els) => els.map((el) => ({
+      y: el.getBoundingClientRect().y, fits: el.scrollWidth <= el.clientWidth,
+    })));
+    expect(filters).toHaveLength(4);
+    expect(filters.every(({ y, fits }) => y === filters[0].y && fits)).toBe(true);
+    const titleLink = page.getByRole("link", { name: title, exact: true }).first();
+    expect(await titleLink.evaluate((el) => el.scrollWidth <= el.clientWidth && (innerWidth > 390 || el.getBoundingClientRect().height > 60))).toBe(true);
+    expect(await page.locator(detectors).evaluateAll((els) => els.every((el) => el.getBoundingClientRect().height >= 44))).toBe(true);
     await slot.tap();
     await expect(output).toContainText("long-unbroken-output-");
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await expect(output.getByRole("link", { name: "Open terminal" })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await slot.tap();
     await expect(output).toHaveCount(0);
   }
-  const touchTargets = await page.locator(".home-filter, .home-cell:is(button), .home-request-action, .home-queue-link, .railitem, .pagehead .btn, .pagehead .iconbtn").evaluateAll((elements) =>
-    elements.map((el) => el.getBoundingClientRect().height));
-  expect(Math.min(...touchTargets)).toBeGreaterThanOrEqual(44);
   await expect(page.locator(".home-cell .st-waiting").first()).toHaveCSS("animation-name", "none");
-  await axe(page);
   await page.getByRole("button", { name: "Theme: dark. Switch to light" }).tap();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await page.getByRole("tab", { name: /Needs you/ }).tap();
+  const requestActions = page.getByRole("tabpanel").locator(".home-request-action");
+  expect(await requestActions.evaluateAll((els) => els.every((el) => el.getBoundingClientRect().height >= 44))).toBe(true);
   await page.getByRole("button", { name: "Notifications, 4 unread" }).tap();
   await expect(page.getByRole("dialog", { name: "Notifications" })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await axe(page);
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Theme: light. Switch to system" }).tap();
