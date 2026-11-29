@@ -23,3 +23,4 @@
 - Simplify/deslop pass: `Sync.draftBlockReason()` still always returns null and keeps its five callers (api, tickets, sessions, server, UI); removing it changes the `blocked`/`blockReason` API fields, so it was left. `tests/ac-server.test.ts` passed on a temporary `distDir` override (reverted) because the user's dev server holds the Next lock.
 
 - Spec check: AC10 pixel match to canvas 09 is unverified (canvas unavailable). `docs/design/HANDOFF.md:565` is stale against the new login (single-user wording).
+- Verify: e2e viewer test had a stale selector (`.logo[aria-label=Xenon] svg`; the label sits on the svg since the logo cleanup). Fixed to `.logo svg[aria-label=Xenon]`. Lint, 99 unit and 35 e2e tests pass, all on :4601 with a temporary distDir (reverted); the stock :4600 run is still unchecked because the user's dev server holds it. The repo has no formatter, so none was run.

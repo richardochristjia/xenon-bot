@@ -52,7 +52,7 @@ test("Viewer sees the pages with no action controls and a Viewer badge", async (
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Agents", level: 1 })).toBeVisible();
   await expect(page.locator(".viewer-badge")).toHaveText("Viewer");
-  await expect(page.locator(".logo[aria-label=Xenon] svg")).toBeVisible();
+  await expect(page.locator(".logo svg[aria-label=Xenon]")).toBeVisible();
   expect((await page.request.get("/icon.svg")).ok()).toBe(true);
   await expect(page.getByRole("link", { name: "Settings" })).toHaveCount(0);
   for (const name of [/^Sync/, /^Draft/]) await expect(page.getByRole("button", { name })).toHaveCount(0);
