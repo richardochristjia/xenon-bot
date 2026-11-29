@@ -58,14 +58,15 @@ export class Auth {
     if (!id) return null;
     const row = this.db.prepare("SELECT id_hash, display_name, expires_at, plane_user_id FROM auth_sessions WHERE id_hash = ?")
       .get(this.hash(id)) as { id_hash: string; display_name: string; expires_at: number; plane_user_id: string | null } | undefined;
-    if (!row || row.expires_at <= Date.now() || !row.plane_user_id) return null;
-    return { row, role: this.roleOf(row.plane_user_id) };
+    const userId = row?.plane_user_id;
+    if (!row || !userId || row.expires_at <= Date.now()) return null;
+    return { row, userId, role: this.roleOf(userId) };
   }
 
   /** Session from the request cookie; null when signed out or the user is no longer owner or member. */
   session(req: IncomingMessage): { displayName: string; userId: string; role: Role } | null {
     const l = this.lookup(req);
-    return l?.role ? { displayName: l.row.display_name, userId: l.row.plane_user_id!, role: l.role } : null;
+    return l?.role ? { displayName: l.row.display_name, userId: l.userId, role: l.role } : null;
   }
 
   /** POST /auth/login {token}. The token is used once and never stored or logged. */
