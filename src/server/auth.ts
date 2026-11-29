@@ -124,7 +124,7 @@ export class Auth {
     // A member removed by a later Sync: drop the row and tell the page why.
     if (l) this.db.prepare("DELETE FROM auth_sessions WHERE id_hash = ?").run(l.row.id_hash);
     if (path.startsWith("/api/") || path.startsWith("/auth/")) {
-      res.writeHead(401, { "content-type": "application/json" }).end('{"error":"unauthorized"}');
+      res.writeHead(401, { "content-type": "application/json" }).end(l ? '{"error":"unauthorized","reason":"removed"}' : '{"error":"unauthorized"}');
     } else {
       res.writeHead(302, l ? { location: "/login?reason=removed", "set-cookie": this.cookie("", 0) } : { location: "/login" }).end();
     }
