@@ -72,7 +72,9 @@ describe("real server in fixture mode", () => {
   });
 
   it("a viewer terminal is read-only (AC5)", async () => {
-    const ws = new WebSocket(`ws://${base}/ws/terminal/x`, { headers: { cookie: viewer } });
+    // the previous test logged the first viewer cookie out
+    const v = await fetch(`http://${base}/auth/login`, { method: "POST", headers: { origin: `http://${base}`, "content-type": "application/json" }, body: '{"token":"fixture-viewer"}' });
+    const ws = new WebSocket(`ws://${base}/ws/terminal/x`, { headers: { cookie: v.headers.get("set-cookie")!.split(";")[0] } });
     const got: string[] = [];
     ws.on("message", (m) => got.push(String(m)));
     await new Promise((r) => ws.on("open", r));

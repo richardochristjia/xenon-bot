@@ -32,7 +32,7 @@ test("AC17: WebSockets without a cookie are refused", async ({ baseURL }) => {
 
 test("Login renders, rejects a bad token, accepts the fixture token", async ({ page }) => {
   await page.goto("/login");
-  await expect(page.getByRole("heading", { name: "Sign in to xenon" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in", level: 2 })).toBeVisible();
   await axe(page);
   await page.getByLabel("Plane API token").fill("nope");
   await page.getByRole("button", { name: "Sign in" }).click();
@@ -40,6 +40,113 @@ test("Login renders, rejects a bad token, accepts the fixture token", async ({ p
   await page.getByLabel("Plane API token").fill("fixture");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: "Agents", level: 1 })).toBeVisible();
+});
+
+async function loginAs(page: Page, token: string, scenario: string) {
+  await login(page, scenario); // viewers may not switch the fixture scenario, so the owner does it first
+  if (token !== "fixture") expect((await page.request.post("/auth/login", { data: { token } })).ok()).toBe(true);
+}
+
+test("Viewer sees the pages with no action controls and a Viewer badge", async ({ page, playwright, baseURL }) => {
+  await loginAs(page, "fixture-viewer", "S10");
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Agents", level: 1 })).toBeVisible();
+  await expect(page.locator(".viewer-badge")).toHaveText("Viewer");
+  await expect(page.locator(".logo[aria-label=Xenon] svg")).toBeVisible();
+  expect((await page.request.get("/icon.svg")).ok()).toBe(true);
+  await expect(page.getByRole("link", { name: "Settings" })).toHaveCount(0);
+  for (const name of [/^Sync/, /^Draft/]) await expect(page.getByRole("button", { name })).toHaveCount(0);
+  await axe(page);
+  await page.goto("/tickets/FRONTENDWO-14");
+  await expect(page.getByRole("heading", { name: "FRONTENDWO-14", level: 1 })).toBeVisible();
+  for (const name of ["Draft prompt", "Redraft", "Skip", "Comment", "Approve", "Reset"]) await expect(page.getByRole("button", { name: new RegExp(`^${name}`) })).toHaveCount(0);
+  await axe(page);
+  await page.goto("/queue");
+  await expect(page.getByRole("heading", { name: "Queue", level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Sync/ })).toHaveCount(0);
+  const owner = await playwright.request.newContext({ baseURL });
+  await owner.post("/auth/login", { data: { token: "fixture" } });
+  expect((await owner.get("/api/fixture/state?id=S7")).ok()).toBe(true);
+  await page.goto("/sessions/FRONTENDWO-13");
+  await expect(page.locator(".viewer-badge")).toBeVisible();
+  for (const name of ["Resume", "Start over", "Retarget"]) await expect(page.getByRole("button", { name })).toHaveCount(0);
+  await axe(page);
+  expect((await page.request.get("/api/audit")).status()).toBe(403);
+  await page.goto("/settings");
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test("Owner keeps the action controls and has no Viewer badge", async ({ page }) => {
+  await loginAs(page, "fixture", "S7");
+  await page.goto("/sessions/FRONTENDWO-13");
+  await expect(page.getByRole("button", { name: "Resume", exact: true })).toBeVisible();
+  await expect(page.locator(".viewer-badge")).toHaveCount(0);
+});
+
+test("Login page: two panels at 1440px, stacked at 390px, no horizontal scroll, axe clean", async ({ page }) => {
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/login");
+    await expect(page.getByRole("heading", { name: "Watch the crew work through Frontend Work.", level: 1 })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await expect(page.locator(".wordmark > span")).toHaveText("xenon");
+    await expect(page.locator(".wordmark svg")).toBeVisible();
+    const [l, r] = await Promise.all(["loginleft", "loginright"].map((c) => page.locator(`.${c}`).boundingBox()));
+    if (width > 800) expect(r!.x).toBeGreaterThanOrEqual(l!.x + l!.width - 1);
+    else expect(r!.y).toBeGreaterThanOrEqual(l!.y + l!.height - 1);
+    await axe(page);
+  }
+});
+
+test("Login errors show their own message and token errors set aria-invalid", async ({ page }) => {
+  await page.goto("/login");
+  const token = page.getByLabel("Plane API token");
+  const alert = page.locator("#loginerr");
+  await token.fill("nope");
+  await page.getByRole("button", { name: "Show" }).click();
+  await expect(page.getByRole("button", { name: "Hide" })).toHaveAttribute("aria-pressed", "true");
+  await expect(token).toHaveAttribute("type", "text");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(alert).toContainText("Plane rejected that token.");
+  await expect(token).toHaveAttribute("aria-invalid", "true");
+  await token.fill("fixture-outsider");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(alert).toContainText("This account isn't in Frontend Work.");
+  await expect(token).toHaveAttribute("aria-invalid", "true");
+  await axe(page);
+  for (const [error, text] of [["rate_limited", "Too many attempts."], ["plane_unreachable", "Couldn't reach Plane."]]) {
+    await page.route("/auth/login", (route) => route.fulfill({ status: error === "rate_limited" ? 429 : 502, json: { error } }));
+    await token.fill("x");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(alert).toContainText(text);
+    await expect(token).toHaveAttribute("aria-invalid", "false");
+    await page.unroute("/auth/login");
+    await page.reload();
+  }
+  await page.getByText("Where do I get a token?").click();
+  await expect(page.getByText("Profile settings")).toBeVisible();
+});
+
+test("Removed notice shows on /login?reason=removed only", async ({ page }) => {
+  await page.goto("/login?reason=removed");
+  await expect(page.locator(".banner.warn")).toHaveText(/no longer in Frontend Work/);
+  await expect(page.locator(".banner.warn")).toHaveAttribute("role", "status");
+  await axe(page);
+  await page.goto("/login");
+  await expect(page.locator(".banner.warn")).toHaveCount(0);
+});
+
+test("Orbit animation stops under reduced motion and runs otherwise", async ({ browser, baseURL }) => {
+  for (const reducedMotion of ["reduce", "no-preference"] as const) {
+    const context = await browser.newContext({ baseURL, reducedMotion });
+    const page = await context.newPage();
+    await page.goto("/login");
+    for (const sel of [".orbits .ring", ".orbits .upright"]) {
+      const name = await page.locator(sel).first().evaluate((el) => getComputedStyle(el).animationName);
+      expect(name === "none").toBe(reducedMotion === "reduce");
+    }
+    await context.close();
+  }
 });
 
 test("Agents screen", async ({ page }) => {

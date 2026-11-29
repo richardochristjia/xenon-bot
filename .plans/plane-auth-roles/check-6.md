@@ -1,0 +1,5 @@
+- Plan says e2e runs against the shared dev port; a user-owned dev server (PID 25187, :4600, old code) blocks it (Next dev lock). Ran the suite and `tests/ac-server.test.ts` with a temporary, reverted override: port 4601 config copy, `distDir` `.next-e2e`. Nothing shipped changes.
+- Plan says the viewer can set the fixture scenario; `viewerBlock` returns 403 for `/api/fixture/state` (src/server/auth.ts:26), so e2e logs in as owner, sets the scenario, then signs in as viewer.
+- Phase 3 test "viewer terminal is read-only" reused a viewer cookie that the preceding logout test had deleted (tests/ac-server.test.ts:74, 401). Fixed the test to log in again; server code was right.
+- e2e/app.spec.ts:34 expected "Sign in to xenon"; now the level-2 "Sign in" heading. The ticket page has two h1 (ref and title), so the viewer walkthrough names the ref.
+- README still lists `allowedPlaneUserIds` (README.md:43) and says login takes the owner's token (README.md:21); both rewritten.
