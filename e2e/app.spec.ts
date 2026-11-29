@@ -141,6 +141,7 @@ test("Login page hydrates without a mismatch warning", async ({ page }) => {
   const texts: string[] = [];
   page.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") texts.push(m.text()); });
   await page.goto("/login", { waitUntil: "networkidle" });
+  // Narrow on purpose: the dev-only font error on /login is out of scope here.
   expect(texts.filter((t) => /didn't match|hydration-mismatch/.test(t))).toEqual([]);
 });
 
