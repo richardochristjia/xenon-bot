@@ -2,8 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
-import { Avatar } from "./Avatar";
-import { Kbd } from "./ui";
+import { AtomO, Kbd } from "./ui";
 import { homeAttention } from "@/lib/home";
 import { ago, liveSession, ticketHref, useViewer, useXenon, waitingCount, XenonProvider } from "@/lib/store";
 
@@ -31,7 +30,7 @@ function Rail() {
   const next = { dark: "light", light: "system", system: "dark" } as const;
   return (
     <nav className="rail" aria-label="Main">
-      <div className="logo" title="xenon"><Avatar agent="xe" status="static" size={40} /></div>
+      <div className="logo" title="xenon" aria-label="Xenon"><AtomO size={40} /></div>
       {items.filter((i) => !(viewer && i.id === "settings")).map((i) => (
         <Link key={i.id} href={i.href} className="railitem" aria-current={i.on ? "page" : undefined}>
           <Icon d={ICONS[i.id]} />{i.label}

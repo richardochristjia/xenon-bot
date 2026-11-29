@@ -79,3 +79,15 @@ export function StatusChip({ s }: { s?: Pick<Session, "status" | "currentTool"> 
 
 export const Kbd = ({ children }: { children: string }) => <kbd>{children}</kbd>;
 export const PRIORITY_LABEL: Record<Priority, string> = { urgent: "Urgent", high: "High", medium: "Medium", low: "Low", none: "No priority" };
+
+/** Logo D: the atom-o icon (same drawing as src/app/icon.svg). */
+export function AtomO({ size = 40 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" role="img" aria-label="Xenon">
+      <title>xenon</title>
+      <rect width="32" height="32" rx="7" fill="#0F1B33" />
+      <circle cx="16" cy="16" r="7" fill="none" stroke="#60A5FA" strokeWidth="3" />
+      <circle cx="21" cy="11" r="2.5" fill="#F5A524" />
+    </svg>
+  );
+}
