@@ -392,3 +392,10 @@ Add:
 
 ## Divergence: simplify pass
 `Auth.lookup` now returns `userId` (no non-null assertion); `AtomO` comment and the duplicate `aria-label` on the sidebar logo removed. No behaviour change.
+
+## Spec check (gap-analysis, unattended run)
+- AC1-9 and AC11-14 met with test evidence (`tests/core.test.ts`, `tests/ac-server.test.ts`, `tests/sessions.test.ts`, `tests/sync.test.ts`, `e2e/app.spec.ts`). `.agents/RECORD.md` holds exactly the plan's two amended and four added entries and matches the code; the removed-member 401 `reason` field is an implementation detail, not Record material.
+- AC10 stays open: canvas 09 is not in the repo or plan folder (`docs/design/HANDOFF.md` only lists login screens as out of scope), so the pixel match cannot be compared. Layout, stacking, no horizontal scroll and axe are covered by e2e.
+- Manual checks (real Plane and a teammate) stay unchecked.
+- `docs/design/HANDOFF.md:565` still lists "Login screens (it runs locally for a single user)" as out of scope. It is a design handoff, not the Record, so it was left as is; the user may want to amend it.
+- `npm test` ran green except `tests/ac-server.test.ts`, which cannot boot while the user's dev server holds the Next lock; it passed (5/5) under a temporary `distDir: ".next-e2e"` override, reverted and the build dir removed.
