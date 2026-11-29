@@ -24,3 +24,12 @@ outcome: gap-analysis 3 plan-folder gaps fixed (risks.md entry, 2 divergence not
 ## Verify
 status: done
 outcome: tsc clean; unit 94 pass/4 skip, only known 2 failures; no lint tooling beyond tsc; e2e could not check in-repo (port 4600 held by real non-fixture server.ts from this checkout, dev lock blocks second server, repo copy ruled out by disk); earlier scratch-copy e2e 36/36
+## Deliver
+status: done
+outcome: PR https://github.com/richardochristjia/xenon-bot/pull/9 opened into main; bf31913 docs(plan); no merge needed
+## Browser walkthrough
+status: skipped
+outcome: no fixture at .harness/ - run make-fixture in this repo
+## CI status
+status: done
+outcome: no CI configured (no .github/workflows; gh reports no checks)
