@@ -15,12 +15,12 @@
 - [x] Unit tests in `tests/core.test.ts`: owner, viewer, unknown, before first Sync, removed member, legacy row
 
 ## Phase 3: Server enforcement
-- [ ] Viewer gate in `server.ts`, after `auth.gate` and before the origin check and the fixture branch: 403 on non-GET except `/auth/logout`
-- [ ] Owner-only routes for viewers: `/settings` gives 302 `/`; `/api/settings`, `/api/audit` and `/api/checks` give 403
-- [ ] `/api/state` returns `role` (fixture too)
-- [ ] `attachTerminal(..., readOnly)` and `fixtureTerminal(..., readOnly)` drop input and resize for viewers
-- [ ] Confirm no GET route in `api.handle`, `tickets.handle` or `sessions.handle` changes state
-- [ ] Tests: viewer 403s, logout 200, owner-only routes (`tests/ac-server.test.ts`). Read-only terminal (`tests/sessions.test.ts`)
+- [x] Viewer gate in `server.ts`, after `auth.gate` and before the origin check and the fixture branch: 403 on non-GET except `/auth/logout`
+- [x] Owner-only routes for viewers: `/settings` gives 302 `/`; `/api/settings`, `/api/audit` and `/api/checks` give 403
+- [x] `/api/state` returns `role` (fixture too)
+- [x] `attachTerminal(..., readOnly)` and `fixtureTerminal(..., readOnly)` drop input and resize for viewers
+- [x] Confirm no GET route in `api.handle`, `tickets.handle` or `sessions.handle` changes state
+- [x] Tests: viewer 403s, logout 200, owner-only routes (`tests/ac-server.test.ts`). Read-only terminal (`tests/sessions.test.ts`)
 
 ## Phase 4: The UI follows the role
 - [ ] `XState.role`. `useMarkTicketSeen` does nothing for viewers

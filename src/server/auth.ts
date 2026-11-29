@@ -21,6 +21,13 @@ const cookieId = (req: IncomingMessage) => /(?:^|;\s*)xenon_session=([^;]+)/.exe
 
 export type Role = "owner" | "viewer";
 
+/** What a viewer may not do: 403 on any change, 302 home from the Settings page; null lets the request through. */
+export function viewerBlock(method: string, path: string): 302 | 403 | null {
+  if (path === "/settings") return 302;
+  if (path === "/api/settings" || path === "/api/audit" || path === "/api/checks" || path === "/api/fixture/state") return 403;
+  return ["GET", "HEAD", "OPTIONS"].includes(method) || path === "/auth/logout" ? null : 403;
+}
+
 export class Auth {
   private fails = new Map<string, number[]>();
   constructor(private db: DB, private cfg: Config, private secret: string, private members: () => string[] = () => [], private fixture = false) {}

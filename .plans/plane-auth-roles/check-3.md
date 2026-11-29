@@ -1,0 +1,4 @@
+- Plan holds for Phase 3. Read `server.ts` (request order, upgrade), `src/server/{api,tickets,sessions,fixture}.ts` and `tests/{ac-server,sessions}.test.ts`.
+- GET audit: `api.handle`, `tickets.handle` (`get()` only reads), `sessions.handle` (POST only) and `/api/plane-check` change no state. One exception: fixture-only `GET /api/fixture/state?id=` switches the scenario (`server.ts:96`); the viewer gate also refuses it. No task added, it rides on the gate task.
+- `/api/checks` is a POST in `api.handle` (`api.ts:96`), so the generic non-GET rule already gives viewers 403; the owner-only path list still names it as the plan says.
+- Plan puts the gate inline in `server.ts`, which cannot run here (dev server holds the Next lock). Put the decision in a pure `viewerBlock(method, path)` in `src/server/auth.ts` so `tests/core.test.ts` covers it without booting Next; `server.ts` only applies the result. Task wording unchanged.

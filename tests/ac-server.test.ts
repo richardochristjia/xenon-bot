@@ -16,7 +16,7 @@ it("AC19: non-loopback bind without an owner exits non-zero naming the missing c
 });
 
 describe("real server in fixture mode", () => {
-  let proc: ChildProcess, base = "", cookie = "";
+  let proc: ChildProcess, base = "", cookie = "", viewer = "";
   beforeAll(async () => {
     const port = await new Promise<number>((r) => { const s = createServer().listen(0, "127.0.0.1", () => { const p = (s.address() as any).port; s.close(() => r(p)); }); });
     base = `127.0.0.1:${port}`;
@@ -30,6 +30,8 @@ describe("real server in fixture mode", () => {
     });
     const r = await fetch(`http://${base}/auth/login`, { method: "POST", headers: { origin: `http://${base}`, "content-type": "application/json" }, body: '{"token":"fixture"}' });
     cookie = r.headers.get("set-cookie")!.split(";")[0];
+    const v = await fetch(`http://${base}/auth/login`, { method: "POST", headers: { origin: `http://${base}`, "content-type": "application/json" }, body: '{"token":"fixture-viewer"}' });
+    viewer = v.headers.get("set-cookie")!.split(";")[0];
   }, 90_000);
   afterAll(() => { try { process.kill(-proc.pid!); } catch { /* already gone */ } });
 
@@ -55,5 +57,30 @@ describe("real server in fixture mode", () => {
     expect((await fetch(`http://${base}/api/sync`, { method: "POST", headers: { cookie, origin: evil } })).status).toBe(403);
     expect((await fetch(`http://${base}/auth/login`, { method: "POST", headers: { origin: evil }, body: '{"token":"fixture"}' })).status).toBe(403);
     expect((await fetch(`http://${base}/api/state`, { headers: { cookie, origin: evil } })).status).toBe(200);
+  });
+
+  it("viewers get 403 on changes, 200 on logout, and cannot reach owner-only routes (AC3, AC4)", async () => {
+    const call = (path: string, method: string, c = viewer) => fetch(`http://${base}${path}`, { method, headers: { cookie: c, origin: `http://${base}` }, redirect: "manual" });
+    expect((await (await call("/api/state", "GET")).json()).role).toBe("viewer");
+    expect((await (await call("/api/state", "GET", cookie)).json()).role).toBe("owner");
+    for (const [m, p] of [["POST", "/api/sync"], ["POST", "/api/tickets/X-1/draft"], ["PUT", "/api/tickets/X-1/prompt"], ["PUT", "/api/settings"], ["POST", "/api/checks"]]) expect((await call(p, m)).status).toBe(403);
+    for (const p of ["/api/settings", "/api/audit"]) expect((await call(p, "GET")).status).toBe(403);
+    const page = await call("/settings", "GET");
+    expect([page.status, page.headers.get("location")]).toEqual([302, "/"]);
+    expect((await call("/api/audit", "GET", cookie)).status).toBe(200);
+    expect((await call("/auth/logout", "POST")).status).toBe(200);
+  });
+
+  it("a viewer terminal is read-only (AC5)", async () => {
+    const ws = new WebSocket(`ws://${base}/ws/terminal/x`, { headers: { cookie: viewer } });
+    const got: string[] = [];
+    ws.on("message", (m) => got.push(String(m)));
+    await new Promise((r) => ws.on("open", r));
+    await new Promise((r) => setTimeout(r, 300));
+    ws.send("zzkey");
+    await new Promise((r) => setTimeout(r, 300));
+    ws.close();
+    expect(got.length).toBeGreaterThan(0);
+    expect(got.join("")).not.toContain("zzkey");
   });
 });
