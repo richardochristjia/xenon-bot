@@ -5,7 +5,7 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { Avatar } from "./Avatar";
 import { Kbd } from "./ui";
 import { homeAttention } from "@/lib/home";
-import { ago, liveSession, ticketHref, useXenon, waitingCount, XenonProvider } from "@/lib/store";
+import { ago, liveSession, ticketHref, useViewer, useXenon, waitingCount, XenonProvider } from "@/lib/store";
 
 const ICONS: Record<string, string> = {
   agents: "M12 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM9 9.5v.5M15 9.5v.5M6 20c1.5-2.5 3.5-3.5 6-3.5s4.5 1 6 3.5",
@@ -19,7 +19,7 @@ const Icon = ({ d, size = 18 }: { d: string; size?: number }) => (
 );
 
 function Rail() {
-  const path = usePathname(), { state, theme, setTheme } = useXenon();
+  const path = usePathname(), { state, theme, setTheme } = useXenon(), viewer = useViewer();
   const n = path === "/" ? homeAttention(state).waiting.size : waitingCount(state);
   const items = [
     { id: "agents", label: "Agents", href: "/", on: path === "/" },
@@ -32,13 +32,14 @@ function Rail() {
   return (
     <nav className="rail" aria-label="Main">
       <div className="logo" title="xenon"><Avatar agent="xe" status="static" size={40} /></div>
-      {items.map((i) => (
+      {items.filter((i) => !(viewer && i.id === "settings")).map((i) => (
         <Link key={i.id} href={i.href} className="railitem" aria-current={i.on ? "page" : undefined}>
           <Icon d={ICONS[i.id]} />{i.label}
           {i.id === "agents" && n > 0 && <span className="badge" aria-label={`${n} waiting`}>{n}</span>}
         </Link>
       ))}
       <div style={{ flex: 1 }} />
+      {viewer && <span className="railitem viewer-badge">Viewer</span>}
       <button type="button" className="railitem themebtn" onClick={() => setTheme(next[theme])} aria-label={`Theme: ${theme}. Switch to ${next[theme]}`}>
         {theme === "dark" ? "Dark" : theme === "light" ? "Light" : "Auto"}
       </button>
@@ -64,16 +65,16 @@ export function CapacityMeter() {
 }
 
 export function SyncButton() {
-  const { state, syncing: requested, error, sync } = useXenon();
+  const { state, syncing: requested, error, sync } = useXenon(), viewer = useViewer();
   const syncing = requested || !!state.syncing;
   const failed = error || ["network", "auth", "error"].includes(state.banner?.kind ?? "");
   const when = state.lastSync ? `Synced ${ago(state.lastSync)} ago` : "Never synced";
   return (
     <>
       <span className={`sync-when muted${failed ? " err" : ""}`}>{failed ? `Sync failed · ${state.lastSync ? ago(state.lastSync) + " stale" : "no data"}` : when}</span>
-      <button type="button" className="btn" onClick={() => void sync()} disabled={syncing} aria-busy={syncing}>
+      {!viewer && <button type="button" className="btn" onClick={() => void sync()} disabled={syncing} aria-busy={syncing}>
         {syncing ? <><span className="spinner" aria-hidden="true" />Syncing</> : <>Sync <Kbd>S</Kbd></>}
-      </button>
+      </button>}
     </>
   );
 }
@@ -96,7 +97,7 @@ export function PlaneCheckPill() {
 }
 
 export function Bell() {
-  const { state, refresh, post } = useXenon(), [open, setOpen] = useState(false), box = useRef<HTMLSpanElement>(null);
+  const { state, refresh, post } = useXenon(), viewer = useViewer(), [open, setOpen] = useState(false), box = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     if (!open) return;
     const k = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
@@ -104,6 +105,7 @@ export function Bell() {
     addEventListener("keydown", k); addEventListener("mousedown", c);
     return () => { removeEventListener("keydown", k); removeEventListener("mousedown", c); };
   }, [open]);
+  const Row = viewer ? "div" : "button"; // viewers can't mark read, so the rows are plain text
   const read = async (id: number) => { await fetch(`/api/notifications/${id}/read`, { method: "POST" }); void refresh(); };
   return (
     <span className="pop-wrap bell-wrap" ref={box}>
@@ -114,14 +116,14 @@ export function Bell() {
       {open && (
         <div className="popover wide right" role="dialog" aria-label="Notifications">
           <div className="pophead"><b>Notifications</b>
-            <button type="button" className="link" disabled={!state.unread} onClick={() => void post("/api/notifications/read-all")}>Mark all read</button></div>
+            {!viewer && <button type="button" className="link" disabled={!state.unread} onClick={() => void post("/api/notifications/read-all")}>Mark all read</button>}</div>
           {state.notifications.length === 0 && <p className="muted pad">Nothing yet.</p>}
           {state.notifications.map((n) => (
-            <button type="button" key={n.id} className={`note${n.read ? "" : " unread"}`} onClick={() => void read(n.id)}>
+            <Row type={viewer ? undefined : "button"} key={n.id} className={`note${n.read ? "" : " unread"}`} onClick={viewer ? undefined : () => void read(n.id)}>
               <i className={n.kind === "waiting" ? "diamond amber" : `dot ${n.kind === "error" || n.kind === "writeback_failed" ? "red" : n.kind === "success" ? "green" : ""}`} />
               <span><b>{n.message ?? n.title}</b>{n.body && <span className="muted"> {n.body}</span>}</span>
               <span className="muted mono">{ago(n.at ?? n.createdAt)}</span>
-            </button>
+            </Row>
           ))}
         </div>
       )}
@@ -131,16 +133,16 @@ export function Bell() {
 
 /** S3 progress line and S4/S8 banners under the header; stale data stays on screen. */
 function StateBanner() {
-  const { state, error, syncing, sync, toast } = useXenon(), kind = error ? "state_network" : state.banner?.kind;
+  const { state, error, syncing, sync, toast } = useXenon(), viewer = useViewer(), kind = error ? "state_network" : state.banner?.kind;
   useEffect(() => { if (kind === "writeback_failed") toast("Couldn't post to Plane. The session keeps running.", "error"); }, [kind, toast]);
   const stale = state.lastSync ? `Showing data from ${ago(state.lastSync)} ago.` : "";
   return (
     <>
       {(syncing || state.syncing) && <div className="progress" role="status"><span className="spinner" aria-hidden="true" />Pulling from Plane…<i /></div>}
       {kind === "state_network" && <div className="banner bad" role="alert"><b>Couldn&apos;t load Xenon state</b> {stale}</div>}
-      {kind === "error" && <div className="banner bad" role="alert"><b>Plane sync failed</b> {stale}<span style={{ flex: 1 }} /><button type="button" className="btn small" onClick={() => void sync()}>Retry</button></div>}
-      {kind === "network" && <div className="banner bad" role="alert"><b>Couldn&apos;t reach Plane</b> {stale}<span style={{ flex: 1 }} /><button type="button" className="btn small" onClick={() => void sync()}>Retry</button></div>}
-      {kind === "auth" && <div className="banner bad" role="alert"><b>Plane rejected the token (401)</b> Sign in again to keep syncing. {stale}<span style={{ flex: 1 }} /><Link className="btn small" href="/settings">Reconnect</Link></div>}
+      {kind === "error" && <div className="banner bad" role="alert"><b>Plane sync failed</b> {stale}<span style={{ flex: 1 }} />{!viewer && <button type="button" className="btn small" onClick={() => void sync()}>Retry</button>}</div>}
+      {kind === "network" && <div className="banner bad" role="alert"><b>Couldn&apos;t reach Plane</b> {stale}<span style={{ flex: 1 }} />{!viewer && <button type="button" className="btn small" onClick={() => void sync()}>Retry</button>}</div>}
+      {kind === "auth" && <div className="banner bad" role="alert"><b>Plane rejected the token (401)</b> Sign in again to keep syncing. {stale}<span style={{ flex: 1 }} />{!viewer && <Link className="btn small" href="/settings">Reconnect</Link>}</div>}
       {kind === "writeback_failed" && <div className="banner bad" role="alert"><b>Plane write-back failed</b> The session keeps running. Retry it from the session&apos;s Plane log.</div>}
     </>
   );
@@ -154,7 +156,7 @@ const SHORTCUTS: [string, string][] = [
 
 /** Global shortcuts (HANDOFF §9). Outside the terminal and inputs only, except cmd+1-5 which always switch session. */
 function Shortcuts() {
-  const router = useRouter(), path = usePathname(), { state, sync } = useXenon(), [help, setHelp] = useState(false);
+  const router = useRouter(), path = usePathname(), { state, sync } = useXenon(), viewer = useViewer(), [help, setHelp] = useState(false);
   useEffect(() => {
     const open = () => setHelp(true);
     window.addEventListener("xenon:help", open);
@@ -172,7 +174,7 @@ function Shortcuts() {
       if (e.key === "Escape") { setHelp(false); return; }
       if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).closest?.("input,textarea,select,.xterm,[contenteditable]")) return;
       if (e.key === "?") setHelp((h) => !h);
-      else if (path !== "/" && e.key.toLowerCase() === "s") void sync();
+      else if (path !== "/" && !viewer && e.key.toLowerCase() === "s") void sync();
       else if (path !== "/" && e.key === "n") {
         const w = state.tickets.filter((t) => t.waitingOnYou), at = w.findIndex((t) => path.endsWith(`/${t.ref}`));
         const next = w[(at + 1) % (w.length || 1)];
@@ -181,7 +183,7 @@ function Shortcuts() {
     };
     addEventListener("keydown", k, true);
     return () => removeEventListener("keydown", k, true);
-  }, [state, path, router, sync]);
+  }, [state, path, router, sync, viewer]);
   if (!help) return null;
   return (
     <div className="scrim" onClick={() => setHelp(false)}>

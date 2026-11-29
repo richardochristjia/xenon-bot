@@ -13,8 +13,8 @@ const milestoneIcons: Record<keyof typeof MILESTONE, HomeIconName> = {
   shipping: "rocket", pr_open: "pull", done: "check", failed: "alert",
 };
 
-export function HomeFeed({ state, requests, syncing, sync, draft }: {
-  state: XState; requests: HomeRequest[]; syncing: boolean; sync(): Promise<void>; draft(ref: string): Promise<void>;
+export function HomeFeed({ state, requests, syncing, sync, draft, viewer }: {
+  state: XState; requests: HomeRequest[]; syncing: boolean; sync(): Promise<void>; draft(ref: string): Promise<void>; viewer: boolean;
 }) {
   const [filter, setFilter] = useState<(typeof filters)[number][0]>("All");
   const [drafting, setDrafting] = useState<ReadonlySet<string>>(new Set());
@@ -44,8 +44,8 @@ export function HomeFeed({ state, requests, syncing, sync, draft }: {
     {tickets.some((t) => !t.createdAt) && <p className="home-date-notice muted"><HomeIcon name="clock" /> Some creation dates are unavailable. If needed, upgrade Plane CLI, then sync again.</p>}
     {!rows.length ? <div className="home-empty muted">
       {!tickets.length ? syncing ? "Pulling open tickets from Plane…" : state.lastSync ? "Frontend Work is all clear." : <>
-        <span>Sync Frontend Work to pull open tickets.</span>
-        <button type="button" className="btn" onClick={() => void sync()}>Sync now</button>
+        <span>{viewer ? "No tickets yet. The owner syncs Frontend Work." : "Sync Frontend Work to pull open tickets."}</span>
+        {!viewer && <button type="button" className="btn" onClick={() => void sync()}>Sync now</button>}
       </> : "No tickets match this filter."}
     </div> : <ul className="home-ticket-list">
       {rows.map((ticket) => {
@@ -71,7 +71,7 @@ export function HomeFeed({ state, requests, syncing, sync, draft }: {
           <div className="home-ticket-footer">
             <span className={`home-state ${waiting ? "waiting" : MILESTONE[milestone].tone}`}><HomeIcon name={waiting ? "diamond" : milestoneIcons[milestone]} />{milestoneLabel}</span>
             {owner && <span className="home-owner"><span aria-hidden="true"><Avatar agent={owner} size={22} /></span>{AGENTS[owner].name}</span>}
-            {milestone === "new" ? <button type="button" className="btn" disabled={!!state.connections.planeBlocked || drafting.has(ref)}
+            {milestone === "new" && !viewer ? <button type="button" className="btn" disabled={!!state.connections.planeBlocked || drafting.has(ref)}
               onClick={() => void startDraft(ref)}><HomeIcon name="pencil" />{drafting.has(ref) ? "Starting…" : "Draft prompt"}</button> :
               <HomeActionLink action={{ href: toSession ? `/sessions/${encodeURIComponent(ref)}` : detail, label: needs ? "Open" : "View" }} />}
           </div>

@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/Shell";
 import { Terminal } from "@/components/Terminal";
 import { Timeline } from "@/components/parts";
 import { Kbd, MilestoneLabel, ProjectBadge, projectOf, StatusChip } from "@/components/ui";
-import { ago, agentOf, json, LIVE, newestPerTicket, ticketOf, useMarkTicketSeen, useXenon, type Session, type Ticket } from "@/lib/store";
+import { ago, agentOf, json, LIVE, newestPerTicket, ticketOf, useMarkTicketSeen, useViewer, useXenon, type Session, type Ticket } from "@/lib/store";
 
 interface Detail { session: { id: string; worktree?: string }; pr: Ticket["pr"]; wrongBase: boolean; review: Ticket["review"]; writebacks: { id: number; kind: string; payload: string; ok: number; error?: string; at: string }[] }
 const RELAUNCHABLE = ["failed", "interrupted"];
@@ -19,6 +19,7 @@ export default function SessionPage() {
   const params = useParams<{ ref: string }>();
   const { state, post, refresh, toast } = useXenon();
   const [active, setActive] = useState(params.ref), [split, setSplit] = useState<string | null>(null);
+  const viewer = useViewer();
   const [d, setD] = useState<Detail | null>(null), [hist, setHist] = useState(false);
   useEffect(() => setActive(params.ref), [params.ref]);
 
@@ -82,8 +83,8 @@ export default function SessionPage() {
           {RELAUNCHABLE.includes(status ?? "") && (
             <div className="banner bad" role="alert">
               <b>{status === "failed" ? "Failed · ended without a PR" : "Interrupted · server restarted"}</b> <span className="mono ellipsis">{cur.lastOutputLine}</span><span style={{ flex: 1 }} />
-              <button type="button" className="btn strong" onClick={() => void post(`/api/sessions/${cur.id}/resume`)}>Resume</button>
-              <button type="button" className="btn" onClick={() => void post(`/api/sessions/${cur.id}/restart`)}>Start over</button>
+              {!viewer && <><button type="button" className="btn strong" onClick={() => void post(`/api/sessions/${cur.id}/resume`)}>Resume</button>
+              <button type="button" className="btn" onClick={() => void post(`/api/sessions/${cur.id}/restart`)}>Start over</button></>}
               <button type="button" className="btn" onClick={() => setHist(!hist)}>Open terminal history</button>
             </div>
           )}
@@ -119,7 +120,7 @@ export default function SessionPage() {
                   <div className="cardrow"><span className={`chip ${pr.state === "merged" ? "ended" : "working"}`}>{pr.state === "merged" ? "Merged" : "Open"}</span><a href={pr.url} target="_blank" rel="noreferrer">#{pr.number} {pr.title}</a></div>
                   <span className="muted mono">→ {pr.target ?? "?"} · Gitea</span>
                   {(d?.wrongBase ?? t.wrongBase) && <div className="callout" role="alert"><b>Wrong base.</b> This PR does not target {proj?.baseBranch ?? "development"}.
-                    <button type="button" className="btn small" onClick={() => void post(`/api/tickets/${t.ref}/retarget`).then((ok) => ok && toast("Retargeted"))}>Retarget</button></div>}
+                    {!viewer && <button type="button" className="btn small" onClick={() => void post(`/api/tickets/${t.ref}/retarget`).then((ok) => ok && toast("Retargeted"))}>Retarget</button>}</div>}
                 </>
               ) : <p className="muted dashed">Pull request appears here once the agent opens one.</p>}
             </section>
@@ -128,7 +129,7 @@ export default function SessionPage() {
               {(d?.writebacks ?? []).map((w) => (
                 <div key={w.id} className={`wb${w.ok ? "" : " bad"}`}>
                   <span aria-hidden="true">{w.ok ? "✓" : "✕"}</span><span className="ellipsis">{summary(w)}{w.ok ? "" : ` failed · ${w.error ?? ""}`}</span>
-                  {w.ok ? <span className="muted mono">{ago(w.at)}</span> : <button type="button" className="btn small" onClick={() => void retry(w.id)}>Retry</button>}
+                  {w.ok || viewer ? <span className="muted mono">{ago(w.at)}</span> : <button type="button" className="btn small" onClick={() => void retry(w.id)}>Retry</button>}
                 </div>
               ))}
             </section>
