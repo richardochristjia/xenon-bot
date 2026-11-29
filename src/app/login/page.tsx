@@ -18,8 +18,13 @@ const RIDERS: { agent: AgentId; ring: number; deg: number; status: AvatarStatus 
   { agent: "ar", ring: 2, deg: 185, status: "idle" }, { agent: "kr", ring: 3, deg: 82, status: "working" },
   { agent: "rn", ring: 4, deg: 150, status: "idle" },
 ];
-// Round to 2 decimals: browsers keep style lengths to 6 significant digits and Node/browser floats can differ in the last digits, so raw values trip hydration.
-const at = (r: number, deg: number) => ({ left: Math.round((r + r * Math.sin((deg * Math.PI) / 180)) * 100) / 100, top: Math.round((r - r * Math.cos((deg * Math.PI) / 180)) * 100) / 100 });
+// Round to 2 decimals: browsers keep style lengths to 6 significant digits (max coordinate 1200 fits), so raw floats read back differently on hydration.
+// Node/browser last-digit float differences may add to it (unconfirmed); rounding absorbs those too.
+const r2 = (v: number) => Math.round(v * 100) / 100;
+const at = (r: number, deg: number) => {
+  const a = (deg * Math.PI) / 180;
+  return { left: r2(r + r * Math.sin(a)), top: r2(r - r * Math.cos(a)) };
+};
 
 function Orbits() {
   return (
