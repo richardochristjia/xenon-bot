@@ -11,7 +11,7 @@ import { homeAttention, homeSlots } from "@/lib/home";
 import { useXenon } from "@/lib/store";
 import "./home.css";
 
-const MIN_SPLIT_CONTENT_HEIGHT = 656; // 400px canvas + 184px frame/footer + up to 72px heading.
+const MIN_SPLIT_CONTENT_HEIGHT = 656; // Reserve 400px for the canvas plus frame, footer and a wrapped heading.
 
 export default function Agents() {
   const { state, post, loaded, error, refresh, sync, syncing: requested } = useXenon();
@@ -40,7 +40,6 @@ export default function Agents() {
   useEffect(() => {
     const element = header.current;
     if (!element) return;
-    // Reserve the canvas minimum plus desktop padding, footer, gaps and a wrapped heading.
     // The header has the same width in both layouts, so stacking cannot feed back into this check.
     const measure = () => setFitsSplit(window.innerHeight - element.getBoundingClientRect().height >= MIN_SPLIT_CONTENT_HEIGHT);
     const observer = new ResizeObserver(measure);
@@ -61,7 +60,7 @@ export default function Agents() {
         return;
       }
       const links = [...requestList.current.querySelectorAll<HTMLAnchorElement>(".home-request-action")];
-      const at = links.indexOf(document.activeElement as HTMLAnchorElement);
+      const at = links.findIndex((link) => link === document.activeElement);
       if (links.length) links[(at + 1) % links.length].focus();
     } });
   const noState = error && !state.tickets.length && !state.sessions.length && !state.lastSync;
