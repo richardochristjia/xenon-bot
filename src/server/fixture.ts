@@ -187,7 +187,7 @@ export function fixtureApi(f: Fixture, method: string, path: string): Res | null
 }
 
 /** Scripted terminal for fixture sessions: prints a few lines, then echoes typed input. */
-export function fixtureTerminal(wss: import("ws").WebSocketServer, req: import("node:http").IncomingMessage, socket: import("node:stream").Duplex, head: Buffer, readOnly = false) {
+export function fixtureTerminal(wss: import("ws").WebSocketServer, req: import("node:http").IncomingMessage, socket: import("node:stream").Duplex, head: Buffer, readOnly: boolean) {
   wss.handleUpgrade(req, socket, head, (ws) => {
     ws.send(FIXTURE_LINES.join("\r\n") + "\r\n> ");
     ws.on("message", (raw) => {

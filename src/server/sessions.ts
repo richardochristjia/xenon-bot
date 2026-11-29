@@ -204,7 +204,7 @@ export class Sessions {
   }
 
   /** `/ws/terminal/:id` after the caller authenticated: replay scrollback, then raw data both ways. */
-  attachTerminal(wss: WebSocketServer, req: IncomingMessage, socket: Duplex, head: Buffer, sid: string, readOnly = false) {
+  attachTerminal(wss: WebSocketServer, req: IncomingMessage, socket: Duplex, head: Buffer, sid: string, readOnly: boolean) {
     const h = this.live.get(sid);
     if (!h) { socket.write("HTTP/1.1 404 Not Found\r\n\r\n"); return socket.destroy(); }
     wss.handleUpgrade(req, socket, head, (ws) => {
