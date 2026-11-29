@@ -1,0 +1,3 @@
+- Frame places header and banners as siblings of `main.home-page` under `.home-shell > .main` (`src/components/Shell.tsx:198,231`); measure the preceding content together with the stage heading, keeping both observed dimensions independent of lock state.
+- Avatar uses a numeric inline size on its wrapper (`src/components/Avatar.tsx:92`); scale that existing wrapper from the same measured cell size and anchor the glow to its container.
+- Captured committed baseline `75d4c7d` from its production fixture on isolated port 14600 before source edits. Screenshots and rendered DOM are local evidence under `taste/before/`.

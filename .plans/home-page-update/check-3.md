@@ -1,0 +1,2 @@
+- Feed currently attaches `NEW` to `seen === false`, not milestone (`src/components/home/HomeFeed.tsx`); preserve that and unseen mutations. Rename filter labels without changing any predicate.
+- Ownership comes from live sessions and Xenon's existing draft milestones; `.avatar` exposes a name by default (`src/components/Avatar.tsx:92`), so hide its duplicate from assistive tech.
