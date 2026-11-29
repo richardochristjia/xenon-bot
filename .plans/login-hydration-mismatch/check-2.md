@@ -1,0 +1,1 @@
+- Plan holds: e2e/app.spec.ts has /login tests at lines ~85-140 that call page.goto("/login") with no login; new test goes after "Removed notice"; test run order follows plan (test first, then fix) to see red then green.
