@@ -41,3 +41,15 @@ outcome: no code gaps; AC10 canvas-09 match unverifiable (canvas not in repo); R
 ## Verify
 status: done
 outcome: lint/tsc clean, 99/99 unit, 35/35 e2e (port 4601 override); fbfca69 fixed stale e2e logo selector
+
+## Deliver
+status: done
+outcome: pull request https://github.com/richardochristjia/xenon-bot/pull/8 (head 0387b5c, base main)
+
+## Browser walkthrough
+status: skipped
+outcome: no fixture at .harness/ — run make-fixture in this repo
+
+## CI status
+status: done
+outcome: no CI configured (no .github/workflows, 0 check-runs)
