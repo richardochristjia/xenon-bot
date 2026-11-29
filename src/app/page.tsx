@@ -8,13 +8,13 @@ import { HomeRequests } from "@/components/home/HomeRequests";
 import { HOME_TAB_STORAGE_KEY, HomeTabs, type HomeTab } from "@/components/home/HomeTabs";
 import { useHomeShortcuts } from "@/components/home/useHomeShortcuts";
 import { homeAttention, homeSlots } from "@/lib/home";
-import { useXenon } from "@/lib/store";
+import { useViewer, useXenon } from "@/lib/store";
 import "./home.css";
 
 const MIN_SPLIT_CONTENT_HEIGHT = 656; // Reserve 400px for the canvas plus frame, footer and a wrapped heading.
 
 export default function Agents() {
-  const { state, post, loaded, error, refresh, sync, syncing: requested } = useXenon();
+  const { state, post, loaded, error, refresh, sync, syncing: requested } = useXenon(), viewer = useViewer();
   const [selected, setSelected] = useState<number | null>(null);
   const requestList = useRef<HTMLUListElement>(null);
   const focusFirstRequest = useRef(false);
@@ -52,7 +52,7 @@ export default function Agents() {
   const peek = slots.find((s) => s.enabled && s.slot === selected);
   const syncing = requested || !!state.syncing;
   useHomeShortcuts({ select: (slot) => { if (slots[slot - 1]?.enabled) setSelected(slot); }, selected: peek?.slot, sessionRef: peek?.session?.ticketRef,
-    syncing, sync, advance: () => {
+    syncing, sync, viewer, advance: () => {
       if (!requestList.current || !requests.length) return;
       if (activeTab !== "needs") {
         focusFirstRequest.current = true;
@@ -73,7 +73,7 @@ export default function Agents() {
             <AgentStage state={state} slots={slots} waiting={waiting} selected={selected} select={(slot) => setSelected((old) => old === slot ? null : slot)} />
             <HomeTabs active={activeTab} activate={activate} counts={{ plane: state.tickets.length, needs: requests.length }} panels={{
               plane: <HomeFeed state={state} requests={requests} syncing={syncing} sync={sync}
-                draft={async (ref) => { await post(`/api/tickets/${encodeURIComponent(ref)}/draft`); }} />,
+                viewer={viewer} draft={async (ref) => { await post(`/api/tickets/${encodeURIComponent(ref)}/draft`); }} />,
               needs: <HomeRequests requests={requests} projects={state.projects.map((p) => p.planeLabel)} listRef={requestList}
                 full={state.capacity.running >= state.capacity.max} />,
             }} />

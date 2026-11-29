@@ -6,12 +6,12 @@ import { Avatar, AGENTS } from "@/components/Avatar";
 import { PageHeader } from "@/components/Shell";
 import { Kbd, MILESTONE, MilestoneLabel, PriorityBars, ProjectBadge, ProjectDot, projectOf, StatusChip, toneOf, Track } from "@/components/ui";
 import type { Milestone } from "@/lib/domain";
-import { ago, AGENT_BY_SLOT, useXenon, type Ticket } from "@/lib/store";
+import { ago, AGENT_BY_SLOT, useViewer, useXenon, type Ticket } from "@/lib/store";
 
 const href = (t: Ticket) => (t.milestone === "prompt_ready" || t.milestone === "needs_info" || !t.sessionId ? `/tickets/${t.ref}` : `/sessions/${t.ref}`);
 
 export default function Queue() {
-  const { state, sync, loaded } = useXenon(), router = useRouter();
+  const { state, sync, loaded } = useXenon(), viewer = useViewer(), router = useRouter();
   const [waitOnly, setWaitOnly] = useState(false), [projects, setProjects] = useState<string[]>([]);
   const [ms, setMs] = useState<"all" | Milestone>("all"), [q, setQ] = useState(""), [sel, setSel] = useState<string | null>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -85,7 +85,7 @@ export default function Queue() {
             <section className="empty">
               <Avatar agent="xe" status="idle" size={96} />
               <h2>{state.lastSync ? "Frontend Work is all clear" : "Your crew is ready"}</h2>
-              <button type="button" className="btn" onClick={() => void sync()}>{state.lastSync ? "Sync again" : "Sync now"} <Kbd>S</Kbd></button>
+              {!viewer && <button type="button" className="btn" onClick={() => void sync()}>{state.lastSync ? "Sync again" : "Sync now"} <Kbd>S</Kbd></button>}
             </section>
           )}
           {groups.filter((g) => g.items.length).map((g) => (

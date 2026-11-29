@@ -2,8 +2,8 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
-export function useHomeShortcuts({ select, advance, selected, sessionRef, sync, syncing }: {
-  select(slot: number): void; advance(): void; selected?: number; sessionRef?: string; sync(): Promise<void>; syncing: boolean;
+export function useHomeShortcuts({ select, advance, selected, sessionRef, sync, syncing, viewer }: {
+  select(slot: number): void; advance(): void; selected?: number; sessionRef?: string; sync(): Promise<void>; syncing: boolean; viewer: boolean;
 }) {
   const router = useRouter();
   useEffect(() => {
@@ -23,9 +23,9 @@ export function useHomeShortcuts({ select, advance, selected, sessionRef, sync, 
         e.preventDefault();
         router.push(`/sessions/${encodeURIComponent(sessionRef)}`);
       } else if (e.key === "n") advance();
-      else if (e.key.toLowerCase() === "s" && !syncing) void sync();
+      else if (e.key.toLowerCase() === "s" && !syncing && !viewer) void sync();
     };
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
-  }, [select, advance, selected, sessionRef, sync, syncing, router]);
+  }, [select, advance, selected, sessionRef, sync, syncing, viewer, router]);
 }

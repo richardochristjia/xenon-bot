@@ -23,10 +23,12 @@
 - [x] Tests: viewer 403s, logout 200, owner-only routes (`tests/ac-server.test.ts`). Read-only terminal (`tests/sessions.test.ts`)
 
 ## Phase 4: The UI follows the role
-- [ ] `XState.role`. `useMarkTicketSeen` does nothing for viewers
-- [ ] Shell: hide Sync, the Settings link and mark-read for viewers. Add a Viewer badge
-- [ ] Home: hide Sync now (`HomeFeed.tsx:48`) and Draft (`page.tsx:76`). Skip the `s` shortcut and the action-triggering Enter for viewers
-- [ ] Ticket, session and queue pages: hide prompt edit, Draft, Redraft, Skip, Comment, Approve, Resume, Start over, retarget and retry for viewers
+- [x] `XState.role`. `useMarkTicketSeen` does nothing for viewers
+- [x] Shell: hide Sync (button, `S` shortcut, banner Retry), the Settings link and Reconnect, and mark-read (note rows, Mark all read) for viewers. Add a Viewer badge
+- [x] Home: hide Sync now (`HomeFeed.tsx:48`) and Draft (`page.tsx:76`). Skip the `s` shortcut and the action-triggering Enter for viewers
+- [x] Ticket page: hide Draft, Redraft, Skip, Comment, Approve and Reset; editor read-only; no autosave; keyboard handler skips actions for viewers
+- [x] Session page: hide Resume, Start over, Retarget and writeback Retry for viewers
+- [x] Queue page: hide Sync now / Sync again for viewers
 
 ## Phase 5: Login page redesign + logo D
 - [ ] Rebuild `src/app/login/page.tsx` + `globals.css` as two panels from canvas 09, stacking at phone width

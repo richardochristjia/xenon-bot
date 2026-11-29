@@ -26,7 +26,7 @@ export interface XState {
   tickets: Ticket[]; sessions: Session[]; projects: Project[];
   connections: { planeCheck?: PlaneCheck | null; planeBlocked?: string | null; gitea?: boolean; claude?: boolean };
   notifications: Note[]; unread: number; capacity: { running: number; queued: number; max: number }; lastSync: string | null;
-  banner?: { kind: string } | null; syncing?: boolean; me?: string;
+  banner?: { kind: string } | null; syncing?: boolean; me?: string; role?: "owner" | "viewer";
 }
 export interface Toast { id: number; text: string; kind: "error" | "info" }
 export type Theme = "dark" | "light" | "system";
@@ -56,14 +56,17 @@ interface Ctx {
 const C = createContext<Ctx | null>(null);
 export const useXenon = () => { const c = useContext(C); if (!c) throw new Error("no provider"); return c; };
 
+/** Viewers read only: the server answers 403 to every write, so the UI hides the controls. */
+export const useViewer = () => useXenon().state.role === "viewer";
+
 /** Mounted detail only; neither link prefetch nor API reads mark a ticket seen. */
 export function useMarkTicketSeen(ref?: string) {
-  const { refresh } = useXenon();
+  const { refresh } = useXenon(), viewer = useViewer();
   useEffect(() => {
-    if (!ref) return;
+    if (!ref || viewer) return;
     void fetch(`/api/tickets/${encodeURIComponent(ref)}/seen`, { method: "POST" })
       .then((r) => { if (r.ok) void refresh(); }).catch(() => {});
-  }, [ref, refresh]);
+  }, [ref, refresh, viewer]);
 }
 
 const store = (fn: () => void) => { try { fn(); } catch { /* storage blocked */ } };

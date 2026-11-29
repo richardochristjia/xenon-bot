@@ -7,7 +7,7 @@ import { AGENTS, SLOT_AGENTS } from "@/components/Avatar";
 import { PageHeader } from "@/components/Shell";
 import { Skeleton, Timeline, plain } from "@/components/parts";
 import { Kbd, MILESTONE, MilestoneLabel, PriorityBars, PRIORITY_LABEL, ProjectBadge, projectOf, toneOf } from "@/components/ui";
-import { ago, json, liveSession, ticketOf, useMarkTicketSeen, useXenon } from "@/lib/store";
+import { ago, json, liveSession, ticketOf, useMarkTicketSeen, useViewer, useXenon } from "@/lib/store";
 
 interface Detail {
   ticket: { title: string; state?: string; priority: string; labels: string; assignees: string; body_html?: string; url?: string; updated_at?: string };
@@ -20,6 +20,7 @@ export default function TicketPage() {
   const { ref } = useParams<{ ref: string }>(), router = useRouter();
   const { state, post, toast, loaded, refresh } = useXenon();
   useMarkTicketSeen(ref);
+  const viewer = useViewer();
   const t = ticketOf(state, ref);
   const [d, setD] = useState<Detail | null>(null), [missing, setMissing] = useState(false);
   const [text, setText] = useState(""), [orig, setOrig] = useState(""), [saved, setSaved] = useState<number | null>(null), [open, setOpen] = useState(true);
@@ -45,7 +46,7 @@ export default function TicketPage() {
   const isNeeds = ms === "needs_info", isGate = ms === "prompt_ready", drafting = ms === "drafting";
   // autosave the prompt 800 ms after the last keystroke (Gate 1 only)
   useEffect(() => {
-    if (!isGate || text === orig && saved === null) return;
+    if (viewer || !isGate || text === orig && saved === null) return;
     const h = setTimeout(async () => {
       const r = await fetch(`/api/tickets/${ref}/prompt`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }) }).catch(() => null);
       if (r?.ok) setSaved(Date.now()); else toast("Autosave failed", "error");
@@ -69,6 +70,7 @@ export default function TicketPage() {
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       const typing = (e.target as HTMLElement).closest?.("textarea,input,select");
+      if (viewer) { if (e.key === "e" && !typing && !e.metaKey && !e.ctrlKey && !e.altKey && d?.ticket.url) window.open(d.ticket.url, "_blank", "noreferrer"); else if (e.key === "Escape") router.push("/queue"); return; }
       if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && (isGate || isNeeds)) { e.preventDefault(); void primary(); return; }
       if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === "a" && isGate) void approve();
@@ -96,7 +98,7 @@ export default function TicketPage() {
   return (
     <>
       <PageHeader title={ref} sub="Queue / ticket" actions={false}>
-        <span className="muted"><Kbd>⌘↵</Kbd> {isNeeds ? "post" : "approve"} · <Kbd>r</Kbd> redraft · <Kbd>x</Kbd> skip · <Kbd>e</Kbd> open in Plane · <Kbd>esc</Kbd> back</span>
+        <span className="muted">{!viewer && <><Kbd>⌘↵</Kbd> {isNeeds ? "post" : "approve"} · <Kbd>r</Kbd> redraft · <Kbd>x</Kbd> skip · </>}<Kbd>e</Kbd> open in Plane · <Kbd>esc</Kbd> back</span>
         <Link className="btn" href="/queue">Queue</Link>
         {d.ticket.url && <a className="btn" href={d.ticket.url} target="_blank" rel="noreferrer">Open in Plane ↗</a>}
       </PageHeader>
@@ -127,8 +129,8 @@ export default function TicketPage() {
             <section className="card" aria-label={isNeeds ? "Comment for Plane" : "Prompt for the coding agent"}>
               <div className="cardrow"><b>{isNeeds ? "Comment for Plane" : "Prompt for the coding agent"}</b>
                 <span className="muted">{isNeeds ? "drafted by Xenon · editable" : text === orig ? "unchanged from Xenon's draft" : "edited"}</span><span style={{ flex: 1 }} />
-                <button type="button" className="link" disabled={text === orig} onClick={() => setText(orig)}>Reset to draft</button></div>
-              <textarea className={isNeeds ? "editor sans" : "editor"} value={text} onChange={(e) => setText(e.target.value)} aria-label={isNeeds ? "Comment" : "Prompt"} spellCheck={false} />
+                {!viewer && <button type="button" className="link" disabled={text === orig} onClick={() => setText(orig)}>Reset to draft</button>}</div>
+              <textarea className={isNeeds ? "editor sans" : "editor"} value={text} readOnly={viewer} onChange={(e) => setText(e.target.value)} aria-label={isNeeds ? "Comment" : "Prompt"} spellCheck={false} />
               <div className="muted">{text.length} chars{isGate && saved ? ` · autosaved ${ago(new Date(saved).toISOString())} ago` : ""}</div>
             </section>
           )}
@@ -141,10 +143,10 @@ export default function TicketPage() {
             </section>
           )}
 
-          {ms === "new" && <section className="card cardrow"><button type="button" className="btn amber" disabled={!!d.blockReason} onClick={() => void act("draft")}>Draft prompt</button><span className="muted">Xenon reads the ticket and the repo and proposes a prompt. Nothing is written to Plane.</span></section>}
+          {ms === "new" && !viewer && <section className="card cardrow"><button type="button" className="btn amber" disabled={!!d.blockReason} onClick={() => void act("draft")}>Draft prompt</button><span className="muted">Xenon reads the ticket and the repo and proposes a prompt. Nothing is written to Plane.</span></section>}
           {!["new", "drafting", "prompt_ready", "needs_info"].includes(ms!) && <section className="card cardrow"><MilestoneLabel t={t} />{sessionLink}{t.pr && <a href={t.pr.url} target="_blank" rel="noreferrer">PR #{t.pr.number} ↗</a>}</section>}
 
-          {(isGate || isNeeds) && (
+          {(isGate || isNeeds) && !viewer && (
             <div className="sticky">
               {isGate && <button type="button" className="btn amber" disabled={!text.trim() || !!d.blockReason || !!t.queuePosition} onClick={() => void approve()}>
                 {t.queuePosition ? `Queued · position ${t.queuePosition}` : queuePos ? `Approve and queue · position ${queuePos}` : "Approve and start session"} <Kbd>⌘↵</Kbd></button>}

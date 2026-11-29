@@ -206,3 +206,5 @@ select, .search { height: 28px; border-radius: 6px; border: 1px solid var(--bord
 .loginpage { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
 .logincard { width: min(400px, 100%); padding: 24px; gap: 12px; align-items: stretch; } .logincard > :first-child { align-self: center; } .logincard h1 { font-size: 18px; text-align: center; }
 .tokenin { flex: 1; width: auto; height: 32px; }
+.viewer-badge { cursor: default; height: auto; padding: 2px 6px; width: auto; align-self: center; border: 1px solid var(--muted); border-radius: 4px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.viewer-badge:hover { color: var(--muted); }
