@@ -70,3 +70,6 @@ Entries are added or amended **only with human approval**.
 - (sessions) A session that ended without a PR or was interrupted by a server restart offers Resume, which continues the same Claude conversation, and Start over, which begins a new one with the brief.
 - (sessions) Resuming a session that never received a prompt starts it fresh with the brief prefilled, because Claude keeps no conversation before the first prompt.
 - (auth) Signed-out requests reach only the login page, the login endpoint, Next.js static assets, the app icon and the Claude Code hook endpoint.
+- (home) On desktop viewports that fit the side-by-side layout, Agents Home locks page scroll and only the active ticket tab body scrolls.
+- (home) The Agents Home ticket panel defaults to Plane tickets and remembers its active tab for the browser session.
+- (home) The Agents Home peek previews agent output without sending input to the session.
