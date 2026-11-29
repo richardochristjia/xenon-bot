@@ -81,7 +81,11 @@ export function XenonProvider({ children }: { children: ReactNode }) {
     if (location.pathname === "/login") return; // signed out: the 401 redirect would loop
     try {
       const r = await fetch("/api/state");
-      if (r.status === 401) { location.href = "/login"; return; }
+      if (r.status === 401) {
+        const j = await r.json().catch(() => ({}));
+        location.href = j.reason === "removed" ? "/login?reason=removed" : "/login";
+        return;
+      }
       if (!r.ok) throw new Error(String(r.status));
       setState(normalize(await r.json())); setError(false); setLoaded(true);
     } catch { setError(true); setLoaded(true); } // keep stale data, never blank the screen

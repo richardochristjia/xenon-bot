@@ -136,6 +136,14 @@ test("Removed notice shows on /login?reason=removed only", async ({ page }) => {
   await expect(page.locator(".banner.warn")).toHaveCount(0);
 });
 
+test("An open tab whose member was removed lands on the removed notice", async ({ page }) => {
+  await login(page);
+  await page.route("/api/state", (route) => route.fulfill({ status: 401, json: { error: "unauthorized", reason: "removed" } }));
+  await page.goto("/");
+  await page.waitForURL("/login?reason=removed");
+  await expect(page.locator(".banner.warn")).toHaveText(/no longer in Frontend Work/);
+});
+
 test("Orbit animation stops under reduced motion and runs otherwise", async ({ browser, baseURL }) => {
   for (const reducedMotion of ["reduce", "no-preference"] as const) {
     const context = await browser.newContext({ baseURL, reducedMotion });

@@ -80,9 +80,9 @@ describe("auth", () => {
   });
   const cookieOf = (r: { cookie?: string }) => ({ headers: { cookie: `xenon_session=${/xenon_session=([^;]+)/.exec(r.cookie!)![1]}` } }) as any;
   const gateStatus = (auth: Auth, req: any, path: string) => {
-    let status = 0, head: any;
-    auth.gate(req, { writeHead: (s: number, h: any) => ((status = s), (head = h), { end() {} }) } as any, path);
-    return { status, head };
+    let status = 0, head: any, body = "";
+    auth.gate(req, { writeHead: (s: number, h: any) => ((status = s), (head = h), { end: (b = "") => (body = b) }) } as any, path);
+    return { status, head, body };
   };
   it("a Frontend Work member signs in as viewer; an unknown user is refused; the owner wins over membership", async () => {
     const { auth } = make();
@@ -112,14 +112,14 @@ describe("auth", () => {
     expect(page.head["set-cookie"]).toMatch(/Max-Age=0/);
     expect(db.prepare("SELECT COUNT(*) n FROM auth_sessions").get()).toEqual({ n: 0 });
     members = ["m1"];
-    expect(gateStatus(auth, req, "/api/state").status).toBe(401);
+    expect(gateStatus(auth, req, "/api/state")).toMatchObject({ status: 401, body: '{"error":"unauthorized"}' }); // row gone: no reason
   });
   it("a removed member's API request gets 401 and loses the row", async () => {
     const { db, auth } = make();
     members = ["m1"];
     const req = cookieOf(await auth.login("7.7.7.7", "member"));
     members = [];
-    expect(gateStatus(auth, req, "/api/state").status).toBe(401);
+    expect(gateStatus(auth, req, "/api/state")).toMatchObject({ status: 401, body: '{"error":"unauthorized","reason":"removed"}' });
     expect(db.prepare("SELECT COUNT(*) n FROM auth_sessions").get()).toEqual({ n: 0 });
   });
   it("a legacy row without a Plane user id counts as signed out", async () => {
