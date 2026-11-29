@@ -16,10 +16,14 @@ npm run doctor                                   # every line should say OK
 npm run dev                                      # http://localhost:4600
 ```
 
-Try it without Plane, Gitea or Claude: `XENON_FIXTURE=1 npm run dev`, log in with token `fixture`
+Try it without Plane, Gitea or Claude: `XENON_FIXTURE=1 npm run dev`, log in with token `fixture` (owner), `fixture-viewer` (viewer) or `fixture-outsider` (refused)
 (`/api/fixture/state?id=S1..S11` switches the scenario). Never set `XENON_FIXTURE` on the server.
 
-Login takes the owner's Plane API token; it is verified against Plane and never stored.
+Login takes a Plane API token; it is verified against Plane and never stored. The owner (`owner.planeUserId`)
+signs in as `owner` and can act. Any other member of the Frontend Work project signs in as a `viewer`: they can
+watch agents, terminals and ticket status but every change is refused (403) and the action buttons are hidden.
+Anyone else gets 403 `not_allowed`. Membership is refreshed on each Sync; a member removed from the project is
+signed out on their next request and sees a notice on the login page.
 
 ## Server setup
 
@@ -40,7 +44,6 @@ Login takes the owner's Plane API token; it is verified against Plane and never 
 | --- | --- |
 | `host`, `port`, `publicUrl` | Bind address, port, and the URL users open (https on the server) |
 | `owner.planeUserId` | Plane user id allowed to log in |
-| `allowedPlaneUserIds` | Members allowed in Frontend Work; any other member blocks drafting |
 | `plane.host`, `workspace`, `project`, `profile` | Plane location and the `plane` CLI profile file |
 | `gitea.host`, `gitea.owner` | Gitea base URL and organisation |
 | `lavish.localUrl`, `lavish.publicUrl` | Lavish on this machine, and its public address |
