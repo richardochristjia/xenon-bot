@@ -368,3 +368,24 @@ Add:
 - (auth) A session's role is derived on every request from the configured owner and the Frontend Work member list stored by the last Sync.
 - (auth) Viewers watch session terminals read-only, and their keystrokes and resizes never reach the session.
 - (draft) Drafting is never blocked by who belongs to Plane project Frontend Work.
+
+## Divergences noted by context pack (unattended run)
+- `viewerBlock` (`src/server/auth.ts:25`) also returns 403 for `/api/fixture/state`, which AC4 does not list.
+- A signed-in viewer that POSTs `/auth/login` gets 403 from the viewer block (`server.ts:84`), so a viewer cannot switch accounts without logging out first. The plan does not mention this.
+
+## Review divergences (interrogate)
+- Context pack said tests/ac-server.test.ts needs :4600; it uses a random port (tests/ac-server.test.ts:22-26). Pack not edited.
+- Review found AC6/AC12 hold only for a direct page request, not for an open tab (review.md Act on 2); the plan's manual check "signs out their open tab with the removed notice" is expected to fail until fixed.
+
+## Blast radius divergences (check-impact)
+- The viewer re-login 403 is now confirmed on a live fixture server (review.md Blast radius, risk 1). The login page shows the generic "Sign in failed" for it.
+- Deploy side effect not in the plan: the `auth_sessions` migration signs out every existing session once (AC7 by design).
+
+## Falsify divergences (unattended run)
+- Two interrogate "Act on" items are not being fixed: open sockets outliving removal (leave open, scripted client only; browser tabs close on `sync.finished`) and the real-terminal wiring test (narrowed to dropping the `readOnly = false` defaults so tsc catches an omitted flag). Plan AC5/AC6 still hold for browsers.
+- Fixing: viewer output assertion (`tests/sessions.test.ts`) and the removed notice for an open tab (401 body `reason:"removed"`, client redirect). This adds a `reason` field to the 401 body, which the plan did not list.
+- Viewer `/auth/login` 403 and the one-time sign-out at deploy stay as is; both go in the PR description. See falsify.md.
+
+## Fix round divergences (unattended run)
+- Done as falsify ruled; no extra rule or flag added. The 401 body carries `reason:"removed"` only when a session row existed but its role is gone (the same `l` branch that already chose the page redirect).
+- e2e and `tests/ac-server.test.ts` again ran under a temporary port 4601 config and `distDir: ".next-e2e"` override (user dev server holds :4600 and the Next lock); reverted, plus Next's auto-edit to `tsconfig.json`.

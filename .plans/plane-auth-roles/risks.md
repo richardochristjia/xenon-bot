@@ -8,3 +8,15 @@
 - Phase 6 e2e and `tests/ac-server.test.ts` passed only against a temporary port 4601 / `distDir` override (reverted); they were never run on :4600 with the stock config because the user's old dev server holds it. Check: stop it, run `npm test` and `npm run e2e`.
 - AC10 pixel match to canvas 09 is unchecked (canvas unreachable offline); e2e covers only layout, scroll and axe. Check: compare `/login` at 1440 and 390 with canvas 09.
 - `Shortcuts: ?, S, n, cmd+1 and escape` failed once in a full e2e run (queue Control+1 stayed on /queue) and passed alone and on rerun; looks timing related, unconfirmed. Check: rerun the full suite a few times.
+- Context pack: a viewer holding a valid cookie cannot POST `/auth/login` (403 from `viewerBlock`); switching accounts needs logout first. Check: confirm that is acceptable, or exempt `/auth/login` in `viewerBlock`.
+- Context pack: `allowedPlaneUserIds` still appears in `.taste-skill/` and `.lavish/` copies; `src/` is clean. Check: those copies are not part of the shipped change.
+- Review (interrogate): open /ws/events and /ws/terminal sockets are not closed when a viewer is removed or logs out; a removed viewer keeps live terminal output. Check: Act on 1 in review.md.
+- Review: the server.ts:130-131 real-terminal viewer flag has no test (mutation survived). Check: Act on 4 in review.md.
+- Review: no live Next server run was possible; path variants like /settings/ or /%73ettings were checked at unit level only.
+- Blast radius (check-impact): confirmed on a live fixture server that a signed-in viewer's `/auth/login` returns 403 `forbidden` and the login page shows only "Sign in failed. Try again." (no `forbidden` message). Check: add the message or exempt `/auth/login`.
+- Blast radius: deploy signs out all existing sessions once (3 sessions on the live DB copy had NULL `plane_user_id`) and viewers get `not_allowed` until the first Sync. Check: add a deploy note and run Sync after deploy.
+- Blast radius, unconfirmed: a stale open tab with old client code may throw on `check?.foreignMembers.length` in the old Settings page; viewers now receive the full member list in `/api/state` and `sync.finished`.
+- Falsify: a removed member's scripted ws client keeps receiving events and terminal output until it disconnects (browser tabs close on the next `sync.finished`). Left open. Check: after removal and Sync, a plain `ws` client with the old cookie still gets terminal output.
+- Falsify: after the removed-notice fix, two concurrent API calls from one tab may race; the second 401 has no `reason` and could win the redirect to plain `/login`. Unproven. Check: remove a member, Sync, watch an open tab with several panels; it should land on `/login?reason=removed`.
+- Falsify: a literal `false` at `server.ts:155` would pass the suite (no real-mode test). Check: manual viewer terminal against real Plane.
+- Fix round: the new removed-tab e2e fakes the 401 with `page.route`; the real chain (Sync removes member, `sync.finished`, `/api/state` 401 with reason) is covered only by the unit gate test plus that e2e, not end to end. Check: the manual "remove a teammate, Sync" step.
