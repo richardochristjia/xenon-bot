@@ -116,7 +116,7 @@ describe("sync (AC2, AC21, AC23)", () => {
     try {
       const legacy = new DatabaseSync(path);
       legacy.exec(`CREATE TABLE tickets (ref TEXT PRIMARY KEY, milestone TEXT);
-        CREATE TABLE sessions (id TEXT PRIMARY KEY, status TEXT);
+        CREATE TABLE sessions (id TEXT PRIMARY KEY, status TEXT); CREATE TABLE auth_sessions (id_hash TEXT);
         INSERT INTO tickets VALUES ('OLD', 'new'); PRAGMA user_version = 3;`);
       legacy.close();
       const db = openDb(path);

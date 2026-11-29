@@ -34,7 +34,7 @@ const fixtureMode = process.env.XENON_FIXTURE === "1";
 const dev = process.env.NODE_ENV !== "production";
 
 const db = openDb(fixtureMode ? ":memory:" : join(process.cwd(), "data", "xenon.db"));
-const auth = new Auth(db, cfg, env.cookieSecret, fixtureMode);
+const auth = new Auth(db, cfg, env.cookieSecret, () => (fixtureMode ? ["fixture-viewer"] : sync.members()), fixtureMode);
 const bus = new EventBus();
 const fixture = fixtureMode ? new Fixture(bus) : null;
 const plane = new Plane(cfg);

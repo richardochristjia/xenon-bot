@@ -51,6 +51,7 @@ const MIGRATIONS = [
        UPDATE sessions SET wait_started_at = CASE WHEN NEW.status = 'waiting_on_you'
          THEN strftime('%Y-%m-%dT%H:%M:%fZ','now') ELSE NULL END WHERE id = NEW.id;
      END;`,
+  `ALTER TABLE auth_sessions ADD COLUMN plane_user_id TEXT;`,
 ];
 
 export type DB = DatabaseSync;

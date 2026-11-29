@@ -19,9 +19,16 @@ export function clientIp(req: IncomingMessage): string {
 
 const cookieId = (req: IncomingMessage) => /(?:^|;\s*)xenon_session=([^;]+)/.exec(req.headers.cookie ?? "")?.[1];
 
+export type Role = "owner" | "viewer";
+
 export class Auth {
   private fails = new Map<string, number[]>();
-  constructor(private db: DB, private cfg: Config, private secret: string, private fixture = false) {}
+  constructor(private db: DB, private cfg: Config, private secret: string, private members: () => string[] = () => [], private fixture = false) {}
+
+  /** Owner is checked first so an owner who is also a project member stays owner. */
+  private roleOf(userId: string): Role | null {
+    return userId === this.cfg.owner.planeUserId ? "owner" : this.members().includes(userId) ? "viewer" : null;
+  }
 
   private hash(token: string) { return createHmac("sha256", this.secret).update(token).digest("hex"); }
 
@@ -38,13 +45,20 @@ export class Auth {
     return `${COOKIE}=${value}; HttpOnly${secure}; SameSite=Lax; Max-Age=${maxAge}; Path=/`;
   }
 
-  /** Session lookup from the request cookie; null when absent, unknown or expired. */
-  session(req: IncomingMessage): { displayName: string } | null {
+  /** Row for the request cookie with its role re-derived now; null when absent, unknown, expired or without a Plane user id. */
+  private lookup(req: IncomingMessage) {
     const id = cookieId(req);
     if (!id) return null;
-    const row = this.db.prepare("SELECT display_name, expires_at FROM auth_sessions WHERE id_hash = ?")
-      .get(this.hash(id)) as { display_name: string; expires_at: number } | undefined;
-    return row && row.expires_at > Date.now() ? { displayName: row.display_name } : null;
+    const row = this.db.prepare("SELECT id_hash, display_name, expires_at, plane_user_id FROM auth_sessions WHERE id_hash = ?")
+      .get(this.hash(id)) as { id_hash: string; display_name: string; expires_at: number; plane_user_id: string | null } | undefined;
+    if (!row || row.expires_at <= Date.now() || !row.plane_user_id) return null;
+    return { row, role: this.roleOf(row.plane_user_id) };
+  }
+
+  /** Session from the request cookie; null when signed out or the user is no longer owner or member. */
+  session(req: IncomingMessage): { displayName: string; userId: string; role: Role } | null {
+    const l = this.lookup(req);
+    return l?.role ? { displayName: l.row.display_name, userId: l.row.plane_user_id!, role: l.role } : null;
   }
 
   /** POST /auth/login {token}. The token is used once and never stored or logged. */
@@ -56,7 +70,11 @@ export class Auth {
       return { status, body: { error } };
     };
     if (typeof token !== "string" || !token) return fail(400, "invalid_token");
-    if (this.fixture) return token === "fixture" ? this.start({ display_name: "Fixture Owner" }) : fail(401, "invalid_token");
+    if (this.fixture) {
+      if (token === "fixture") return this.start({ id: this.cfg.owner.planeUserId, display_name: "Fixture Owner" }, "owner");
+      if (token === "fixture-viewer") return this.start({ id: "fixture-viewer", display_name: "Fixture Viewer" }, "viewer");
+      return token === "fixture-outsider" ? fail(403, "not_allowed") : fail(401, "invalid_token");
+    }
     let res: Response;
     try {
       res = await fetch(new URL("/api/v1/users/me/", this.cfg.plane.host), { headers: { "X-API-Key": token } });
@@ -66,17 +84,19 @@ export class Auth {
     if (res.status === 401 || res.status === 403) return fail(401, "invalid_token");
     if (!res.ok) return { status: 502, body: { error: "plane_unreachable" } };
     const me = (await res.json()) as { id?: string; display_name?: string };
-    if (!me.id || me.id !== this.cfg.owner.planeUserId) return fail(403, "not_allowed");
-    return this.start(me);
+    const role = me.id ? this.roleOf(me.id) : null;
+    if (!me.id || !role) return fail(403, "not_allowed");
+    return this.start({ id: me.id, display_name: me.display_name }, role);
   }
 
-  private start(me: { display_name?: string }) {
+  private start(me: { id: string; display_name?: string }, role: Role) {
     const id = randomBytes(32).toString("base64url");
     const now = Date.now();
-    this.db.prepare("INSERT INTO auth_sessions (id_hash, created_at, expires_at, display_name) VALUES (?,?,?,?)")
-      .run(this.hash(id), now, now + MAX_AGE * 1000, me.display_name ?? "owner");
-    audit(this.db, me.display_name ?? "owner", "login", "");
-    return { status: 200, body: { displayName: me.display_name ?? "owner" }, cookie: this.cookie(id, MAX_AGE) };
+    const name = me.display_name ?? "owner";
+    this.db.prepare("INSERT INTO auth_sessions (id_hash, created_at, expires_at, display_name, plane_user_id) VALUES (?,?,?,?,?)")
+      .run(this.hash(id), now, now + MAX_AGE * 1000, name, me.id);
+    audit(this.db, `${name} (${me.id})`, "login", "");
+    return { status: 200, body: { displayName: name, role }, cookie: this.cookie(id, MAX_AGE) };
   }
 
   logout(req: IncomingMessage) {
@@ -92,11 +112,14 @@ export class Auth {
    */
   gate(req: IncomingMessage, res: ServerResponse, path: string): boolean {
     if (path === "/auth/login" || path.startsWith("/_next/") || path.startsWith("/internal/hooks/") || path === "/login" || path === "/icon.svg") return true;
-    if (this.session(req)) return true;
+    const l = this.lookup(req);
+    if (l?.role) return true;
+    // A member removed by a later Sync: drop the row and tell the page why.
+    if (l) this.db.prepare("DELETE FROM auth_sessions WHERE id_hash = ?").run(l.row.id_hash);
     if (path.startsWith("/api/") || path.startsWith("/auth/")) {
       res.writeHead(401, { "content-type": "application/json" }).end('{"error":"unauthorized"}');
     } else {
-      res.writeHead(302, { location: "/login" }).end();
+      res.writeHead(302, l ? { location: "/login?reason=removed", "set-cookie": this.cookie("", 0) } : { location: "/login" }).end();
     }
     return false;
   }

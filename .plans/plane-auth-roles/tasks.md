@@ -6,13 +6,13 @@
 - [x] Drop the foreign-member rows from the Settings Plane card, the Shell issues list, the store `PlaneCheck` type and the fixture state
 
 ## Phase 2: Roles at login and per request
-- [ ] Append the migration `ALTER TABLE auth_sessions ADD COLUMN plane_user_id TEXT;`
-- [ ] Inject `members()` into `Auth` (fixture: `["fixture-viewer"]`). Add `roleOf(id)` with the owner checked first
-- [ ] `login` accepts the owner or a member and rejects others with 403 `not_allowed`. Fixture tokens: `fixture`, `fixture-viewer`, `fixture-outsider`
-- [ ] `start()` stores `plane_user_id` and audits `display_name (id)`. Return `{ displayName, role }`
-- [ ] Add `lookup(req)`. `session()` returns `{ displayName, userId, role }`. Rows without an id or a role count as signed out
-- [ ] `gate()` deletes a removed member's row, clears the cookie, sends pages to `/login?reason=removed` and gives the API 401
-- [ ] Unit tests in `tests/core.test.ts`: owner, viewer, unknown, before first Sync, removed member, legacy row
+- [x] Append the migration `ALTER TABLE auth_sessions ADD COLUMN plane_user_id TEXT;`
+- [x] Inject `members()` into `Auth` (fixture: `["fixture-viewer"]`). Add `roleOf(id)` with the owner checked first
+- [x] `login` accepts the owner or a member and rejects others with 403 `not_allowed`. Fixture tokens: `fixture`, `fixture-viewer`, `fixture-outsider`
+- [x] `start()` stores `plane_user_id` and audits `display_name (id)`. Return `{ displayName, role }`
+- [x] Add `lookup(req)`. `session()` returns `{ displayName, userId, role }`. Rows without an id or a role count as signed out
+- [x] `gate()` deletes a removed member's row, clears the cookie, sends pages to `/login?reason=removed` and gives the API 401
+- [x] Unit tests in `tests/core.test.ts`: owner, viewer, unknown, before first Sync, removed member, legacy row
 
 ## Phase 3: Server enforcement
 - [ ] Viewer gate in `server.ts`, after `auth.gate` and before the origin check and the fixture branch: 403 on non-GET except `/auth/logout`

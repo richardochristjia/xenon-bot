@@ -1,0 +1,4 @@
+- Plan holds for Phase 2. Read `src/server/auth.ts`, `src/server/db.ts` (migrations array, last entry is v-latest), `server.ts:37,83-91,146` and `tests/core.test.ts:40-105`. `Auth` is built only at `server.ts:37` and `tests/core.test.ts:59`; `session()` callers (`server.ts:91,146`, `gate`) only use `.displayName` or truthiness.
+- Plan leaves the constructor order open: `members` goes before `fixture` (`new Auth(db, cfg, secret, members, fixture)`), so `server.ts:37` and the core test's `make()` both change.
+- The existing core test at `tests/core.test.ts:69` expects `session()` to equal `{ displayName: "Rich" }`; it becomes `{ displayName, userId, role }`. The "other" Plane user (id `x`) is refused 403 only while not in `members()`, so the test keeps that case.
+- Legacy rows (null `plane_user_id`) count as signed out and are not deleted by `gate`; they expire on their own (<= 7 days). Fine.
