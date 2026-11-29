@@ -1,0 +1,5 @@
+- Plan holds for Sync/Config: `foreignMembers` is written only in `src/server/sync.ts:78` and read in `sync.ts:92`, `Shell.tsx:84`, `settings/page.tsx:34`, the store type `store.tsx:24` and fixture `fixture.ts:40`; `allowedPlaneUserIds` only in `config.ts:11,40-51`, the example config, README and `tests/sync.test.ts:162`.
+- Plan misses `tests/draft.test.ts:226`: it feeds `planeCheck` a stranger and expects a 409 mentioning "Stranger" from redraft. With the guard gone that 409 can't happen. Added a task to flip it to "not blocked".
+- `draftBlockReason()` callers (`api.ts:56`, `sessions.ts:68`, `tickets.ts:22,46`, `server.ts:116`) stay as planned; the method returns `null`. `tests/sessions.test.ts:47` and `tests/milestones.test.ts:162` stub it, so they need no change.
+- `README.md:43` still lists `allowedPlaneUserIds`; plan puts it in Phase 6, left there.
+- `tests/doctor.test.ts` is unaffected (reads only `owner.planeUserId`); "worktree root trusted" timeout is pre-existing.

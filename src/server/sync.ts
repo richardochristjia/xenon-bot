@@ -5,7 +5,7 @@ import { Plane, PlaneError, planeCreatedAt } from "./plane.ts";
 
 export interface PlaneCheck {
   missingLabels: string[];
-  foreignMembers: { id: string; display_name: string }[];
+  members: { id: string; display_name: string }[];
 }
 
 export class Sync {
@@ -75,7 +75,7 @@ export class Sync {
   planeCheck(labels: string[], members: { id: string; display_name: string }[]): PlaneCheck {
     const check: PlaneCheck = {
       missingLabels: this.cfg.projects.map((p) => p.planeLabel).filter((l) => !labels.includes(l)),
-      foreignMembers: members.filter((m) => !this.cfg.allowedPlaneUserIds.includes(m.id)),
+      members,
     };
     this.db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('plane_check', ?)").run(JSON.stringify(check));
     return check;
@@ -86,12 +86,14 @@ export class Sync {
     return r ? JSON.parse(r.value) : null;
   }
 
-  /** Reason drafting/approving is blocked, or null. Unchecked counts as open: tickets only exist after a Sync. */
+  /** Plane user ids of Frontend Work members from the last Sync; old stored checks have none. */
+  members(): string[] {
+    return this.lastCheck()?.members?.map((m) => m.id) ?? [];
+  }
+
+  /** Reason drafting/approving is blocked, or null. Membership no longer blocks; callers stay for other reasons. */
   draftBlockReason(): string | null {
-    const c = this.lastCheck();
-    return c?.foreignMembers.length
-      ? `Frontend Work has members outside the allowed list: ${c.foreignMembers.map((m) => m.display_name).join(", ")}`
-      : null;
+    return null;
   }
 
   /** Auto-sync is off by default; the timer only ever calls sync(). */

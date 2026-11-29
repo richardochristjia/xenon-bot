@@ -158,15 +158,22 @@ describe("sync (AC2, AC21, AC23)", () => {
     expect(await sync.sync()).toEqual({ ok: false, kind: "auth" });
     expect(events.at(-1)).toMatchObject({ type: "sync.failed", kind: "auth" });
   });
-  it("plane check reports missing labels and blocks on a foreign member", async () => {
-    const c = cfg(), owner = c.allowedPlaneUserIds[0];
+  it("plane check reports missing labels, stores members and never blocks on them", async () => {
+    const c = cfg(), owner = c.owner.planeUserId;
     const { s, sync } = setup(data([issue("FRONTENDWO-1")], ["klip-frontend"], [{ id: owner, display_name: "me" }]));
+    expect(sync.members()).toEqual([]);
     await sync.sync();
     expect(sync.lastCheck()!.missingLabels).toEqual(c.projects.map((p) => p.planeLabel).filter((l) => l !== "klip-frontend"));
-    expect(sync.draftBlockReason()).toBeNull();
+    expect(sync.members()).toEqual([owner]);
     s.set(data([], undefined, [{ id: owner, display_name: "me" }, { id: "x", display_name: "Mallory" }]));
     await sync.sync();
-    expect(sync.draftBlockReason()).toMatch(/Mallory/);
+    expect(sync.members()).toEqual([owner, "x"]);
+    expect(sync.draftBlockReason()).toBeNull();
+  });
+  it("members() is empty for a stored check from before members existed", () => {
+    const { db, sync } = setup(data([]));
+    db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('plane_check', ?)").run(JSON.stringify({ missingLabels: [], foreignMembers: [] }));
+    expect(sync.members()).toEqual([]);
   });
   it("auto-sync is off by default", () => {
     const { c, sync } = setup(data([]));

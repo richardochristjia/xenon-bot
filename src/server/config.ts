@@ -8,7 +8,7 @@ export interface Project {
 }
 export interface Config {
   host: string; port: number; publicUrl: string;
-  owner: { planeUserId: string }; allowedPlaneUserIds: string[];
+  owner: { planeUserId: string };
   plane: { host: string; workspace: string; project: string; profile: string };
   gitea: { host: string; owner: string };
   lavish: { localUrl: string; publicUrl: string };
@@ -37,9 +37,6 @@ export function validateConfig(raw: unknown): Config {
   const r = raw as Obj;
   const owner = obj(r, "owner"), plane = obj(r, "plane"), gitea = obj(r, "gitea"),
     lavish = obj(r, "lavish"), auto = obj(r, "autoSync");
-  const allowed = r.allowedPlaneUserIds;
-  if (!Array.isArray(allowed) || allowed.some((x) => typeof x !== "string"))
-    throw new Error(`config: "allowedPlaneUserIds" must be an array of strings`);
   if (!Array.isArray(r.projects) || !r.projects.length) throw new Error(`config: "projects" must be a non-empty array`);
   const maxConcurrent = need(r, "maxConcurrent", "number");
   if (!Number.isInteger(maxConcurrent) || maxConcurrent < 1 || maxConcurrent > 5)
@@ -48,7 +45,6 @@ export function validateConfig(raw: unknown): Config {
     host: need(r, "host", "string"), port: need(r, "port", "number"), publicUrl: need(r, "publicUrl", "string"),
     // owner may be empty only on a loopback bind; the bind guard in server.ts enforces that
     owner: { planeUserId: typeof owner.planeUserId === "string" ? owner.planeUserId : "" },
-    allowedPlaneUserIds: allowed as string[],
     plane: {
       host: need(plane, "host", "string", "plane."), workspace: need(plane, "workspace", "string", "plane."),
       project: need(plane, "project", "string", "plane."), profile: need(plane, "profile", "string", "plane."),

@@ -214,7 +214,7 @@ describe("writeback (AC15) and no write before Gate 1 (AC7)", () => {
     expect(db.prepare("SELECT ok FROM writebacks WHERE id = ?").get(next)).toEqual({ ok: 1 });
     expect(await wb.retry(999)).toBeNull();
   });
-  it("draft routes write nothing to Plane and return 409 while blocked", async () => {
+  it("draft routes write nothing to Plane and are not blocked by Frontend Work members", async () => {
     const s = stubPlane(0), c = cfg(), db = openDb(":memory:"), bus = new EventBus();
     const plane = new Plane(c, s.bin), sync = new Sync(db, c, plane, bus);
     db.prepare("INSERT INTO tickets (ref,title,labels,first_seen_at) VALUES ('FRONTENDWO-1','t','[]','t')").run();
@@ -224,9 +224,7 @@ describe("writeback (AC15) and no write before Gate 1 (AC7)", () => {
     await new Promise((r) => setTimeout(r, 50));
     expect(db.prepare("SELECT milestone m FROM tickets").get()).toEqual({ m: "needs_info" });
     sync.planeCheck([], [{ id: "x", display_name: "Stranger" }]);
-    const r = await api.handle("POST", "/api/tickets/FRONTENDWO-1/redraft", {});
-    expect(r?.status).toBe(409);
-    expect(JSON.stringify(r?.body)).toMatch(/Stranger/);
+    expect((await api.handle("POST", "/api/tickets/FRONTENDWO-1/redraft", {}))?.status).toBe(200);
     expect(await api.handle("GET", "/api/tickets/NOPE", {})).toMatchObject({ status: 404 });
     expect(() => s.argv()).toThrow(); // plane never invoked
   });

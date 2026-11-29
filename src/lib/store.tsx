@@ -21,7 +21,7 @@ export interface Note {
   id: number; kind: string; message?: string; title?: string; body?: string;
   ref?: string; ticketRef?: string; at?: string; createdAt?: string; read: boolean | number;
 }
-export interface PlaneCheck { missingLabels: string[]; foreignMembers: { id: string; display_name: string }[] }
+export interface PlaneCheck { missingLabels: string[]; members: { id: string; display_name: string }[] }
 export interface XState {
   tickets: Ticket[]; sessions: Session[]; projects: Project[];
   connections: { planeCheck?: PlaneCheck | null; planeBlocked?: string | null; gitea?: boolean; claude?: boolean };
