@@ -136,6 +136,13 @@ test("Removed notice shows on /login?reason=removed only", async ({ page }) => {
   await expect(page.locator(".banner.warn")).toHaveCount(0);
 });
 
+test("Login page hydrates without a mismatch warning", async ({ page }) => {
+  const texts: string[] = [];
+  page.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") texts.push(m.text()); });
+  await page.goto("/login", { waitUntil: "networkidle" });
+  expect(texts.filter((t) => /didn't match|hydration-mismatch/.test(t))).toEqual([]);
+});
+
 test("An open tab whose member was removed lands on the removed notice", async ({ page }) => {
   await login(page);
   await page.route("/api/state", (route) => route.fulfill({ status: 401, json: { error: "unauthorized", reason: "removed" } }));
