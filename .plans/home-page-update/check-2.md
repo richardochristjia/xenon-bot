@@ -1,0 +1,3 @@
+- `homeFeed` only sorts (`src/lib/home.ts:74`); `state.tickets.length` gives the same Plane count without sorting twice.
+- `useHomeShortcuts` already owns editable/dialog/terminal guards (`src/components/home/useHomeShortcuts.ts:11`); replace only its `advance` callback and focus the first request after tab visibility commits.
+- Native `hidden` panels keep filter and pending draft state mounted; reset only the newly visible panel's scroll position after tab changes.

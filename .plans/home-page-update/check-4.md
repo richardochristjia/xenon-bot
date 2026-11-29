@@ -1,0 +1,3 @@
+- Generic `.harness/` walkthrough is absent; production Playwright's `XENON_FIXTURE=1` remains the Home integration and accessibility gate (`playwright.config.ts`).
+- Another developer server occupies port 4600 and Next's dev lock. Run unchanged source/tests in an ignored repo-local sandbox; override only its fixture webserver config to port 14600. Use the configured Playwright baseURL for the unauthenticated WS probe so isolated runs do not reach port 4600.
+- Fixtures S1/S12/S13 cover zero/waits/blocked state; extend the isolated S12 response with duplicates and a long title for scroll and wrapping checks.
