@@ -549,6 +549,23 @@ test("Home flower and footer fit changing canvas, with page scroll fallback for 
       }).map((part) => `${el.className} ${part.className}`);
     }));
     expect(overflow).toEqual([]);
+    const sleepOverlap = await page.locator(".home-cell .zz").evaluateAll((glyphs) => glyphs.flatMap((glyph) => {
+      const animation = glyph.getAnimations()[0];
+      if (!animation) throw new Error("Expected idle animation with motion enabled");
+      const labels = glyph.closest(".home-cell")!.querySelectorAll(".home-cell-meta > span");
+      animation.pause();
+      const collisions = [500, 1000, 1500, 2000].flatMap((time) => {
+        animation.currentTime = time;
+        const r = glyph.getBoundingClientRect();
+        return [...labels].filter((label) => {
+          const rect = label.getBoundingClientRect();
+          return r.left < rect.right && r.right > rect.left && r.top < rect.bottom && r.bottom > rect.top;
+        }).map((label) => `${label.textContent} @ ${time}ms`);
+      });
+      animation.play();
+      return collisions;
+    }));
+    expect(sleepOverlap).toEqual([]);
     const glowCentered = await slot.locator(".home-cell-avatar").evaluate((el) => {
       const glow = getComputedStyle(el, "::before"), box = el.getBoundingClientRect(), avatar = el.firstElementChild!.getBoundingClientRect();
       return Math.abs(parseFloat(glow.top) - box.height / 2) < 1 && Math.abs(parseFloat(glow.left) - box.width / 2) < 1
