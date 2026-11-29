@@ -97,3 +97,11 @@ The existing e2e pattern for `/login` (`e2e/app.spec.ts`): tests call `await pag
 
 - Phase 1: covered by the Phase 2 e2e test. Optionally rerun the probe script (Node vs Chromium rounded values, plus the browser round trip) from the scratchpad. It must not stay in the repo.
 - Phase 2: run `npx playwright test -g "hydration"` before the Phase 1 change to see it fail, then after it to see it pass. Then run the full `npm run e2e` and `npm test`.
+
+## Review note (interrogate)
+One review finding (test is vacuous in production mode) is recorded in review.md and risks.md; it was fixed by the divergence below.
+
+## Divergences from the plan (spec check)
+- Phase 1 said to inline the rounding and add no helper. The built code has a small non-exported `r2` helper and a two-line comment in `src/app/login/page.tsx` (48c9c28). Same output: `Math.round(v * 100) / 100` on both coordinates.
+- Phase 2 did not mention a skip. The new test now calls `test.skip` when `XENON_E2E_PRODUCTION=1` (3a03adc), because React reports this mismatch only in dev and the test would pass without the fix there.
+- AC3 was checked once by a throwaway probe against the first version of `at()`. The later `r2` refactor computes the same values (checked in Node during the spec check); the Chromium round trip was not rerun.
