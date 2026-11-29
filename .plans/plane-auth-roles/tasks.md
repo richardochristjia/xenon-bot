@@ -31,13 +31,13 @@
 - [x] Queue page: hide Sync now / Sync again for viewers
 
 ## Phase 5: Login page redesign + logo D
-- [ ] Rebuild `src/app/login/page.tsx` + `globals.css` as two panels from canvas 09, stacking at phone width
-- [ ] Left panel: logo D wordmark, AGENT CONSOLE, 80px gap, title, subcopy, crew row, "Who gets in" box, footer line
-- [ ] Right panel: dot grid, orbit rings with the Xe nucleus and upright riding agents, reduced-motion stop
-- [ ] Form: token field + Show/Hide, help line, four error messages with `aria-invalid`, busy state, "Where do I get a token?" disclosure, outsider line
-- [ ] `?reason=removed` notice
-- [ ] Atom-o icon in the sidebar logo slot (`Shell.tsx:34`) and `src/app/icon.svg`
-- [ ] Add Space Grotesk 700 to the Google Fonts link in `src/app/layout.tsx`
+- [x] Rebuild `src/app/login/page.tsx` + `globals.css` as two panels from canvas 09, stacking at phone width
+- [x] Left panel: logo D wordmark, AGENT CONSOLE, 80px gap, title, subcopy, crew row, "Who gets in" box, footer line
+- [x] Right panel: dot grid, orbit rings with the Xe nucleus and upright riding agents, reduced-motion stop
+- [x] Form: token field + Show/Hide, help line, four error messages with `aria-invalid`, busy state, "Where do I get a token?" disclosure, outsider line
+- [x] `?reason=removed` notice
+- [x] Atom-o icon in the sidebar logo slot (`Shell.tsx:34`) and `src/app/icon.svg`
+- [x] Add Space Grotesk 700 to the Google Fonts link in `src/app/layout.tsx`
 
 ## Phase 6: Tests, README, record
 - [ ] e2e: the viewer walkthrough (no actions, Viewer badge, axe), owner flows unchanged

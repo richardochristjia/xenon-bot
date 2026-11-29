@@ -203,8 +203,32 @@ select, .search { height: 28px; border-radius: 6px; border: 1px solid var(--bord
 .tbl th, .tbl td { padding: 10px 14px; border-bottom: 1px solid var(--border); } .tbl tr:last-child td { border-bottom: 0; }
 .slots { display: flex; gap: 8px; } .slot { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border-radius: 10px; background: var(--inset); border: 1px solid var(--border); font-size: 12px; }
 .seg { display: inline-flex; border: 1px solid var(--border-control); border-radius: 6px; overflow: hidden; } .seg button { height: 30px; padding: 0 12px; border: 0; background: none; color: var(--text2); font: 12px var(--sans); cursor: pointer; } .seg button[aria-pressed="true"] { background: var(--control); color: var(--text); }
-.loginpage { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
-.logincard { width: min(400px, 100%); padding: 24px; gap: 12px; align-items: stretch; } .logincard > :first-child { align-self: center; } .logincard h1 { font-size: 18px; text-align: center; }
 .tokenin { flex: 1; width: auto; height: 32px; }
 .viewer-badge { cursor: default; height: auto; padding: 2px 6px; width: auto; align-self: center; border: 1px solid var(--muted); border-radius: 4px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
 .viewer-badge:hover { color: var(--muted); }
+
+/* login: two panels, stacked at phone width */
+.loginpage { min-height: 100vh; display: flex; flex-wrap: wrap; }
+.loginleft, .loginright { flex: 1 1 420px; min-width: 0; padding: 32px 16px; }
+.loginleft { background: var(--rail); border-right: 1px solid var(--border); display: flex; flex-direction: column; justify-content: space-between; gap: 32px; padding: 32px clamp(16px, 4vw, 56px); }
+.wordmark { display: flex; align-items: center; gap: 12px; font: 700 40px/1 "Space Grotesk", var(--sans); }
+.agentcon { margin: 8px 0 0; font: 500 11px var(--mono); letter-spacing: .14em; color: var(--muted); }
+.logintext { margin-top: 80px; max-width: 520px; display: flex; flex-direction: column; gap: 16px; flex: 1; }
+.logintext h1 { font: 700 34px/1.15 "Space Grotesk", var(--sans); margin: 0; }
+.crewrow { display: flex; flex-wrap: wrap; gap: 8px; }
+.crewcard { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 6px 6px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); } .crewcard small { font-size: 11px; color: var(--text2); }
+.whobox { padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); display: flex; flex-direction: column; gap: 8px; }
+.whobox h2 { margin: 0; font: 600 11px var(--sans); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); } .whobox p { margin: 0; color: var(--text2); }
+.rolechip { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 10px; font: 600 11px var(--sans); background: var(--run-bg); color: var(--run-text); } .rolechip.owner { background: var(--amber-bg); color: var(--amber-text); }
+.loginfoot { margin: 0; }
+.loginright { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; min-height: 560px; background-image: radial-gradient(var(--border-control) 1px, transparent 1px); background-size: 24px 24px; }
+.loginwrap { position: relative; z-index: 1; width: min(400px, 100%); display: flex; flex-direction: column; gap: 12px; }
+.logincard { padding: 24px; gap: 10px; align-items: stretch; } .logincard h2 { margin: 0; font-size: 20px; }
+.logincard .banner { margin: 0; } .logincard summary { cursor: pointer; color: var(--link); } .logincard ol { margin: 8px 0 0; padding-left: 20px; color: var(--text2); }
+.spinner { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #1A1204; border-top-color: transparent; animation: orbit .8s linear infinite; }
+.orbits { position: absolute; left: 80%; top: 18%; width: 1260px; height: 1260px; margin: -630px 0 0 -630px; pointer-events: none; }
+.orbits .nucleus { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.orbits .ring { position: absolute; left: 50%; top: 50%; margin: 0; border: 1px solid var(--border-control); border-radius: 50%; translate: -50% -50%; animation: orbit linear infinite; }
+.orbits .electron { position: absolute; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; border-radius: 50%; background: #2C4566; } .orbits .electron.lit { width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; background: #60A5FA; }
+.orbits .rider { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; } .orbits .upright { display: block; animation: orbit linear infinite; }
+@media (prefers-reduced-motion: reduce) { .orbits .ring, .orbits .upright, .spinner { animation: none; } }
