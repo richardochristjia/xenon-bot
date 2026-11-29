@@ -37,7 +37,7 @@ const BASE = {
   lastSync: "2026-11-27T07:50:00Z" as string | null,
   banner: null as null | { kind: string },
   syncing: false,
-  planeCheck: { missingLabels: [] as string[], foreignMembers: [] as string[] },
+  planeCheck: { missingLabels: [] as string[], members: [] as { id: string; display_name: string }[] },
 };
 export type FixtureState = typeof BASE & { scenario: Scenario };
 

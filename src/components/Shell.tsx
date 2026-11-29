@@ -81,7 +81,7 @@ export function SyncButton() {
 export function PlaneCheckPill() {
   const { state } = useXenon(), [open, setOpen] = useState(false);
   const c = state.connections.planeCheck;
-  const issues = [...(c?.missingLabels ?? []).map((l) => `Missing label in Plane: ${l}`), ...(c?.foreignMembers ?? []).map((m) => `Foreign member in Frontend Work: ${m.display_name}`)];
+  const issues = [...(c?.missingLabels ?? []).map((l) => `Missing label in Plane: ${l}`)];
   if (!issues.length) return null;
   return (
     <span className="pop-wrap plane-check-wrap">

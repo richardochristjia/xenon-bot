@@ -3,7 +3,6 @@
   "port": 4600,
   "publicUrl": "http://localhost:4600",
   "owner": { "planeUserId": "13339348-d72f-4ad9-99f8-488e10dc1d22" },
-  "allowedPlaneUserIds": ["13339348-d72f-4ad9-99f8-488e10dc1d22"],
   "plane": {
     "host": "http://10.110.100.48:8082",
     "workspace": "it-payroll-2026",

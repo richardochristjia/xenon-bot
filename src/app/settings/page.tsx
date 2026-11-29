@@ -31,7 +31,7 @@ export default function Settings() {
 
   const claudeOk = !!checks.claude?.tokenSet && !!checks.claude?.version;
   const conns = [
-    { name: "Plane", mono: "P", sub: "Project: Frontend Work", ok: !check?.foreignMembers.length, rows: [["Label check", check?.missingLabels.length ? `${check.missingLabels.length} missing` : "all present"], ["Foreign members", String(check?.foreignMembers.length ?? 0)]], hint: check?.foreignMembers.length ? "Remove other members from Frontend Work" : "" },
+    { name: "Plane", mono: "P", sub: "Project: Frontend Work", ok: !check?.missingLabels.length, rows: [["Label check", check?.missingLabels.length ? `${check.missingLabels.length} missing` : "all present"]], hint: check?.missingLabels.length ? "Create the missing labels in Plane" : "" },
     { name: "Gitea", mono: "G", sub: "Token for PRs and pushes", ok: !!state.connections.gitea && checks.giteaReachable !== false, rows: [["Token", state.connections.gitea ? "set" : "missing"], ["Reachable", checks.giteaReachable === undefined ? "unknown" : checks.giteaReachable ? "yes" : "no"]], hint: state.connections.gitea ? "" : "set GITEA_TOKEN in .env" },
     { name: "Claude Code", mono: "C", sub: "CLI used for agent sessions", ok: claudeOk, rows: [["CLI", checks.claude?.version ?? "not found"], ["OAuth token", checks.claude?.tokenSet ? "set" : "missing"]], hint: claudeOk ? "" : "run claude setup-token" },
   ];

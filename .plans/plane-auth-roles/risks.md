@@ -1,0 +1,1 @@
+- `tests/ac-server.test.ts` could not run in Phase 1: a dev server (PID 25187, started 01:29, not by this run) holds :4600 and the Next lock ("Another next dev server is already running"). The server booting without `allowedPlaneUserIds` in the example config is unverified end to end. Check: stop that dev server, run `npm test`.
