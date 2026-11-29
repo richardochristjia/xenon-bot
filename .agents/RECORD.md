@@ -46,6 +46,7 @@ Entries are added or amended **only with human approval**.
 - (queue) Tickets sort by waiting-on-you first, then running, then Plane priority, then most recent update.
 - (draft) The draft agent runs through the Agent SDK with only read-only tools and never edits files.
 - (draft) Drafting starts only when the user asks for it on a ticket, never on Sync.
+- (draft) Drafting is never blocked by who belongs to Plane project Frontend Work.
 - (sessions) Each approved ticket runs one `claude` CLI session in a pty, inside its own git worktree.
 - (sessions) Sessions start through a session-runner interface whose only implementation runs `claude` on the host.
 - (sessions) The worker is bounded by a configured session cap, two by default, and further approvals wait in line.
@@ -56,11 +57,14 @@ Entries are added or amended **only with human approval**.
 - (delivery) Pull requests are opened by ship-plan inside the session, and the worker finds them through the Gitea API by branch prefix.
 - (delivery) Every pull request targets `development`, and a pull request found with another base is flagged for retargeting.
 - (server) The app is served through an HTTPS reverse proxy and refuses to bind a non-loopback address while no login is configured.
-- (auth) Login is handled by verifying a Plane API token against Plane's current-user endpoint, which must match the single configured user.
+- (auth) Login is handled by verifying a Plane API token against Plane's current-user endpoint, which must match the configured owner or a member of Plane project Frontend Work.
+- (auth) Members of Plane project Frontend Work sign in as viewers, who can read every page except Settings and take no action.
+- (auth) A session's role is derived on every request from the configured owner and the Frontend Work member list stored by the last Sync.
+- (auth) Viewers watch session terminals read-only, and their keystrokes and resizes never reach the session.
 - (auth) The app keeps its own session cookie and never stores the Plane token used to log in.
 - (billing) Sessions and the draft agent authenticate with the owner's Claude subscription token, and `ANTHROPIC_API_KEY` is never passed to them.
 - (audit) The app persists every login, approval, external write and session start or stop to an audit log with actor and time.
-- (deploy) The app runs on a company server for a single user, and multi-user access is out of scope.
+- (deploy) The app runs on a company server for one owner, with read-only viewers drawn from Plane project Frontend Work.
 - (state) The app persists tickets, drafts, sessions and milestones to SQLite.
 - (draft) Xenon shows draft failures immediately and keeps them in Notifications.
 - (draft) The draft agent returns a plain-text brief that maps the ticket to the relevant code and never names a skill.
