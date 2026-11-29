@@ -30,7 +30,7 @@ function Rail() {
   const next = { dark: "light", light: "system", system: "dark" } as const;
   return (
     <nav className="rail" aria-label="Main">
-      <div className="logo" title="xenon" aria-label="Xenon"><AtomO size={40} /></div>
+      <div className="logo" title="xenon"><AtomO size={40} /></div>
       {items.filter((i) => !(viewer && i.id === "settings")).map((i) => (
         <Link key={i.id} href={i.href} className="railitem" aria-current={i.on ? "page" : undefined}>
           <Icon d={ICONS[i.id]} />{i.label}

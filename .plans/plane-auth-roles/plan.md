@@ -389,3 +389,6 @@ Add:
 ## Fix round divergences (unattended run)
 - Done as falsify ruled; no extra rule or flag added. The 401 body carries `reason:"removed"` only when a session row existed but its role is gone (the same `l` branch that already chose the page redirect).
 - e2e and `tests/ac-server.test.ts` again ran under a temporary port 4601 config and `distDir: ".next-e2e"` override (user dev server holds :4600 and the Next lock); reverted, plus Next's auto-edit to `tsconfig.json`.
+
+## Divergence: simplify pass
+`Auth.lookup` now returns `userId` (no non-null assertion); `AtomO` comment and the duplicate `aria-label` on the sidebar logo removed. No behaviour change.
