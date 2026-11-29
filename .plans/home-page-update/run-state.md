@@ -33,3 +33,15 @@ outcome: `spec-check.md`; implementation and exact approved Record entries match
 ## Verify
 status: done
 outcome: Lint, diff, production build, 89 unit and 28 production fixture tests passed. Capture/checker ran all eight widths; app triage found no new app failures (`verification.md`).
+
+## Push and merge-request link
+status: done
+outcome: Pushed feature branch and opened [GitHub PR #7](https://github.com/richardochristjia/xenon-bot/pull/7) against `main`; not merged.
+
+## Browser walkthrough
+status: skipped
+outcome: No fixture at `.harness/` — run `make-fixture` in this repo. The separate production Playwright fixture passed in Verify.
+
+## CI status
+status: done
+outcome: CI unknown; `gh pr checks` reported no checks and PR rollup was empty. No workflow config in the repository.
