@@ -16,3 +16,9 @@ outcome: no must-fix findings; consider items C1-C3 go to Needs your call
 ## Verify
 status: done
 outcome: lint passes; 125 tests pass, 4 skipped; ac-server.test.ts fails as on baseline (dev lock); no formatter configured
+## Push and merge-request link
+status: done
+outcome: pull request https://github.com/richardochristjia/xenon-bot/pull/16
+## CI status
+status: done
+outcome: unknown, no CI configured (no .github/workflows, no checks on PR #16)
