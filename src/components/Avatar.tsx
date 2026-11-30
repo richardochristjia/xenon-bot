@@ -20,7 +20,7 @@ const css = (s: string): CSSProperties =>
     return [d.slice(0, i).trim().replace(/-([a-z])/g, (_, c) => c.toUpperCase()), d.slice(i + 1).trim()];
   })) as CSSProperties;
 
-const TILE = "#0F1318";
+const TILE = "#141920";
 const EP: Record<AgentId, number[]> = { he: [35, 31, 52, 31], ne: [32, 34, 54, 34], ar: [35, 28, 52, 28], kr: [34, 30, 53, 30], xe: [36, 28, 51, 28], rn: [34, 42, 53, 42] };
 const DELAY: Record<AgentId, number> = { he: 0, ne: 1.1, ar: 2.3, kr: 0.6, xe: 1.7, rn: 2.9 };
 
@@ -108,7 +108,7 @@ export function Avatar({ agent, status = "static", size = 96 }: { agent: AgentId
         {status === "waiting" && (
           <span style={css(`${A}left: 68px; top: 0px; width: 28px; height: 28px; border-radius: 14px; background: #F5A524; border: 3px solid ${TILE}; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font-family: Inter, sans-serif; font-weight: 800; font-size: 15px; color: #1A1204`)}>!</span>
         )}
-        {sleep && <span className="zz" style={css(`${A}left: 76px; top: 0px; font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: 18px; color: #8B95A3`)}>z</span>}
+        {sleep && <span className="zz" style={css(`${A}left: 76px; top: 0px; font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: 18px; color: #9CA6B3`)}>z</span>}
       </span>
     </span>
   );

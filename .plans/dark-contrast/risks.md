@@ -1,0 +1,2 @@
+- npm run e2e (axe color-contrast) not run: a developer-started server already holds port 4600 and the `.next/dev` lock, so Playwright's webServer refuses to start; same lock fails tests/ac-server.test.ts (also on baseline). Check: stop the dev server, then `npm test && npm run e2e`.
+- Manual dark-mode check (Agents, Queue, ticket, session) not done in this unattended run.
