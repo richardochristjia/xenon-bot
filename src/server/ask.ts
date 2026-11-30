@@ -17,7 +17,8 @@ export const SECRET_GLOBS = [
   "/*", "!.env*", "!**/.env*", "!.npmrc", "!**/.npmrc", "!local.properties", "!**/local.properties",
   "!*.pem", "!*.key", "!*.jks", "!*.keystore", "!*.p12", "!key.properties", "!**/key.properties",
   "!google-services.json", "!**/google-services.json", "!GoogleService-Info.plist", "!**/GoogleService-Info.plist",
-  "!*secret*", "!*credential*",
+  "!*secret*", "!*credential*", "!id_*", "!.netrc", "!*.pfx", "!*.p8", "!*.tfstate*", "!kubeconfig*",
+  "!*service-account*", "!*adminsdk*", "!.htpasswd", "!wp-config.php",
 ];
 
 const REFRESH_MS = 10 * 60_000;

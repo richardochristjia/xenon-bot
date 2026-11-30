@@ -48,11 +48,15 @@ describe("withRepoLock", () => {
   });
 });
 
+const SECRETS = [".env.development", "src/.env", "key.properties", "certs.pem", "src/client_secret.json", ".npmrc",
+  "id_rsa", "src/id_ed25519.pub", ".netrc", "cert.pfx", "AuthKey_X.p8", "infra/terraform.tfstate", "terraform.tfstate.backup",
+  "kubeconfig.yaml", "my-service-account.json", "src/app-firebase-adminsdk-x.json", ".htpasswd", "wp-config.php"];
 const sh = (cwd: string, ...a: string[]) => execFileSync("git", ["-C", cwd, ...a], { encoding: "utf8" });
 function fixtureRepo() {
   const base = mkdtempSync(join(tmpdir(), "ask-git-")), origin = join(base, "origin"), clone = join(base, "clone");
   mkdirSync(join(origin, "src"), { recursive: true });
-  for (const f of [".env.development", "src/.env", "key.properties", "certs.pem", "src/client_secret.json", ".npmrc"]) writeFileSync(join(origin, f), "s");
+  mkdirSync(join(origin, "infra"));
+  for (const f of SECRETS) writeFileSync(join(origin, f), "s");
   writeFileSync(join(origin, "src/app.ts"), "ok");
   sh(base, "init", "-q", "-b", "main", origin);
   sh(origin, "-c", "user.name=t", "-c", "user.email=t@t", "add", "-A");
@@ -69,7 +73,7 @@ describe("askWorktree", () => {
     const { cfg, p, clone } = fixtureRepo();
     const wt = await askWorktree(cfg, p);
     expect(existsSync(join(wt, "src/app.ts"))).toBe(true);
-    for (const f of [".env.development", "src/.env", "key.properties", "certs.pem", "src/client_secret.json", ".npmrc"])
+    for (const f of SECRETS)
       expect(existsSync(join(wt, f)), f).toBe(false);
     expect(existsSync(join(clone, "certs.pem"))).toBe(true);
     // an old worktree without sparse rules (full checkout) is cleaned on the next call
