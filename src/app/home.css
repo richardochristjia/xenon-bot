@@ -103,6 +103,7 @@ button.home-cell:disabled { cursor: default; }
 .home-cell-avatar {
   --avatar-size: clamp(38px, var(--hy) * .303, 82px);
   position: relative; display: block; flex: none; width: var(--avatar-size); height: var(--avatar-size);
+  text-align: left; /* .home-cell centres text; the scaled avatar's left-top origin needs a left-aligned box */
 }
 .home-cell-avatar::before {
   content: ""; position: absolute; z-index: -1; top: 50%; left: 50%; transform: translate(-50%, -50%);

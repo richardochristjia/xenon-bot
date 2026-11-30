@@ -716,6 +716,22 @@ test("Home flower and footer fit changing canvas, with page scroll fallback for 
   await expect(page.getByRole("tabpanel", { name: /Plane tickets/ })).toHaveCSS("overflow-y", "auto");
 });
 
+test("Home comb avatars sit centred in their hexes on wide screens", async ({ page }) => {
+  await login(page, "S10");
+  for (const [width, height] of [[1280, 800], [1920, 1080]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    const avatars = page.locator(".home-hex .home-cell-avatar > .avatar");
+    await expect(avatars.first()).toBeVisible();
+    const offsets = await avatars.evaluateAll((els) => els.map((el) => {
+      const box = el.closest(".home-hex")!.getBoundingClientRect(), avatar = el.getBoundingClientRect();
+      return Math.abs(avatar.x + avatar.width / 2 - (box.x + box.width / 2));
+    }));
+    expect(offsets.length).toBeGreaterThan(0);
+    for (const offset of offsets) expect(offset).toBeLessThanOrEqual(0.5);
+  }
+});
+
 test("Home phone roster, filters and titles fit with 44px targets, light/system and reduced motion", async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, hasTouch: true, reducedMotion: "reduce", colorScheme: "light" });
   const page = await context.newPage();
