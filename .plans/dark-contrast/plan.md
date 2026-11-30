@@ -59,3 +59,6 @@ Contrast (WCAG): muted text ≥4.6:1 on page, card, `--control` and selected fil
   - `e2e/app.spec.ts` — axe `wcag2a`/`wcag2aa` scans on each page (catches contrast regressions). Run: `npm run e2e`.
   - `tests/*.test.ts` — unit tests, unaffected. Run: `npm test`.
   - Types: `npm run lint`.
+
+## Divergences
+- Fix round (review A1): `.chip` text in `globals.css` changed `#AEB7C2` -> `#C2CAD4`, a value outside the hex map, so chip text meets this plan's own >=7:1 target on the lifted `#2F3742` fill (5.93 -> 7.27:1). `.chip` is hard-coded in both themes (see Risks), so light-mode chips get the same change; the light token blocks stay byte-identical.
