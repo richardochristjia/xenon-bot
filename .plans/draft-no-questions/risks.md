@@ -1,0 +1,2 @@
+- tests/ac-server.test.ts leaves a detached `tsx server.ts` (Next dev lock) running after a run; the next `npm test` then fails with "Another next dev server is already running". Check: `pkill -f "loader.mjs server.ts"` before re-running tests.
+- The model may still slip questions into brief text despite "Do not ask questions" (src/server/draft.ts SYSTEM). Check: draft a real ticket and read the /forge brief (manual AC7).
