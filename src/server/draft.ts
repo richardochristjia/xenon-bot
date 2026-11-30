@@ -9,7 +9,7 @@ import { ensureWorktree } from "./worktree.ts";
 
 export interface DraftResult {
   kind: "prompt" | "needs_info"; model: "sonnet" | "opus";
-  confidence: "low" | "medium" | "high"; openQuestions: string[]; filesLookedAt: string[];
+  confidence: "low" | "medium" | "high"; filesLookedAt: string[];
   prompt: string; planeComment: string;
 }
 /** The part of `Plane` the draft step uses to fetch ticket materials: tests inject a fake. */
@@ -26,16 +26,16 @@ export type QueryFn = (p: { prompt: string; options: Record<string, unknown> }) 
 
 const SCHEMA = {
   type: "object", additionalProperties: false,
-  required: ["kind", "model", "confidence", "openQuestions", "filesLookedAt", "prompt", "planeComment"],
+  required: ["kind", "model", "confidence", "filesLookedAt", "prompt", "planeComment"],
   properties: {
     kind: { enum: ["prompt", "needs_info"] }, model: { enum: ["sonnet", "opus"] },
     confidence: { enum: ["low", "medium", "high"] },
-    openQuestions: { type: "array", items: { type: "string" } }, filesLookedAt: { type: "array", items: { type: "string" } },
+    filesLookedAt: { type: "array", items: { type: "string" } },
     prompt: { type: "string" }, planeComment: { type: "string" },
   },
 };
 
-const SYSTEM = `You are Xenon, a read-only drafting agent. Read the ticket and the repository in your working directory, answering from code only, and return either a brief (kind "prompt") or the questions blocking one (kind "needs_info", with a planeComment to post on the ticket). The brief is plain text of about 150 words for a developer who will plan the work next. Do not name any skill or slash command. Cover, in order: the goal in the ticket's own terms; the relevant code as file:line with why each place matters; what the code already does versus what the ticket asks for; open points. A title-only ticket with no description leans needs_info. When the prompt lists ticket materials, read them before drafting, cite their paths in the brief, and raise any unavailable ones as open points.`;
+const SYSTEM = `You are Xenon, a read-only drafting agent. Read the ticket and the repository in your working directory, answering from code only, and return either a brief (kind "prompt") or, when the ticket is blocked, kind "needs_info" with a planeComment to post on the ticket. The brief is plain text of about 150 words for a developer who will plan the work next. Do not name any skill or slash command. Do not ask questions: the developer settles them in the next step, so state what the code shows and what the ticket leaves unsaid as plain facts. Cover, in order: the goal in the ticket's own terms; the relevant code as file:line with why each place matters; what the code already does versus what the ticket asks for. A title-only ticket with no description leans needs_info. When the prompt lists ticket materials, read them before drafting, cite their paths in the brief, and name any unavailable ones in the brief.`;
 
 export const DRAFT_TOOLS = ["Read", "Grep", "Glob"];
 
@@ -94,7 +94,7 @@ export class Draft {
     try {
       const rule = this.labelRule(JSON.parse(t.labels));
       if ("block" in rule) return this.save(t, { kind: "needs_info", model: "sonnet", confidence: "high",
-        openQuestions: [], filesLookedAt: [], prompt: "", planeComment: rule.block.comment }, rule.block.kind);
+        filesLookedAt: [], prompt: "", planeComment: rule.block.comment }, rule.block.kind);
       const wt = await this.ensureWt(this.cfg, rule.project, ref);
       this.save(t, await this.runAgent(t, rule.project, wt, await this.materials(t, wt)));
     } catch (e) {
@@ -115,7 +115,7 @@ export class Draft {
     writeFileSync(join(root, ".gitignore"), "*\n");
     let v: any;
     try { v = await this.plane.view(t.ref); } catch {
-      return "Ticket materials: could not be loaded from Plane. Raise this as an open point.";
+      return "Ticket materials: could not be loaded from Plane. Say so in the brief.";
     }
     const files: string[] = [], skipped: string[] = [], unavailable: string[] = [];
     let count = 0, bytes = 0;
@@ -149,7 +149,7 @@ export class Draft {
     if (!files.length && !skipped.length && !unavailable.length) return "";
     return ["Ticket materials (files in your working directory; read them before drafting):", ...files,
       ...(skipped.length ? ["Skipped:", ...skipped.map((s) => `- ${s}`)] : []),
-      ...(unavailable.length ? ["Unavailable (raise these as open points):", ...unavailable.map((s) => `- ${s}`)] : [])].join("\n");
+      ...(unavailable.length ? ["Unavailable (say so in the brief):", ...unavailable.map((s) => `- ${s}`)] : [])].join("\n");
   }
 
   private async runAgent(t: any, p: Project, cwd: string, materials = ""): Promise<DraftResult> {
@@ -191,8 +191,8 @@ ${t.body_html || "(none)"}${materials && `\n\n${materials}`}`;
     if (r.kind === "prompt" && !r.prompt.trim()) r.kind = "needs_info";
     const now = new Date().toISOString();
     this.db.prepare(`INSERT OR REPLACE INTO drafts (ref, kind, model, confidence, open_questions, files_looked_at, prompt,
-      plane_comment, ticket_updated_at, created_at, block_kind) VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
-      .run(t.ref, r.kind, r.model, r.confidence, JSON.stringify(r.openQuestions), JSON.stringify(r.filesLookedAt),
+      plane_comment, ticket_updated_at, created_at, block_kind) VALUES (?,?,?,?,'[]',?,?,?,?,?,?)`)
+      .run(t.ref, r.kind, r.model, r.confidence, JSON.stringify(r.filesLookedAt),
         r.prompt, r.planeComment, t.updated_at, now, blockKind);
     this.db.prepare("UPDATE tickets SET milestone=?, changed_since_draft=0 WHERE ref = ?")
       .run(r.kind === "prompt" ? "prompt_ready" : "needs_info", t.ref);

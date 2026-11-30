@@ -15,7 +15,7 @@ import { Writeback } from "../src/server/writeback.ts";
 
 const cfg = () => validateConfig(JSON.parse(readFileSync("xenon.config.example.json", "utf8")));
 const result = (o: Partial<DraftResult> = {}): DraftResult => ({ kind: "prompt", model: "sonnet", confidence: "high",
-  openQuestions: [], filesLookedAt: ["a.ts"], prompt: "do FRONTENDWO-1", planeComment: "", ...o });
+  filesLookedAt: ["a.ts"], prompt: "do FRONTENDWO-1", planeComment: "", ...o });
 
 function setup(labels: string[], title = "Fix it", out: Partial<DraftResult> = {}, plane?: PlaneMaterials, wt = "/wt") {
   const c = cfg(), db = openDb(":memory:"), bus = new EventBus(), calls: any[] = [], events: XenonEvent[] = [];
@@ -40,7 +40,7 @@ describe("label rule (AC3)", () => {
     const { db, draft, calls, notes } = setup([]);
     await draft.draft("FRONTENDWO-1");
     expect(calls).toHaveLength(0);
-    expect(row(db)).toMatchObject({ kind: "needs_info", block_kind: "no_label" });
+    expect(row(db)).toMatchObject({ kind: "needs_info", block_kind: "no_label", open_questions: "[]" });
     expect(row(db).plane_comment).toMatch(/^Add one of: NHCS_ESS_MSS/);
     expect(milestone(db)).toBe("needs_info");
     expect(notes.list()).toEqual([]);
@@ -72,6 +72,16 @@ describe("draft agent", () => {
     expect(o.systemPrompt).toMatch(/plain text of about 150 words/);
     expect(o.systemPrompt).toMatch(/Do not name any skill or slash command/);
     expect(o.systemPrompt).not.toMatch(/diagnose-bug|\/forge/);
+  });
+  it("asks no questions: no openQuestions in the schema, no open points in the prompt", async () => {
+    const { db, draft, calls } = setup(["klip-frontend"], "[Bug] broken");
+    await draft.draft("FRONTENDWO-1");
+    const o = calls[0].options;
+    expect(o.outputFormat.schema.properties).not.toHaveProperty("openQuestions");
+    expect(o.outputFormat.schema.required).not.toContain("openQuestions");
+    expect(o.systemPrompt).not.toMatch(/open point/i);
+    expect(o.systemPrompt).toMatch(/Do not ask questions/);
+    expect(row(db).open_questions).toBe("[]");
   });
   it("empty prompt becomes needs_info without an error notification", async () => {
     const { db, draft, notes } = setup(["klip-frontend"], "x", { prompt: "  " });
@@ -290,12 +300,13 @@ describe("ticket materials", () => {
   it("5: a page not_found still saves the draft and is listed unavailable (AC8)", async () => {
     const r = await materialsRun({ page_links: [{ page_id: P1, page_title: "Gone" }] }, { [P1]: new PlaneError("not_found", "no page") });
     expect(milestone(r.db)).toBe("prompt_ready");
-    expect(r.prompt).toMatch(/Unavailable \(raise these as open points\):\n- page Gone \(not_found\)/);
+    expect(r.prompt).toMatch(/Unavailable \(say so in the brief\):\n- page Gone \(not_found\)/);
   });
   it("6: a view failure still saves the draft and says materials are unavailable (AC8)", async () => {
     const r = await materialsRun(new PlaneError("exec", "boom"));
     expect(milestone(r.db)).toBe("prompt_ready");
     expect(r.prompt).toMatch(/Ticket materials: could not be loaded from Plane/);
+    expect(r.prompt).not.toMatch(/open point/i);
   });
   it("7: applies the file, size and page caps and lists the rest as skipped (AC9)", async () => {
     const assets = [asset(0, 25 * 1024 * 1024), ...Array.from({ length: 12 }, (_, i) => asset(i + 1))];
