@@ -1,0 +1,6 @@
+- `plane issues view` output shape is assumed top-level (`assets`, `page_links`, `body_html`), per the plan's probe. If the CLI nests it (e.g. under `issue`), no materials are found and the draft runs without them (src/server/draft.ts materials()). Check: draft FRONTENDWO-2 in the real app.
+- Pasted page URL format is inferred, not tested against a real pasted link (regex in src/server/draft.ts materials()). Check: manual check 2 in tasks.md.
+- The attachment path listed in the prompt uses basename of the CLI's `output` path; the CLI itself decides where it writes under `--output <dir>/`. A crafted asset name relies on the CLI not writing outside that dir. Check: real download of an asset with a slash in its name.
+- Asset `size` missing or non-numeric counts as 0 toward the 20 MB cap, so an unsized large file is still downloaded. Check: inspect `assets[].size` in a real `issues view`.
+- In fixture mode the real `Plane` is passed to Draft, so a fixture draft calls the `plane` CLI; it fails and the prompt says materials could not be loaded (non-blocking). Check: draft in fixture mode.
+- tests/ac-server.test.ts ("real server in fixture mode") fails with "server exited 1" in this environment both with and without this change; not caused by it, cause unconfirmed.
