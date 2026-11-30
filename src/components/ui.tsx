@@ -3,12 +3,12 @@ import type { Session, Ticket } from "@/lib/store";
 
 export const PROJECT_COLORS: Record<string, { dot: string; bg: string; fg: string; stack: string }> = {
   NHCS_ESS_MSS: { dot: "#2DD4BF", bg: "#123B37", fg: "#7DEBDB", stack: "React + Vite" },
-  NHCS_Frontend: { dot: "#A78BFA", bg: "#2A2245", fg: "#C9B8FF", stack: "Nuxt 2" },
-  Athenix_Frontend: { dot: "#F472B6", bg: "#3B1C33", fg: "#F9A8D4", stack: "Nuxt 3" },
+  NHCS_Frontend: { dot: "#A78BFA", bg: "#342B55", fg: "#C9B8FF", stack: "Nuxt 2" },
+  Athenix_Frontend: { dot: "#F472B6", bg: "#47223D", fg: "#F9A8D4", stack: "Nuxt 3" },
   "klip-frontend": { dot: "#A3E635", bg: "#26360F", fg: "#C6F27A", stack: "React 19 + Vite" },
   "HCPlus Mobile": { dot: "#7DD3FC", bg: "#14304A", fg: "#A9E2FD", stack: "Flutter" },
 };
-const NEUTRAL = { dot: "#8B95A3", bg: "#1E242C", fg: "#C2CAD4", stack: "" };
+const NEUTRAL = { dot: "#9CA6B3", bg: "#2F3742", fg: "#C2CAD4", stack: "" };
 export const projectColor = (label?: string) => (label && PROJECT_COLORS[label]) || NEUTRAL;
 /** The single registered label of a ticket, or undefined when it has none or several. */
 export const projectOf = (t: Ticket, registered: string[]) => {

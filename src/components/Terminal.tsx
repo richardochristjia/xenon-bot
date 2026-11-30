@@ -12,7 +12,7 @@ export function Terminal({ sid, live, visible, focusKey }: { sid: string; live: 
     (async () => {
       const [{ Terminal: XTerm }, { FitAddon }] = await Promise.all([import("@xterm/xterm"), import("@xterm/addon-fit")]);
       if (closed || !box.current) return;
-      t = new XTerm({ fontFamily: '"JetBrains Mono", ui-monospace, monospace', fontSize: 12, lineHeight: 1.0, scrollback: 10000, cursorBlink: true, theme: { background: "#07090C", foreground: "#C9D1DB" } });
+      t = new XTerm({ fontFamily: '"JetBrains Mono", ui-monospace, monospace', fontSize: 12, lineHeight: 1.0, scrollback: 10000, cursorBlink: true, theme: { background: "#0D1015", foreground: "#C9D1DB" } });
       const f = new FitAddon();
       t.loadAddon(f); t.open(box.current); term.current = t;
       const send = (m: string) => ws?.readyState === WebSocket.OPEN && ws.send(m);

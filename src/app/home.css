@@ -1,10 +1,10 @@
 .home-shell {
-  --home-stage: #0f1318;
-  --home-wait: #17140e;
-  --home-host: #101828;
-  --home-peek: #131820;
+  --home-stage: #141920;
+  --home-wait: #2A2418;
+  --home-host: #1A2436;
+  --home-peek: #1E242D;
   --home-hex: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
-  --home-accent: #3a4350;
+  --home-accent: #4A5464;
 }
 :root[data-theme="light"] .home-shell {
   --home-stage: #f9f8f5;
