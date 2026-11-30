@@ -1,0 +1,4 @@
+- Plan says `askWorktree(cfg, p)` refreshes only when no answer is running; the function cannot see the `Ask` caps (not built yet). Added an optional third arg `idle = true` that `Ask` passes in phase 2. Read: worktree.ts, draft.ts.
+- Plan says the hook records a blocked count; a bare callback has nowhere to put it. `pathGuard(root, onDeny?)` takes a callback that `Ask` uses in phase 2.
+- Plan says Glob/Grep patterns are denied when absolute or containing `..`; `~` prefix also denied (shell-style home path), same intent.
+- `git` here is `promisify(execFile)` as in worktree.ts; reused. No other plan/code mismatch in phase 1.
