@@ -14,6 +14,7 @@ import { Notifications } from "../src/server/notifications.ts";
 import { HostRunner, sanitizeBrief } from "../src/server/runner.ts";
 import { Sessions } from "../src/server/sessions.ts";
 import { listAudit } from "../src/server/audit.ts";
+import { viewerBlock } from "../src/server/auth.ts";
 
 const sh = (cwd: string, ...a: string[]) => execFileSync("git", a, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 const tmp = () => mkdtempSync(join(tmpdir(), "xenon-s-"));
@@ -341,11 +342,9 @@ describe("recovery and resume", () => {
     expect((await post(s, sid))?.status).toBe(200);
     expect(s.row("SELECT milestone m FROM tickets").m).toBe("shipping");
   });
-  it("7: live, ended and no-slot rows give 409", async () => {
+  it("7: live and no-slot rows give 409", async () => {
     const s = setup(1), [sid] = await running(s, 1);
     expect((await post(s, sid))?.status).toBe(409); // live
-    s.db.prepare("UPDATE sessions SET status='ended'").run();
-    expect((await post(s, sid))?.status).toBe(409);
     s.db.prepare("UPDATE sessions SET status='failed'").run();
     s.ticket("FRONTENDWO-2");
     await s.sessions.approve("FRONTENDWO-2"); // takes the only slot
@@ -367,5 +366,70 @@ describe("recovery and resume", () => {
     expect(s.spawned[1].args).toContain("--session-id");
     expect(s.row("SELECT status FROM sessions WHERE id=?", sid).status).toBe("ended");
     expect(s.row("SELECT COUNT(*) n FROM sessions").n).toBe(2);
+  });
+});
+
+describe("end session", () => {
+  const live = async (s: ReturnType<typeof setup>, pr = true, n = 1) => {
+    for (let i = 1; i <= n; i++) { s.ticket(`FRONTENDWO-${i}`); await s.sessions.approve(`FRONTENDWO-${i}`); }
+    if (pr) s.db.prepare("UPDATE tickets SET pr=?, milestone='pr_open' WHERE ref='FRONTENDWO-1'").run('{"number":7}');
+    return s.row("SELECT id FROM sessions WHERE ref='FRONTENDWO-1'").id as string;
+  };
+  const post = (s: ReturnType<typeof setup>, sid: string, a: string) => s.sessions.handle("POST", `/api/sessions/${sid}/${a}`);
+
+  it("1: ends a live session with a PR, audited as owner", async () => {
+    const s = setup(), sid = await live(s);
+    expect((await post(s, sid, "end"))?.status).toBe(200);
+    await wait(() => s.row("SELECT status FROM sessions").status === "ended");
+    expect(s.ptys[0].killed).toBe(true);
+    expect(s.row("SELECT status, ended_at FROM sessions").ended_at).toBeTruthy();
+    expect(listAudit(s.db).some((a: any) => a.action === "session.end" && a.actor === "owner")).toBe(true);
+  });
+  it("2: refuses without a PR", async () => {
+    const s = setup(), sid = await live(s, false);
+    expect((await post(s, sid, "end"))?.status).toBe(409);
+    expect(s.ptys[0].killed).toBe(false);
+    expect(s.row("SELECT status FROM sessions").status).toBe("waiting_on_you");
+  });
+  it("3: refuses an ended row, 404 for unknown sid", async () => {
+    const s = setup(), sid = await live(s);
+    await post(s, sid, "end");
+    await wait(() => s.row("SELECT status FROM sessions").status === "ended");
+    expect((await post(s, sid, "end"))?.status).toBe(409);
+    expect((await post(s, "nope", "end"))?.status).toBe(404);
+  });
+  it("4: frees the slot so a queued ticket starts", async () => {
+    const s = setup(1), sid = await live(s);
+    s.ticket("FRONTENDWO-2");
+    expect((await s.sessions.approve("FRONTENDWO-2")).body).toEqual({ queuePosition: 1 });
+    await post(s, sid, "end");
+    await wait(() => s.spawned.length === 2);
+    expect(s.spawned[1].args).toContain("FRONTENDWO-2");
+  });
+  it("5: resumes an ended row with --resume, milestone unchanged", async () => {
+    const s = setup(), sid = await live(s);
+    s.db.prepare("UPDATE sessions SET prompted=1").run();
+    await post(s, sid, "end");
+    await wait(() => s.row("SELECT status FROM sessions").status === "ended");
+    expect((await post(s, sid, "resume"))?.status).toBe(200);
+    expect(s.spawned[1].args.slice(0, 2)).toEqual(["--resume", sid]);
+    expect(s.row("SELECT milestone m FROM tickets").m).toBe("pr_open");
+  });
+  it("6: resume is refused while the ticket has a running session", async () => {
+    const s = setup(), sid = await live(s);
+    s.db.prepare("UPDATE sessions SET prompted=1").run();
+    await post(s, sid, "end");
+    await wait(() => s.row("SELECT status FROM sessions").status === "ended");
+    s.db.prepare("INSERT INTO sessions (id,ref,slot,status,hook_token,worktree,started_at) VALUES ('r2','FRONTENDWO-1',2,'working','k','/x','z')").run();
+    expect((await post(s, sid, "resume"))?.status).toBe(409);
+  });
+  it("7: Start over is refused on an ended row", async () => {
+    const s = setup(), sid = await live(s);
+    await post(s, sid, "end");
+    await wait(() => s.row("SELECT status FROM sessions").status === "ended");
+    expect((await post(s, sid, "restart"))?.status).toBe(409);
+  });
+  it("8: viewers cannot POST /end", () => {
+    expect(viewerBlock("POST", "/api/sessions/x/end")).toBe(403);
   });
 });
