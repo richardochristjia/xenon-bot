@@ -21,3 +21,11 @@ outcome: 1d3b605 .chip text #C2CAD4 (7.27:1); C1/C2 left open; divergence noted 
 ## Verify
 status: done
 outcome: lint clean; test 123 pass/4 skip/1 baseline fail (ac-server); e2e could not run (dev server holds port 4600); no formatter
+
+## Push and merge-request link
+status: done
+outcome: GitHub PR https://github.com/richardochristjia/xenon-bot/pull/15 (no merge from main needed)
+
+## CI status
+status: done
+outcome: no checks configured (no .github/workflows); CI unknown
