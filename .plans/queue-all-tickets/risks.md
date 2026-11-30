@@ -1,0 +1,3 @@
+- tests/ac-server.test.ts fails at startup in this environment (a developer `tsx server.ts` holds the Next dev lock), unrelated to this change. Check: stop the dev server, then `npm test`.
+- The /sessions/FRONTENDWO-1 title bar fix relies on `ticketOf` now falling back to `closedTickets`, but the session page was not opened in a browser. Check: open /sessions/FRONTENDWO-1 after restart.
+- Closed rows link to /tickets/<ref> even when a session exists, so a Done ticket's session is reached only from Home or its URL. Check: open a Done ticket with a session in the Queue.
