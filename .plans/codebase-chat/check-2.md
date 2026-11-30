@@ -1,0 +1,4 @@
+- Plan says `ask()` yields `error` events for 400/403/410/429; those are HTTP statuses before the stream starts. `Ask.ask` throws `AskError(status, code)` before its first yield, so the route can prime the generator and answer with the status (phase 3). Read: plan.md phase 2/3.
+- Plan has the route and the class share `user`; `ask({user})` takes the user id string only (the route audits the display name). Read: auth.ts usage in plan.
+- Plan says `ensure(cfg, p)`; phase 1 added `idle`, so `Ask` calls `ensure(cfg, p, idle)` with idle false while another answer runs on that project. Read: ask.ts.
+- Plan says rate-limit detection is "the same as in draft"; draft.ts keeps it inline in `runAgent` (draft.ts:166-185), so `Ask` repeats the two checks and reuses only the three exported helpers.

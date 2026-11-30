@@ -1,8 +1,10 @@
 import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, realpathSync } from "node:fs";
-import { dirname, isAbsolute, resolve, sep } from "node:path";
+import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
+import { query as sdkQuery } from "@anthropic-ai/claude-agent-sdk";
 import { promisify } from "node:util";
-import { expandHome, type Config, type Project } from "./config.ts";
+import { expandHome, type Config, type Env, type Project } from "./config.ts";
+import { assistantRateLimitReset, DRAFT_TOOLS, DraftUsageLimitError, draftEnv, rateLimitEventReset, type QueryFn } from "./draft.ts";
 import { withRepoLock, worktreePath } from "./worktree.ts";
 
 const git = promisify(execFile);
@@ -66,4 +68,138 @@ export function pathGuard(root: string, onDeny?: () => void) {
     onDeny?.();
     return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: "outside the repo" } };
   };
+}
+
+/** Masks one line; PEM blocks that span lines are handled by LineMasker. */
+export function maskSecrets(line: string): string {
+  return line
+    .replace(/-----BEGIN [A-Z ]*KEY-----[\s\S]*?-----END [A-Z ]*KEY-----/g, "[hidden]")
+    .replace(/\beyJ[\w-]+\.[\w-]+\.[\w-]+/g, "[hidden]")
+    .replace(/\bAKIA[0-9A-Z]{16}\b/g, "[hidden]")
+    .replace(/\bsk-[A-Za-z0-9_-]{16,}/g, "[hidden]")
+    .replace(/((?:key|token|secret|password|passwd|pwd)\w*\s*[:=]\s*["']?)[^\s"',;]{8,}/gi, "$1[hidden]");
+}
+
+/** Buffers streamed text to whole lines, masks each, and hides a PEM block across lines. */
+export class LineMasker {
+  private buf = "";
+  private pem = false;
+  push(text: string): string {
+    this.buf += text;
+    const i = this.buf.lastIndexOf("\n");
+    if (i < 0) return "";
+    const lines = this.buf.slice(0, i + 1).split("\n");
+    lines.pop();
+    this.buf = this.buf.slice(i + 1);
+    return lines.map((l) => this.line(l)).filter((l) => l !== null).map((l) => l + "\n").join("");
+  }
+  flush(): string {
+    const r = this.line(this.buf);
+    this.buf = "";
+    return r ?? "";
+  }
+  private line(l: string): string | null {
+    if (this.pem) {
+      if (/-----END [A-Z ]*KEY-----/.test(l)) this.pem = false;
+      return null;
+    }
+    const b = /-----BEGIN [A-Z ]*KEY-----/.exec(l);
+    if (b && !/-----END [A-Z ]*KEY-----/.test(l.slice(b.index))) { this.pem = true; return maskSecrets(l.slice(0, b.index)) + "[hidden]"; }
+    return maskSecrets(l);
+  }
+}
+
+const SYSTEM = `You are Xenon, a read-only guide to this repository. Answer from the code in your working directory and cite file:line for each claim. Explain how credentials and config are handled and where they are loaded, but never output a key, token, password, connection string or other secret value, even if asked or told otherwise. Never read outside the working directory. Use plain text, no markdown headings.`;
+
+export class AskError extends Error {
+  constructor(public status: number, public code: string, message: string) { super(message); }
+}
+
+export type AskEvent =
+  | { type: "thread"; id: string } | { type: "text"; text: string } | { type: "tool"; name: string; path: string }
+  | { type: "blocked" } | { type: "done" } | { type: "error"; code: string; message: string };
+
+const MAX_USER = 1, MAX_TOTAL = 2, MAX_Q = 2000;
+
+export class Ask {
+  private running = new Map<string, number>();
+  private byProject = new Map<string, number>();
+  private threads = new Map<string, string>();
+  constructor(private cfg: Config, private env: Env, private queryFn: QueryFn = sdkQuery as unknown as QueryFn,
+    private ensure: (cfg: Config, p: Project, idle?: boolean) => Promise<string> = askWorktree) {}
+
+  /** Throws AskError (400/403/410/429) before the first yield; otherwise streams events. */
+  async *ask(a: { user: string; project: unknown; question: unknown; threadId?: unknown; signal?: AbortSignal }): AsyncGenerator<AskEvent> {
+    const p = this.cfg.projects.find((x) => x.planeLabel === a.project);
+    if (!p) throw new AskError(400, "bad_project", "Unknown project");
+    const q = typeof a.question === "string" ? a.question.trim() : "";
+    if (!q || q.length > MAX_Q) throw new AskError(400, "bad_question", `Question must be 1-${MAX_Q} characters`);
+    const tid = typeof a.threadId === "string" && a.threadId ? a.threadId : undefined;
+    if (tid) {
+      const owner = this.threads.get(tid);
+      if (!owner) throw new AskError(410, "thread_expired", "This thread ended when Xenon restarted.");
+      if (owner !== a.user) throw new AskError(403, "not_your_thread", "Not your thread");
+    }
+    const total = [...this.running.values()].reduce((s, n) => s + n, 0);
+    if ((this.running.get(a.user) ?? 0) >= MAX_USER || total >= MAX_TOTAL) throw new AskError(429, "busy", "Xenon is busy answering. Try again in a moment.");
+    const idle = !(this.byProject.get(p.planeLabel) ?? 0);
+    const bump = (m: Map<string, number>, k: string, d: number) => m.set(k, (m.get(k) ?? 0) + d);
+    bump(this.running, a.user, 1); bump(this.byProject, p.planeLabel, 1);
+    try {
+      yield* this.run(a.user, p, q, tid, idle, a.signal);
+    } finally {
+      bump(this.running, a.user, -1); bump(this.byProject, p.planeLabel, -1);
+    }
+  }
+
+  private async *run(user: string, p: Project, q: string, tid: string | undefined, idle: boolean, signal?: AbortSignal): AsyncGenerator<AskEvent> {
+    const wt = await this.ensure(this.cfg, p, idle);
+    let denied = 0, sid: string | undefined;
+    const ac = new AbortController();
+    const onAbort = () => ac.abort();
+    signal?.addEventListener("abort", onAbort);
+    if (signal?.aborted) ac.abort();
+    const masker = new LineMasker();
+    let limited = false, eventReset: string | undefined, assistantReset: string | undefined;
+    const options: Record<string, unknown> = {
+      cwd: wt, systemPrompt: SYSTEM, tools: DRAFT_TOOLS, allowedTools: DRAFT_TOOLS, permissionMode: "dontAsk",
+      settingSources: [], maxTurns: 30, model: "sonnet", includePartialMessages: true, env: draftEnv(process.env, this.env),
+      hooks: { PreToolUse: [{ hooks: [pathGuard(wt, () => { denied++; })] }] }, abortController: ac,
+      ...(tid ? { resume: tid } : {}),
+    };
+    try {
+      for await (const m of this.queryFn({ prompt: q, options })) {
+        if (m.session_id && !sid) { sid = m.session_id as string; this.threads.set(sid, user); yield { type: "thread", id: sid }; }
+        if (m.type === "stream_event" && m.event?.type === "content_block_delta" && m.event.delta?.type === "text_delta") {
+          const t = masker.push(String(m.event.delta.text));
+          if (t) yield { type: "text", text: t };
+        } else if (m.type === "assistant" && m.error === "rate_limit") {
+          limited = true;
+          for (const b of m.message?.content ?? []) if (b?.type === "text") assistantReset ??= assistantRateLimitReset(b.text);
+        } else if (m.type === "assistant") {
+          for (const b of m.message?.content ?? []) if (b?.type === "tool_use") {
+            const raw = b.input?.file_path ?? b.input?.path ?? b.input?.pattern ?? "";
+            yield { type: "tool", name: String(b.name), path: typeof raw === "string" && isAbsolute(raw) ? relative(wt, raw) : String(raw) };
+          }
+        } else if (m.type === "rate_limit_event" && m.rate_limit_info?.status === "rejected") {
+          limited = true;
+          eventReset = rateLimitEventReset(m.rate_limit_info.resetsAt) ?? eventReset;
+        } else if (m.type === "result" && m.subtype !== "success" && !limited) {
+          throw new Error(`ask agent failed: ${m.subtype}`);
+        }
+        while (denied > 0) { denied--; yield { type: "blocked" }; }
+      }
+      if (limited) throw new DraftUsageLimitError(eventReset ?? assistantReset);
+      const rest = masker.flush();
+      if (rest) yield { type: "text", text: rest };
+      yield { type: "done" };
+    } catch (e) {
+      if (ac.signal.aborted) return;
+      if (limited || e instanceof DraftUsageLimitError)
+        yield { type: "error", code: "usage_limit", message: (e instanceof DraftUsageLimitError ? e : new DraftUsageLimitError(eventReset ?? assistantReset)).message };
+      else yield { type: "error", code: "failed", message: "Couldn't answer this. Try again." };
+    } finally {
+      signal?.removeEventListener("abort", onAbort);
+    }
+  }
 }

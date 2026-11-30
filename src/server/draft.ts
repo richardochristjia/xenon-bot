@@ -47,13 +47,13 @@ export function draftEnv(src: NodeJS.ProcessEnv, env: Env): Record<string, strin
   return out;
 }
 
-class DraftUsageLimitError extends Error {
+export class DraftUsageLimitError extends Error {
   constructor(reset?: string) {
     super(`Claude usage limit reached. Try again ${reset ? `after ${reset}` : "later"}.`);
   }
 }
 
-function rateLimitEventReset(seconds: unknown): string | undefined {
+export function rateLimitEventReset(seconds: unknown): string | undefined {
   if (typeof seconds !== "number" || !Number.isSafeInteger(seconds)) return;
   const reset = seconds * 1000, now = Date.now();
   if (reset <= now || reset > now + 32 * 24 * 60 * 60 * 1000) return;
@@ -62,7 +62,7 @@ function rateLimitEventReset(seconds: unknown): string | undefined {
   }).format(Math.ceil(reset / 60_000) * 60_000);
 }
 
-function assistantRateLimitReset(text: unknown): string | undefined {
+export function assistantRateLimitReset(text: unknown): string | undefined {
   if (typeof text !== "string" || text.length > 128) return;
   const match = /^You've hit your (?:\d{1,2}-hour|weekly) limit · resets ((?:1[0-2]|[1-9])(?::[0-5]\d)?(?:am|pm)) \(([A-Za-z][A-Za-z0-9_+-]*(?:\/[A-Za-z0-9_+-]+)*)\)$/.exec(text.trim());
   if (!match) return;

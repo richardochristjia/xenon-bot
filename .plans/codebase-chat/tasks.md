@@ -5,11 +5,11 @@
 - [x] Add the `pathGuard(root)` PreToolUse hook: check `file_path`/`path` containment, and deny an absolute or `..` Glob `pattern` or Grep `glob`
 
 ## Ask agent
-- [ ] Export `DraftUsageLimitError`, `rateLimitEventReset` and `assistantRateLimitReset` from `src/server/draft.ts`, with no change in behaviour
-- [ ] Add `maskSecrets(line)` and a `LineMasker` that buffers to whole lines and keeps PEM block state
-- [ ] Add the `Ask` class with SDK options (tools, dontAsk, settingSources [], hook, `draftEnv`, sonnet, maxTurns 30, includePartialMessages, abortController, `resume`) and the SYSTEM prompt
-- [ ] Stream events: thread, text (masked), tool (repo-relative path), blocked, done, error (usage limit through the shared helpers)
-- [ ] Add the caps (1 per user, 2 in total), the thread-owner map (403 for another user's thread, 410 for an unknown thread) and input checks (unknown project or bad question length gives 400)
+- [x] Export `DraftUsageLimitError`, `rateLimitEventReset` and `assistantRateLimitReset` from `src/server/draft.ts`, with no change in behaviour
+- [x] Add `maskSecrets(line)` and a `LineMasker` that buffers to whole lines and keeps PEM block state
+- [x] Add the `Ask` class with SDK options (tools, dontAsk, settingSources [], hook, `draftEnv`, sonnet, maxTurns 30, includePartialMessages, abortController, `resume`) and the SYSTEM prompt
+- [x] Stream events: thread, text (masked), tool (repo-relative path), blocked, done, error (usage limit through the shared helpers)
+- [x] Add the caps (1 per user, 2 in total), the thread-owner map (403 for another user's thread, 410 for an unknown thread) and input checks (unknown project or bad question length gives 400)
 
 ## Route and auth
 - [ ] Make `viewerBlock` allow `POST /api/ask`
@@ -27,8 +27,8 @@
 
 ## Tests
 - [x] tests/ask.test.ts: path guard (outside, `..`, symlink, Glob pattern, Grep glob, inside and no path)
-- [ ] tests/ask.test.ts: sparse worktree against a temp git repo, an old worktree cleaned, the repo lock serializes the Ask refresh and a session ensure
-- [ ] tests/ask.test.ts: agent options on the first and resumed calls, masking (including a PEM split across chunks), usage limit, caps, thread owners, input checks, audit row
+- [x] tests/ask.test.ts: sparse worktree against a temp git repo, an old worktree cleaned, the repo lock serializes the Ask refresh and a session ensure
+- [x] tests/ask.test.ts: agent options on the first and resumed calls, masking (including a PEM split across chunks), usage limit, caps, thread owners, input checks, audit row (audit row test waits for the route phase)
 - [ ] tests/ask.test.ts: `placeLauncher` and `isDrag`
 - [ ] tests/core.test.ts: `viewerBlock` allows `POST /api/ask` and still blocks other POSTs
 - [ ] e2e/app.spec.ts: floating chat walkthrough (all pages, not on login, thread survives navigation, full screen and Esc, New thread, 390px sheet, drag to the left and reload, click does not drag, axe)
