@@ -6,6 +6,7 @@ import type { EventBus } from "./events.ts";
 import type { Sync } from "./sync.ts";
 import type { Gitea } from "./gitea.ts";
 import type { Notifications } from "./notifications.ts";
+import { ticketFinished } from "./sessions.ts";
 import { listAudit } from "./audit.ts";
 import { expandHome } from "./config.ts";
 import { plain } from "../lib/plane-text.ts";
@@ -74,7 +75,7 @@ export class Api {
     const t = this.db.prepare("SELECT pr, wrong_base, review FROM tickets WHERE ref = ?").get(s.ref) as any;
     const writebacks = this.db.prepare("SELECT id, kind, payload, ok, error, created_at at FROM writebacks WHERE ref = ? ORDER BY id DESC").all(s.ref);
     const { hook_token: _h, scrollback_tail: _s, ...pub } = s;
-    return { session: pub, pr: j(t?.pr), wrongBase: !!t?.wrong_base, review: j(t?.review), writebacks };
+    return { session: pub, pr: j(t?.pr), wrongBase: !!t?.wrong_base, review: j(t?.review), writebacks, endable: ["working", "waiting_on_you", "idle"].includes(s.status) && ticketFinished(this.db, s.ref) };
   }
 
   /** Claude Code card: is the OAuth token set, and does `claude --version` run. */

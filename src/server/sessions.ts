@@ -21,6 +21,11 @@ const g = async (cwd: string, ...a: string[]) => (await git("git", ["-C", cwd, .
 const RUNNING = "('working','waiting_on_you','idle')";
 const ANSI = /\x1b\[[0-9;?]*[ -\/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b./g;
 
+/** A ticket is finished once it has a PR or Plane says Done/Cancelled (same literals as sync.ts). */
+export function ticketFinished(db: DB, ref: string): boolean {
+  return !!db.prepare("SELECT 1 FROM tickets WHERE ref = ? AND (pr IS NOT NULL OR state IN ('Done','Cancelled'))").get(ref);
+}
+
 type Res = { status: number; body: unknown };
 export class Blocked extends Error {}
 
@@ -134,8 +139,8 @@ export class Sessions {
     this.live.delete(sid);
     const s = this.db.prepare("SELECT ref FROM sessions WHERE id = ?").get(sid) as any;
     if (this.beforeEnd) await this.beforeEnd(s.ref).catch(() => {});
-    const t = this.db.prepare("SELECT pr, milestone FROM tickets WHERE ref = ?").get(s.ref) as any;
-    const failed = !t.pr && t.milestone !== "done";
+    const t = this.db.prepare("SELECT milestone FROM tickets WHERE ref = ?").get(s.ref) as any;
+    const failed = !ticketFinished(this.db, s.ref) && t.milestone !== "done";
     this.db.prepare("UPDATE sessions SET status=?, ended_at=?, scrollback_tail=?, current_tool=NULL, exit_code=? WHERE id=?")
       .run(failed ? "failed" : "ended", new Date().toISOString(), tail, Number.isInteger(code) ? code : null, sid);
     if (failed) this.db.prepare("UPDATE tickets SET milestone='failed' WHERE ref=?").run(s.ref);
@@ -179,13 +184,12 @@ export class Sessions {
     return { s };
   }
 
-  /** Owner stops a live session whose ticket has a PR; onExit then marks the row ended and starts the next queued ticket. */
+  /** Owner stops a live session whose ticket is finished (PR, or Done/Cancelled in Plane); onExit then marks the row ended and starts the next queued ticket. */
   end(sid: string): Res {
     const s = this.db.prepare("SELECT ref, status FROM sessions WHERE id = ?").get(sid) as any;
     if (!s) return { status: 404, body: { error: "not_found" } };
-    const t = this.db.prepare("SELECT pr FROM tickets WHERE ref = ?").get(s.ref) as any;
     const h = this.live.get(sid);
-    if (!h || !t?.pr || !["working", "waiting_on_you", "idle"].includes(s.status)) return { status: 409, body: { error: "not endable" } };
+    if (!h || !ticketFinished(this.db, s.ref) || !["working", "waiting_on_you", "idle"].includes(s.status)) return { status: 409, body: { error: "not endable" } };
     audit(this.db, "owner", "session.end", sid);
     h.kill();
     return { status: 200, body: { ok: true } };

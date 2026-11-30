@@ -1,0 +1,3 @@
+- tests/ac-server.test.ts (real server in fixture mode) exits 1 at startup, also on the untouched baseline (stash check), so unrelated to this change. Check: run `npm test` on development.
+- Slim bar and End/Resume buttons are not exercised by any automated test (page.tsx has no component tests). Check: manual step in plan.md AC9.
+- Fixture `endable` is true only for live sessions whose ticket milestone is pr_open. Check: fixture walkthrough on a session page.
