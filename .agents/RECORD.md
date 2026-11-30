@@ -77,3 +77,5 @@ Entries are added or amended **only with human approval**.
 - (home) On desktop viewports that fit the side-by-side layout, Agents Home locks page scroll and only the active ticket tab body scrolls.
 - (home) The Agents Home ticket panel defaults to Plane tickets and remembers its active tab for the browser session.
 - (home) The Agents Home peek previews agent output without sending input to the session.
+- (draft) Drafting downloads a ticket's Plane attachments, linked pages and Plane page URLs found in its description into an untracked folder in the ticket's worktree, where the draft agent and the session both read them.
+- (draft) Ticket attachments and pages are fetched only when drafting, never on Sync.
