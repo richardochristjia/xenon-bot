@@ -8,3 +8,9 @@
 - Touch drag (pointer events with `touch-action: none`) is untested by the mouse-based e2e (src/components/AskWidget.tsx launcher). Check: the manual phone drag item.
 - Launcher drag is mouse-tested at 1280px only; on a narrow window the left snap (left 88px) may overlap page content under the sheet breakpoint. Check: drag at 700px wide.
 - AC13 e2e and tests/ac-server.test.ts ran only in a repo copy (port 4611), not in the repo, because a dev server holds port 4600 and .next/dev. Check: stop the dev server, run npm test and npm run e2e in the repo. The Manual checks in tasks.md are manual and stay unticked.
+
+## Review risks
+- SECRET_GLOBS is a deny list and will lag. Consider an allowlist. Brace and symlink glob bypasses are unconfirmed against the real SDK.
+- A slot leak (askRoute throw) can lock out all users until restart. Fixed in b102b65 (gen.return in finally).
+- Fix step: the new sparse rules `!id_*`, `!*service-account*` and `!*adminsdk*` also hide ordinary source files with those names (e.g. `id_utils.ts`), so the chat cannot cite them. Accepted by falsify; narrow the glob if a project hits it.
+- Spec check: ac-server (6/6) and e2e (38/38) re-ran in a repo copy on port 4611 after the review fixes; `npm test` in this checkout fails only ac-server (dev server holds .next/dev). Record entries match plan.md. SECRET_GLOBS deliberately leaves out application-*.properties, appsettings.*.json and .yarnrc.yml (falsify.md).
