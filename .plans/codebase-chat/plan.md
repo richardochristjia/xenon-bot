@@ -375,3 +375,7 @@ Add:
 - (chat) Chat transcripts persist to Claude's session store on the server, including file contents the agent read.
 - (chat) The server resumes a chat thread only for the user who started it, and only until the server restarts.
 - (chat) The codebase chat is bounded by one running answer per user and two across all users.
+
+## Divergence notes
+
+- UI: the Xe badge on the robot uses `#2569CF` instead of `#2F78E0`; white 7px text on `#2F78E0` is 4.3:1 and axe (wcag2aa) rejects it. The panel project picker has no colour dot because `Project` carries no colour.

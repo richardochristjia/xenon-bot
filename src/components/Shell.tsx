@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { AskWidget } from "./AskWidget";
 import { AtomO, Kbd } from "./ui";
 import { homeAttention } from "@/lib/home";
 import { ago, liveSession, ticketHref, useViewer, useXenon, waitingCount, XenonProvider } from "@/lib/store";
@@ -235,6 +236,7 @@ function Frame({ children }: { children: ReactNode }) {
       <span className="sr" aria-live="polite">{path === "/" ? `${n} agents need you` : n ? `${n} waiting on you` : ""}</span>
       <Toasts />
       <Shortcuts />
+      <AskWidget />
     </div>
   );
 }

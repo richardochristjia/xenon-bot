@@ -774,3 +774,79 @@ test("Home phone roster, filters and titles fit with 44px targets, light/system 
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await context.close();
 });
+
+test("Floating chat: launcher everywhere, thread survives navigation, full screen, sheet, drag", async ({ page, browser, baseURL }) => {
+  await login(page, "S10");
+  const launcher = page.getByRole("button", { name: "Ask Xenon about the code" });
+  for (const p of ["/", "/queue", "/sessions"]) { await page.goto(p); await expect(launcher).toBeVisible(); }
+  const viewer = await browser.newContext({ baseURL });
+  const vp = await viewer.newPage();
+  await loginAs(vp, "fixture-viewer", "S10");
+  await vp.goto("/queue");
+  await expect(vp.getByRole("button", { name: "Ask Xenon about the code" })).toBeVisible();
+  await viewer.close();
+  await page.context().clearCookies();
+  await page.goto("/login");
+  await expect(page.getByRole("button", { name: /Ask Xenon/ })).toHaveCount(0);
+  await login(page, "S10");
+
+  await page.goto("/queue");
+  await launcher.click();
+  const panel = page.getByRole("region", { name: "Ask about the code" });
+  await expect(panel).toBeVisible();
+  await axe(page);
+  await panel.getByLabel("Question").fill("Where is login handled?");
+  await panel.getByRole("button", { name: "Send" }).click();
+  await expect(panel).toContainText("src/pages/Login/LoginForm.tsx:58");
+  await expect(panel.locator(".ask-cite").first()).toBeVisible();
+  await page.getByRole("link", { name: "Sessions" }).click();
+  await expect(page).toHaveURL(/\/sessions/);
+  await expect(panel).toContainText("src/pages/Login/LoginForm.tsx:58");
+  await panel.getByLabel("Question").fill("And then?");
+  await panel.getByRole("button", { name: "Send" }).click();
+  await expect(panel).toContainText("Following up");
+  await axe(page);
+
+  await panel.getByRole("button", { name: "Full screen" }).click();
+  const box = await panel.boundingBox();
+  expect(box?.x).toBe(64);
+  await page.keyboard.press("Escape");
+  expect((await panel.boundingBox())?.width).toBe(400);
+  await panel.getByRole("button", { name: "New thread" }).click();
+  await expect(panel).toContainText("Ask how");
+  await expect(panel).not.toContainText("Following up");
+  await panel.getByRole("button", { name: "Minimize" }).click();
+  await expect(panel).toHaveCount(0);
+
+  await page.setViewportSize({ width: 390, height: 800 });
+  await launcher.click();
+  const sheet = await panel.boundingBox();
+  expect([sheet?.x, sheet?.width, sheet?.y! + sheet?.height!]).toEqual([0, 390, 800]);
+  await axe(page);
+  await panel.getByRole("button", { name: "Minimize" }).click();
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.evaluate(() => localStorage.removeItem("xenon.ask.greeted"));
+  await page.reload();
+  const at = (await launcher.boundingBox())!;
+  await page.mouse.move(at.x + 38, at.y + 38);
+  await page.mouse.down();
+  await page.mouse.move(at.x - 800, at.y - 100, { steps: 8 });
+  await page.mouse.up();
+  await expect(panel).toHaveCount(0); // a drag does not open the chat
+  await expect.poll(async () => (await launcher.boundingBox())?.x).toBe(88);
+  await page.reload();
+  expect((await launcher.boundingBox())?.x).toBe(88);
+  const greet = (await page.locator(".ask-greet").boundingBox())!;
+  expect(greet.x + greet.width).toBeLessThanOrEqual(1280);
+  expect(greet.x).toBeGreaterThanOrEqual(0);
+  await launcher.click();
+  expect((await panel.boundingBox())?.x).toBe(88);
+  await panel.getByRole("button", { name: "Minimize" }).click();
+  const still = (await launcher.boundingBox())!;
+  await launcher.click();
+  await expect(panel).toBeVisible();
+  expect((await panel.boundingBox())?.x).toBe(88);
+  expect(still.x).toBe(88);
+  await axe(page);
+});
