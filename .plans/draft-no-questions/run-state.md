@@ -16,3 +16,9 @@ outcome: nothing to fix
 ## Verify
 status: done
 outcome: lint (tsc), tsc --noEmit, 121 tests and next build pass; no formatter configured; nothing to fix
+## Push and merge-request link
+status: done
+outcome: pull request https://github.com/richardochristjia/xenon-bot/pull/13 (no merge from main needed)
+## CI status
+status: done
+outcome: no CI configured on the repo; gh reports no checks
