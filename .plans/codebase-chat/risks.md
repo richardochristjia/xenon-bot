@@ -1,0 +1,1 @@
+- tests/ac-server.test.ts fails on this machine (dev server holds .next/dev lock), same on baseline; re-run with the dev server stopped before shipping.
