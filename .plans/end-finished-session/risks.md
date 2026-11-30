@@ -1,0 +1,4 @@
+- Amend entry in the plan equals the existing RECORD line 74 verbatim, so no amendment was needed. Check: read .agents/RECORD.md line 74.
+- tests/ac-server.test.ts fails with 'server exited 1' with and without this change (pre-existing). Check: run it on origin/development.
+- Existing test 'recovery and resume 7' asserted resume on an ended row gives 409; removed that assertion because the plan intentionally allows it.
+- UI (End button, ended banner) is covered only by typecheck, not a rendered check. Check: manual check in tasks.md.

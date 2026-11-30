@@ -78,6 +78,7 @@ export default function SessionPage() {
             <Avatar agent={agentOf(cur)} size={30} /><b>{AGENTS[agentOf(cur)].name}</b>
             <Link href={`/tickets/${t.ref}`} className="mono">{t.ref}</Link><ProjectBadge label={project} /><span className="ellipsis">{t.title}</span>
             <span style={{ flex: 1 }} /><MilestoneLabel t={t} /><StatusChip s={cur} />
+            {!viewer && LIVE.includes(cur.status) && t.pr && <button type="button" className="btn" onClick={() => { if (window.confirm("End this session? Claude stops; you can resume it later.")) void post(`/api/sessions/${cur.id}/end`); }}>End session</button>}
             <span className="muted">started {ago(cur.startedAt)} ago</span>
           </div>
           {RELAUNCHABLE.includes(status ?? "") && (
@@ -86,6 +87,12 @@ export default function SessionPage() {
               {!viewer && <><button type="button" className="btn strong" onClick={() => void post(`/api/sessions/${cur.id}/resume`)}>Resume</button>
               <button type="button" className="btn" onClick={() => void post(`/api/sessions/${cur.id}/restart`)}>Start over</button></>}
               <button type="button" className="btn" onClick={() => setHist(!hist)}>Open terminal history</button>
+            </div>
+          )}
+          {status === "ended" && (
+            <div className="banner" role="status">
+              <b>Ended{t.pr ? ` · PR #${t.pr.number}` : ""}</b><span style={{ flex: 1 }} />
+              {!viewer && <button type="button" className="btn strong" onClick={() => void post(`/api/sessions/${cur.id}/resume`)}>Resume</button>}
             </div>
           )}
         </>

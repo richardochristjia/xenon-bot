@@ -170,17 +170,30 @@ export class Sessions {
     void this.startNext();
   }
 
-  /** Failed or interrupted row that may be relaunched, with the guard shared by resume and restart. */
-  private relaunchable(sid: string): { s?: any; err?: Res } {
+  /** Row in one of `statuses` that may be relaunched, with the guard shared by resume and restart. */
+  private relaunchable(sid: string, statuses: string[]): { s?: any; err?: Res } {
     const s = this.db.prepare("SELECT ref, worktree, status, prompted FROM sessions WHERE id = ?").get(sid) as any;
     if (!s) return { err: { status: 404, body: { error: "not_found" } } };
-    if (!["failed", "interrupted"].includes(s.status) || this.running() >= this.cfg.maxConcurrent) return { err: { status: 409, body: { error: "not resumable" } } };
+    const busy = this.db.prepare(`SELECT 1 FROM sessions WHERE ref = ? AND status IN ${RUNNING}`).get(s.ref);
+    if (!statuses.includes(s.status) || busy || this.running() >= this.cfg.maxConcurrent) return { err: { status: 409, body: { error: "not resumable" } } };
     return { s };
+  }
+
+  /** Owner stops a live session whose ticket has a PR; onExit then marks the row ended and starts the next queued ticket. */
+  end(sid: string): Res {
+    const s = this.db.prepare("SELECT ref, status FROM sessions WHERE id = ?").get(sid) as any;
+    if (!s) return { status: 404, body: { error: "not_found" } };
+    const t = this.db.prepare("SELECT pr FROM tickets WHERE ref = ?").get(s.ref) as any;
+    const h = this.live.get(sid);
+    if (!h || !t?.pr || !["working", "waiting_on_you", "idle"].includes(s.status)) return { status: 409, body: { error: "not endable" } };
+    audit(this.db, "owner", "session.end", sid);
+    h.kill();
+    return { status: 200, body: { ok: true } };
   }
 
   /** Start over: a new conversation with the brief prefilled; the old row ends. */
   restart(sid: string): Res {
-    const { s, err } = this.relaunchable(sid);
+    const { s, err } = this.relaunchable(sid, ["failed", "interrupted"]);
     if (err) return err;
     const sessionId = this.launch(s.ref, s.worktree);
     // only after a successful launch, so a failed one leaves the old row resumable
@@ -190,17 +203,17 @@ export class Sessions {
 
   /** Continue the same conversation; a row Claude never got a prompt for has none, so it starts fresh. */
   resume(sid: string): Res {
-    const { s, err } = this.relaunchable(sid);
+    const { s, err } = this.relaunchable(sid, ["failed", "interrupted", "ended"]);
     if (err) return err;
     return s.prompted ? { status: 200, body: { sessionId: this.launch(s.ref, s.worktree, sid) } } : this.restart(sid);
   }
 
   async handle(method: string, path: string): Promise<Res | null> {
-    const m = path.match(/^\/api\/sessions\/([^/]+)\/(restart|resume)$/);
+    const m = path.match(/^\/api\/sessions\/([^/]+)\/(restart|resume|end)$/);
     if (!m) return null;
     if (method !== "POST") return { status: 405, body: { error: "method_not_allowed" } };
     const [, sid, action] = m;
-    return action === "restart" ? this.restart(sid) : this.resume(sid);
+    return action === "restart" ? this.restart(sid) : action === "end" ? this.end(sid) : this.resume(sid);
   }
 
   /** `/ws/terminal/:id` after the caller authenticated: replay scrollback, then raw data both ways. */
