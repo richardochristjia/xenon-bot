@@ -379,3 +379,9 @@ Add:
 ## Divergence notes
 
 - UI: the Xe badge on the robot uses `#2569CF` instead of `#2F78E0`; white 7px text on `#2F78E0` is 4.3:1 and axe (wcag2aa) rejects it. The panel project picker has no colour dot because `Project` carries no colour.
+
+## Review divergences
+- Review ran one reviewer per turn, with a budget of about 12 calls instead of 8 so each could build proof. Single-run proofs only; no real SDK.
+
+## Verify
+- npm run lint (tsc --noEmit): clean. npm test: 141 passed, 5 skipped; tests/ac-server.test.ts suite failed only because the dev server holds port 4600 (known; spec check ran it 6/6 on port 4611). No formatter/linter configured in package.json, so none run.
