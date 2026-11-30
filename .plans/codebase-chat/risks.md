@@ -7,3 +7,4 @@
 - One run of the existing "Shortcuts: ?, S, n, cmd+1 and escape" e2e failed once (cmd+1 did not navigate) and passed on the next two runs (e2e/app.spec.ts:391). Looks like a cold-compile race, not the widget. Check: re-run e2e a few times.
 - Touch drag (pointer events with `touch-action: none`) is untested by the mouse-based e2e (src/components/AskWidget.tsx launcher). Check: the manual phone drag item.
 - Launcher drag is mouse-tested at 1280px only; on a narrow window the left snap (left 88px) may overlap page content under the sheet breakpoint. Check: drag at 700px wide.
+- AC13 e2e and tests/ac-server.test.ts ran only in a repo copy (port 4611), not in the repo, because a dev server holds port 4600 and .next/dev. Check: stop the dev server, run npm test and npm run e2e in the repo. The Manual checks in tasks.md are manual and stay unticked.

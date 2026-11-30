@@ -34,20 +34,20 @@
 - [x] e2e/app.spec.ts: floating chat walkthrough (all pages, not on login, thread survives navigation, full screen and Esc, New thread, 390px sheet, drag to the left and reload, click does not drag, axe)
 
 ## Verification
-- [ ] AC1: the path guard denies outside, `..`, symlink, and absolute or `..` Glob patterns and Grep globs, and allows inside and no-path calls
-- [ ] AC2: the Ask worktree has no secret-shaped files, the original checkout is unchanged, and an old worktree is cleaned
-- [ ] AC3: a session ensure during an Ask refresh on the same repo succeeds, serialized
-- [ ] AC4: tools, dontAsk, settingSources [], the hook and no ANTHROPIC_API_KEY on the first and resumed calls
-- [ ] AC5: a viewer can POST /api/ask, other viewer POSTs get 403, signed-out gets 401, a foreign origin gets 403
-- [ ] AC6: 400 for over 2000 characters or an unknown project, 429 for over the cap, 403 for another user's thread, 410 for an unknown thread
-- [ ] AC7: a follow-up resumes the same SDK session for the same user
-- [ ] AC8: secrets masked before reaching the client, including a PEM split across chunks
-- [ ] AC9: a rate-limit rejection yields an error line with the usage-limit message
-- [ ] AC10: the audit row has the actor, ask and the project, and no question text
-- [ ] AC11: `placeLauncher` snaps and clamps correctly, and `isDrag` returns false at 3px and true at 5px
-- [ ] AC12: the e2e floating chat walkthrough passes, axe included
-- [ ] AC13: npm run lint, npm test and npm run e2e all pass
-- [ ] Record Updates: (1) review the complete implementation; (2a) if it matches the planned Record Updates in plan.md, write those exact entries into .agents/RECORD.md (amend the four existing entries, add the ten (chat) entries); (2b) if the implementation diverged, do not write a wrong entry, and list the divergence in the final summary for the user to resolve
+- [x] AC1: the path guard denies outside, `..`, symlink, and absolute or `..` Glob patterns and Grep globs, and allows inside and no-path calls
+- [x] AC2: the Ask worktree has no secret-shaped files, the original checkout is unchanged, and an old worktree is cleaned
+- [x] AC3: a session ensure during an Ask refresh on the same repo succeeds, serialized
+- [x] AC4: tools, dontAsk, settingSources [], the hook and no ANTHROPIC_API_KEY on the first and resumed calls
+- [x] AC5: a viewer can POST /api/ask, other viewer POSTs get 403, signed-out gets 401, a foreign origin gets 403
+- [x] AC6: 400 for over 2000 characters or an unknown project, 429 for over the cap, 403 for another user's thread, 410 for an unknown thread
+- [x] AC7: a follow-up resumes the same SDK session for the same user
+- [x] AC8: secrets masked before reaching the client, including a PEM split across chunks
+- [x] AC9: a rate-limit rejection yields an error line with the usage-limit message
+- [x] AC10: the audit row has the actor, ask and the project, and no question text
+- [x] AC11: `placeLauncher` snaps and clamps correctly, and `isDrag` returns false at 3px and true at 5px
+- [x] AC12: the e2e floating chat walkthrough passes, axe included
+- [x] AC13: npm run lint, npm test and npm run e2e all pass
+- [x] Record Updates: (1) review the complete implementation; (2a) if it matches the planned Record Updates in plan.md, write those exact entries into .agents/RECORD.md (amend the four existing entries, add the ten (chat) entries); (2b) if the implementation diverged, do not write a wrong entry, and list the divergence in the final summary for the user to resolve
 
 ## Manual checks
 - [ ] manual: as a viewer on the real server, ask "Where is login handled in NHCS_Frontend?"; the answer cites file:line and explains the flow
