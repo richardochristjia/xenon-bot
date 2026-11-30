@@ -197,3 +197,15 @@ export function fixtureTerminal(wss: import("ws").WebSocketServer, req: import("
     });
   });
 }
+
+/** Canned /api/ask answer for fixture mode: a follow-up (threadId fx-1) gets one more line. */
+export async function* fixtureAsk(threadId: unknown): AsyncGenerator<import("./ask.ts").AskEvent> {
+  yield { type: "thread", id: "fx-1" };
+  if (threadId === "fx-1") yield { type: "text", text: "Following up: the form posts to /auth/login (src/pages/Login/LoginForm.tsx:72).\n" };
+  else {
+    yield { type: "text", text: "Login is handled in src/pages/Login/LoginForm.tsx:58.\n" };
+    yield { type: "tool", name: "Read", path: "src/pages/Login/LoginForm.tsx" };
+    yield { type: "text", text: "It validates the form, then calls the auth API.\n" };
+  }
+  yield { type: "done" };
+}

@@ -1,0 +1,3 @@
+- Plan puts the route inline in server.ts; the stream logic lives in `askRoute` (src/server/ask.ts) so a test can drive it over real http without booting Next. server.ts only builds the generator (real or `fixtureAsk`) and calls it. Read: server.ts:80-100, ask.ts.
+- Plan says audit after validation; validation runs on the generator's first `next()` (ask.ts), so `askRoute` primes first, audits, then writes 200 headers. Fixture mode skips validation (canned stream).
+- 401 and foreign-origin 403 come from `auth.gate` and the `foreignOrigin` check that already run before the route (server.ts:84-89); no change, covered by tests/ac-server.test.ts.

@@ -163,6 +163,9 @@ describe("viewerBlock", () => {
   it("refuses changes except logout, and the owner-only routes", () => {
     for (const m of ["POST", "PUT", "DELETE", "PATCH"]) expect(viewerBlock(m, "/api/tickets/A-1/approve")).toBe(403);
     expect(viewerBlock("POST", "/auth/logout")).toBeNull();
+    expect(viewerBlock("POST", "/api/ask")).toBeNull();
+    for (const m of ["PUT", "DELETE", "PATCH"]) expect(viewerBlock(m, "/api/ask")).toBe(403);
+    expect(viewerBlock("POST", "/api/ask/x")).toBe(403);
     for (const m of ["GET", "HEAD", "OPTIONS"]) expect(viewerBlock(m, "/api/state")).toBeNull();
     expect(viewerBlock("GET", "/settings")).toBe(302);
     for (const p of ["/api/settings", "/api/audit", "/api/checks", "/api/fixture/state"]) expect(viewerBlock("GET", p)).toBe(403);

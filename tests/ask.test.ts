@@ -2,9 +2,12 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createServer } from "node:http";
 import { describe, expect, it } from "vitest";
+import { openDb } from "../src/server/db.ts";
+import { listAudit } from "../src/server/audit.ts";
 import { validateConfig } from "../src/server/config.ts";
-import { Ask, AskError, askWorktree, insideRoot, LineMasker, maskSecrets, pathGuard } from "../src/server/ask.ts";
+import { Ask, AskError, askRoute, askWorktree, insideRoot, LineMasker, maskSecrets, pathGuard } from "../src/server/ask.ts";
 import { ensureWorktree, withRepoLock } from "../src/server/worktree.ts";
 
 describe("pathGuard", () => {
@@ -150,5 +153,37 @@ describe("Ask", () => {
     expect(await status(ask.ask(args({ user: "u3" })))).toBe(429);
     release(); await g1.next(); await g2.next();
     expect(await status(ask.ask(args({ user: "u3" })))).not.toBe(429);
+  });
+});
+
+describe("askRoute", () => {
+  const cfg = validateConfig(JSON.parse(readFileSync("xenon.config.example.json", "utf8")));
+  const label = cfg.projects[0].planeLabel;
+  const post = async (body: object) => {
+    const db = openDb(":memory:");
+    const q = () => (async function* () { yield { type: "stream_event", session_id: "s1", event: { type: "content_block_delta", delta: { type: "text_delta", text: "hi\n" } } }; yield { type: "result", subtype: "success" }; })();
+    const ask = new Ask(cfg, { cookieSecret: "x".repeat(20), claudeOauthToken: "tok" }, q as never, async () => "/wt");
+    const srv = createServer(async (req, res) => {
+      const ac = new AbortController();
+      await askRoute(ask.ask({ user: "u1", ...(body as object), signal: ac.signal } as never), db, "Ann (u1)", (body as any).project, req, res, ac);
+    });
+    await new Promise<void>((r) => srv.listen(0, r));
+    const r = await fetch(`http://127.0.0.1:${(srv.address() as any).port}/`, { method: "POST" });
+    const text = await r.text();
+    srv.close();
+    return { status: r.status, text, rows: listAudit(db) as any[] };
+  };
+  it("audits actor and project, never the question, and streams NDJSON", async () => {
+    const r = await post({ project: label, question: "SECRET-QUESTION" });
+    expect(r.status).toBe(200);
+    expect(r.text.trim().split("\n").map((l) => JSON.parse(l).type)).toEqual(["thread", "text", "done"]);
+    expect(r.rows).toHaveLength(1);
+    expect(r.rows[0]).toMatchObject({ actor: "Ann (u1)", action: "ask", target: label });
+    expect(JSON.stringify(r.rows)).not.toContain("SECRET-QUESTION");
+  });
+  it("answers 400 with no audit row for an unknown project", async () => {
+    const r = await post({ project: "nope", question: "q" });
+    expect(r.status).toBe(400);
+    expect(r.rows).toHaveLength(0);
   });
 });

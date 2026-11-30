@@ -3,6 +3,9 @@ import { existsSync, mkdirSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { query as sdkQuery } from "@anthropic-ai/claude-agent-sdk";
 import { promisify } from "node:util";
+import type { ServerResponse } from "node:http";
+import type { DB } from "./db.ts";
+import { audit } from "./audit.ts";
 import { expandHome, type Config, type Env, type Project } from "./config.ts";
 import { assistantRateLimitReset, DRAFT_TOOLS, DraftUsageLimitError, draftEnv, rateLimitEventReset, type QueryFn } from "./draft.ts";
 import { withRepoLock, worktreePath } from "./worktree.ts";
@@ -202,4 +205,21 @@ export class Ask {
       signal?.removeEventListener("abort", onAbort);
     }
   }
+}
+
+/** POST /api/ask: validate by priming the generator, audit the actor and project (never the question), then stream NDJSON. */
+export async function askRoute(
+  gen: AsyncGenerator<AskEvent>, db: DB, actor: string, project: unknown, req: { on(e: "close", f: () => void): unknown }, res: ServerResponse, ac: AbortController,
+) {
+  req.on("close", () => ac.abort());
+  let first: IteratorResult<AskEvent>;
+  try { first = await gen.next(); } catch (e) {
+    if (!(e instanceof AskError)) throw e;
+    return void res.writeHead(e.status, { "content-type": "application/json" }).end(JSON.stringify({ error: e.code, message: e.message }));
+  }
+  audit(db, actor, "ask", String(project));
+  res.writeHead(200, { "content-type": "application/x-ndjson", "cache-control": "no-store" });
+  const send = (ev: AskEvent) => res.write(JSON.stringify(ev) + "\n");
+  if (!first.done) { send(first.value); for await (const ev of gen) send(ev); }
+  res.end();
 }
