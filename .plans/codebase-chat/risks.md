@@ -2,3 +2,4 @@
 - Masking `key|token|secret|password` + 8 chars also hides ordinary prose like "token: handling" (src/server/ask.ts maskSecrets). Check: ask how token handling works and read the answer for over-masking.
 - `Ask` assumes SDK messages carry `session_id` on stream/assistant messages and that resume keeps the same id (src/server/ask.ts run). Check: real two-turn chat; the follow-up must not 410.
 - A hook denial is counted in `pathGuard` and emitted as `blocked` after the next SDK message, so it can lag one message (ask.ts). Check: manual secret-path ask shows the blocked note.
+- Fixture e2e must verify the NDJSON stream is not buffered by Next/proxy in production (server.ts route is before Next, but check behind the real reverse proxy). Check: curl -N the real server through its proxy.

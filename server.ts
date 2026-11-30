@@ -8,9 +8,10 @@ import { bindGuard, loadConfig, loadEnv } from "./src/server/config.ts";
 import { openDb } from "./src/server/db.ts";
 import { Auth, clientIp, viewerBlock } from "./src/server/auth.ts";
 import { EventBus } from "./src/server/events.ts";
-import { Fixture, fixtureApi, fixtureTerminal } from "./src/server/fixture.ts";
+import { Fixture, fixtureApi, fixtureAsk, fixtureTerminal } from "./src/server/fixture.ts";
 import { Plane } from "./src/server/plane.ts";
 import { Sync } from "./src/server/sync.ts";
+import { Ask, askRoute } from "./src/server/ask.ts";
 import { Draft } from "./src/server/draft.ts";
 import { Tickets } from "./src/server/tickets.ts";
 import { Writeback } from "./src/server/writeback.ts";
@@ -50,6 +51,7 @@ const detectors = new Detectors(db, cfg, bus, new Thumbnailer(join(process.cwd()
 sessions.onOutput.add((sid, data) => void detectors.onOutput(sid, data).catch(() => {}));
 sessions.beforeEnd = (ref) => gitea.check(ref);
 sessions.recover(); // after Notifications and the exit hooks exist, so its events and resumed exits are handled
+const ask = new Ask(cfg, env);
 const api = new Api(db, cfg, bus, sync, gitea, notes, { giteaToken: !!env.giteaToken, claudeToken: !!env.claudeOauthToken });
 if (!fixtureMode) { sync.startAutoSync(); detectors.start(); gitea.start(); }
 
@@ -87,6 +89,11 @@ const server = createServer(async (req, res) => {
     if (blocked) return json(res, 403, { error: "forbidden" });
     if (!["GET", "HEAD", "OPTIONS"].includes(req.method ?? "GET") && !path.startsWith("/internal/hooks/") && foreignOrigin(req))
       return json(res, 403, { error: "bad_origin" });
+    if (path === "/api/ask" && req.method === "POST" && me) {
+      const b = await readJson(req), ac = new AbortController();
+      const gen = fixture ? fixtureAsk(b.threadId) : ask.ask({ user: me.userId, project: b.project, question: b.question, threadId: b.threadId, signal: ac.signal });
+      return await askRoute(gen, db, `${me.displayName} (${me.userId})`, b.project, req, res, ac);
+    }
     if (path === "/auth/login" && req.method === "POST") {
       const r = await auth.login(clientIp(req), (await readJson(req)).token);
       return json(res, r.status, r.body, r.cookie ? { "set-cookie": r.cookie } : {});

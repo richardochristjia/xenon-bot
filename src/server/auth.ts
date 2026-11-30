@@ -25,7 +25,7 @@ export type Role = "owner" | "viewer";
 export function viewerBlock(method: string, path: string): 302 | 403 | null {
   if (path === "/settings") return 302;
   if (path === "/api/settings" || path === "/api/audit" || path === "/api/checks" || path === "/api/fixture/state") return 403;
-  return ["GET", "HEAD", "OPTIONS"].includes(method) || path === "/auth/logout" ? null : 403;
+  return ["GET", "HEAD", "OPTIONS"].includes(method) || path === "/auth/logout" || (method === "POST" && path === "/api/ask") ? null : 403;
 }
 
 export class Auth {

@@ -12,9 +12,9 @@
 - [x] Add the caps (1 per user, 2 in total), the thread-owner map (403 for another user's thread, 410 for an unknown thread) and input checks (unknown project or bad question length gives 400)
 
 ## Route and auth
-- [ ] Make `viewerBlock` allow `POST /api/ask`
-- [ ] Route `POST /api/ask` in `server.ts` after the origin check: validate, audit actor and project (never the question), stream NDJSON, abort on client disconnect
-- [ ] Add a fixture-mode canned stream (thread `fx-1`, a follow-up line on resume)
+- [x] Make `viewerBlock` allow `POST /api/ask`
+- [x] Route `POST /api/ask` in `server.ts` after the origin check: validate, audit actor and project (never the question), stream NDJSON, abort on client disconnect
+- [x] Add a fixture-mode canned stream (thread `fx-1`, a follow-up line on resume)
 
 ## UI
 - [ ] Add `src/lib/ask-place.ts` with `isDrag` and `placeLauncher`
@@ -30,7 +30,7 @@
 - [x] tests/ask.test.ts: sparse worktree against a temp git repo, an old worktree cleaned, the repo lock serializes the Ask refresh and a session ensure
 - [x] tests/ask.test.ts: agent options on the first and resumed calls, masking (including a PEM split across chunks), usage limit, caps, thread owners, input checks, audit row (audit row test waits for the route phase)
 - [ ] tests/ask.test.ts: `placeLauncher` and `isDrag`
-- [ ] tests/core.test.ts: `viewerBlock` allows `POST /api/ask` and still blocks other POSTs
+- [x] tests/core.test.ts: `viewerBlock` allows `POST /api/ask` and still blocks other POSTs
 - [ ] e2e/app.spec.ts: floating chat walkthrough (all pages, not on login, thread survives navigation, full screen and Esc, New thread, 390px sheet, drag to the left and reload, click does not drag, axe)
 
 ## Verification
