@@ -13,3 +13,6 @@ outcome: no must-fix findings to falsify; all review items unproven, left open
 ## Fix, once
 status: done
 outcome: nothing to fix; no proven findings
+## Verify
+status: done
+outcome: tsc clean, 116 tests pass (ac-server.test.ts fails on main too), npm run build passes; no linter configured; no fixes needed
