@@ -159,6 +159,17 @@ describe("Ask", () => {
     release(); await g1.next(); await g2.next();
     expect(await status(ask.ask(args({ user: "u3" })))).not.toBe(429);
   });
+  it("caps a second ask by the same user while the total has room", async () => {
+    let free = () => {};
+    const held = new Promise<void>((r) => { free = r; });
+    const ask = make(() => (async function* () { await held; })());
+    const g1 = ask.ask(args());
+    void g1.next();
+    await new Promise((r) => setTimeout(r, 10));
+    setTimeout(free, 50); // so the mutation fails fast instead of hanging
+    expect(await status(ask.ask(args()))).toBe(429);
+    await g1.next();
+  });
 });
 
 describe("askRoute", () => {
