@@ -217,9 +217,13 @@ export async function askRoute(
     if (!(e instanceof AskError)) throw e;
     return void res.writeHead(e.status, { "content-type": "application/json" }).end(JSON.stringify({ error: e.code, message: e.message }));
   }
-  audit(db, actor, "ask", String(project));
-  res.writeHead(200, { "content-type": "application/x-ndjson", "cache-control": "no-store" });
-  const send = (ev: AskEvent) => res.write(JSON.stringify(ev) + "\n");
-  if (!first.done) { send(first.value); for await (const ev of gen) send(ev); }
-  res.end();
+  try {
+    audit(db, actor, "ask", String(project));
+    res.writeHead(200, { "content-type": "application/x-ndjson", "cache-control": "no-store" });
+    const send = (ev: AskEvent) => res.write(JSON.stringify(ev) + "\n");
+    if (!first.done) { send(first.value); for await (const ev of gen) send(ev); }
+    res.end();
+  } finally {
+    await gen.return(undefined); // runs Ask's finally so a throw here still frees the cap slot
+  }
 }
