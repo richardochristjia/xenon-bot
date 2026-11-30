@@ -9,6 +9,7 @@ import { listAudit } from "../src/server/audit.ts";
 import { validateConfig } from "../src/server/config.ts";
 import { Ask, AskError, askRoute, askWorktree, insideRoot, LineMasker, maskSecrets, pathGuard } from "../src/server/ask.ts";
 import { ensureWorktree, withRepoLock } from "../src/server/worktree.ts";
+import { isDrag, placeLauncher } from "../src/lib/ask-place.ts";
 
 describe("pathGuard", () => {
   const base = mkdtempSync(join(tmpdir(), "ask-"));
@@ -185,5 +186,23 @@ describe("askRoute", () => {
     const r = await post({ project: "nope", question: "q" });
     expect(r.status).toBe(400);
     expect(r.rows).toHaveLength(0);
+  });
+});
+
+describe("placeLauncher", () => {
+  const vp = { w: 1000, h: 800 };
+  it("snaps to the nearer side", () => {
+    expect(placeLauncher({ x: 499, y: 400 }, vp).side).toBe("left");
+    expect(placeLauncher({ x: 500, y: 400 }, vp).side).toBe("right");
+  });
+  it("clamps bottom 24px from both edges and re-clamps in a smaller viewport", () => {
+    expect(placeLauncher({ x: 900, y: 790 }, vp).bottom).toBe(24);
+    expect(placeLauncher({ x: 900, y: 10 }, vp).bottom).toBe(800 - 76 - 24);
+    expect(placeLauncher({ x: 900, y: 400 }, vp).bottom).toBe(800 - 400 - 38);
+    expect(placeLauncher({ x: 900, y: 10 }, { w: 1000, h: 300 }).bottom).toBe(300 - 76 - 24);
+  });
+  it("isDrag is false at 3px and true at 5px", () => {
+    expect(isDrag(3, 0)).toBe(false);
+    expect(isDrag(0, 5)).toBe(true);
   });
 });

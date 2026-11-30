@@ -1,0 +1,5 @@
+- Plan holds for the UI phase. Read: Shell.tsx (`Frame` returns early for /login, so the widget mounts once and keeps thread state across navigation), store.tsx (`state.projects[].planeLabel`, `useViewer`), globals.css tokens (`--surface`, `--control`, `--amber-btn`, `--ok`, `--bad-*`, `--warn-*`; reduced-motion block at line 102), ask.ts (`askRoute` sends plain JSON `{error, message}` for 400/403/410/429 before streaming), fixture.ts (`fixtureAsk`).
+- Plan says the rail is 64px; `.rail` flex-basis is 64px (globals.css:36), so full screen and the left snap use left 64/88px as planned.
+- Plan says listen for Esc on the widget; Shortcuts (Shell.tsx:173) ignores keys inside inputs, so a keydown handler on the widget root cannot clash with it.
+- Axe: the greeting bubble and fixed panel sit outside `<main>`; the page's landmark rules already pass with `.main`, so the widget uses `section aria-label` / `button` only and no extra landmarks.
+- Plan says the picker shows the project's colour dot; `Project` in store.tsx has no colour field. The picker is a plain select without the dot (no data to draw it from).

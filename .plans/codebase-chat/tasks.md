@@ -17,21 +17,21 @@
 - [x] Add a fixture-mode canned stream (thread `fx-1`, a follow-up line on resume)
 
 ## UI
-- [ ] Add `src/lib/ask-place.ts` with `isDrag` and `placeLauncher`
-- [ ] Add the `AskAgent` component: the Xe robot with a headset, centred in a 96 box, with the blink animation as an option
-- [ ] Add the launcher: 76px ring, green dot, unread badge, halo pulsing 3 times, greeting bubble (`xenon.ask.greeted`) that flips side on the left, all off under reduced motion
-- [ ] Make the launcher draggable with Pointer Events and `touch-action: none`: snap to a side, clamp, remember in `xenon.ask.pos` with try/catch, re-clamp on resize, a click still opens the chat
-- [ ] Add the panel (400×620, opens on the launcher's side) with header, project picker, thread, citations, the "Reading …" status, composer with Send/Stop and counter, and all panel states (new thread, refusal, blocked, busy, usage limit, thread expired, stopped)
-- [ ] Add the full-screen mode (right of the rail, Esc returns to the panel) and the phone sheet below 600px
-- [ ] Mount `<AskWidget />` in `Frame` in `src/components/Shell.tsx` and add the `.ask-*` styles and keyframes to `src/app/globals.css`
+- [x] Add `src/lib/ask-place.ts` with `isDrag` and `placeLauncher`
+- [x] Add the `AskAgent` component: the Xe robot with a headset, centred in a 96 box, with the blink animation as an option
+- [x] Add the launcher: 76px ring, green dot, unread badge, halo pulsing 3 times, greeting bubble (`xenon.ask.greeted`) that flips side on the left, all off under reduced motion
+- [x] Make the launcher draggable with Pointer Events and `touch-action: none`: snap to a side, clamp, remember in `xenon.ask.pos` with try/catch, re-clamp on resize, a click still opens the chat
+- [x] Add the panel (400×620, opens on the launcher's side) with header, project picker, thread, citations, the "Reading …" status, composer with Send/Stop and counter, and all panel states (new thread, refusal, blocked, busy, usage limit, thread expired, stopped)
+- [x] Add the full-screen mode (right of the rail, Esc returns to the panel) and the phone sheet below 600px
+- [x] Mount `<AskWidget />` in `Frame` in `src/components/Shell.tsx` and add the `.ask-*` styles and keyframes to `src/app/globals.css`
 
 ## Tests
 - [x] tests/ask.test.ts: path guard (outside, `..`, symlink, Glob pattern, Grep glob, inside and no path)
 - [x] tests/ask.test.ts: sparse worktree against a temp git repo, an old worktree cleaned, the repo lock serializes the Ask refresh and a session ensure
 - [x] tests/ask.test.ts: agent options on the first and resumed calls, masking (including a PEM split across chunks), usage limit, caps, thread owners, input checks, audit row (audit row test waits for the route phase)
-- [ ] tests/ask.test.ts: `placeLauncher` and `isDrag`
+- [x] tests/ask.test.ts: `placeLauncher` and `isDrag`
 - [x] tests/core.test.ts: `viewerBlock` allows `POST /api/ask` and still blocks other POSTs
-- [ ] e2e/app.spec.ts: floating chat walkthrough (all pages, not on login, thread survives navigation, full screen and Esc, New thread, 390px sheet, drag to the left and reload, click does not drag, axe)
+- [x] e2e/app.spec.ts: floating chat walkthrough (all pages, not on login, thread survives navigation, full screen and Esc, New thread, 390px sheet, drag to the left and reload, click does not drag, axe)
 
 ## Verification
 - [ ] AC1: the path guard denies outside, `..`, symlink, and absolute or `..` Glob patterns and Grep globs, and allows inside and no-path calls
