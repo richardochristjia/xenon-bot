@@ -11,7 +11,7 @@ import { ago, json, liveSession, ticketOf, useMarkTicketSeen, useViewer, useXeno
 
 interface Detail {
   ticket: { title: string; state?: string; priority: string; labels: string; assignees: string; body_html?: string; url?: string; updated_at?: string };
-  draft: { kind: string; model: string; confidence: string; open_questions: string; files_looked_at: string; prompt: string; plane_comment: string; block_kind?: string; created_at: string } | null;
+  draft: { kind: string; model: string; confidence: string; files_looked_at: string; prompt: string; plane_comment: string; block_kind?: string; created_at: string } | null;
   blockReason: string | null;
 }
 const CONF = { low: 1, medium: 2, high: 3 } as const;
@@ -87,7 +87,7 @@ export default function TicketPage() {
   if (!d || !t) return <><PageHeader title={ref} actions={false} /><main className="page"><Skeleton h={24} w="60%" /><Skeleton h={200} /></main></>;
 
   const labels = json<string[]>(d.ticket.labels, []), assignees = json<any[]>(d.ticket.assignees, []);
-  const dr = d.draft, questions = json<string[]>(dr?.open_questions, []), files = json<string[]>(dr?.files_looked_at, []);
+  const dr = d.draft, files = json<string[]>(dr?.files_looked_at, []);
   const project = projectOf(t, reg), proj = state.projects.find((p) => p.planeLabel === project);
   const free = SLOT_AGENTS.find((_, i) => i + 1 <= state.capacity.max && !liveSession(state, i + 1));
   const prio = t.priority;
@@ -169,7 +169,6 @@ export default function TicketPage() {
                 <>
                   <dl className="kv"><dt>Model</dt><dd className="mono">{dr.model}</dd>
                     <dt>Confidence</dt><dd><span className="conf" aria-hidden="true">{[1, 2, 3].map((i) => <i key={i} className={i <= (CONF[dr.confidence as keyof typeof CONF] ?? 1) ? "on" : ""} />)}</span> {dr.confidence}</dd></dl>
-                  {questions.length > 0 && <div className="callout"><b>Open question · {questions.length}</b>{questions.map((q) => <p key={q}>{q}</p>)}</div>}
                   {files.length > 0 && <><b>Files looked at · {files.length}</b><ul className="mono files">{files.map((f) => <li key={f}>{f}</li>)}</ul></>}
                 </>
               )}

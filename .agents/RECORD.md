@@ -82,3 +82,4 @@ Entries are added or amended **only with human approval**.
 - (home) The Agents Home peek previews agent output without sending input to the session.
 - (draft) Drafting downloads a ticket's Plane attachments, linked pages and Plane page URLs found in its description into an untracked folder in the ticket's worktree, where the draft agent and the session both read them.
 - (draft) Ticket attachments and pages are fetched only when drafting, never on Sync.
+- (draft) The draft agent never asks questions, and clarifying questions are left to `/forge` in the session.

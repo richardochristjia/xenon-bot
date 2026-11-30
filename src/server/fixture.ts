@@ -160,7 +160,7 @@ export function fixtureApi(f: Fixture, method: string, path: string): Res | null
         url: "https://plane.example.test/frontendwo/" + item.ref, updated_at: item.updatedAt, first_seen_at: item.updatedAt, milestone: item.milestone },
       draft: item.milestone === "new" || item.milestone === "drafting" ? null : {
         ref: item.ref, kind: needs ? "needs_info" : "prompt", model: "sonnet", confidence: "high",
-        open_questions: JSON.stringify(["Should same-day leave stay valid for full days, or only half days?"]), files_looked_at: JSON.stringify(["src/pages/leave/LeaveForm.tsx", "src/components/DateRange.tsx"]),
+        open_questions: "[]", files_looked_at: JSON.stringify(["src/pages/leave/LeaveForm.tsx", "src/components/DateRange.tsx"]),
         prompt: needs ? "" : "Repo: klip-frontend. Base branch: development.\n1. Add a cross-field rule: endDate >= startDate.\n2. Keep half-day logic unchanged.\n3. Run tests and lint before opening the PR.",
         plane_comment: needs ? "Could you add steps to reproduce and the expected behaviour?" : "", block_kind: item.labels.length ? "unclear" : "no_label", created_at: item.updatedAt },
       session: sess && { id: sess.id, status: sess.status, slot: sess.slot }, blockReason: st.planeCheck.missingLabels.length ? "label missing in Plane" : null,
