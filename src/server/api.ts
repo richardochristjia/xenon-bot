@@ -32,7 +32,8 @@ export class Api {
     const sess = this.db.prepare("SELECT id, ref, slot, status, current_tool, worktree, started_at, ended_at, wait_started_at, exit_code, slot_generation FROM sessions ORDER BY started_at DESC").all() as any[];
     const latest = new Map<string, any>();
     for (const s of sess) if (!latest.has(s.ref)) latest.set(s.ref, s);
-    const tickets = (this.db.prepare("SELECT t.*, CASE WHEN t.milestone = 'needs_info' THEN d.plane_comment END AS draft_comment FROM tickets t LEFT JOIN drafts d ON t.ref = d.ref WHERE t.archived = 0").all() as any[]).map((t) => {
+    const rows = (archived: 0 | 1) => this.db.prepare("SELECT t.*, CASE WHEN t.milestone = 'needs_info' THEN d.plane_comment END AS draft_comment FROM tickets t LEFT JOIN drafts d ON t.ref = d.ref WHERE t.archived = ?").all(archived) as any[];
+    const item = (t: any) => {
       const s = latest.get(t.ref), review = j(t.review);
       const item: QueueItem & Record<string, unknown> = {
         ref: t.ref, milestone: t.milestone, priority: t.priority ?? "none", updatedAt: t.updated_at ?? t.first_seen_at,
@@ -44,10 +45,15 @@ export class Api {
       });
       item.waitingOnYou = waitingOnYou(item);
       return item;
-    });
+    };
+    const tickets = rows(0).map(item);
+    // shortcut: no limit on closed tickets, add a cap or paging when Done tickets pile up
+    const closedTickets = rows(1).map((t) => ({ ...item(t), closed: t.state === "Done" || t.state === "Cancelled" ? t.state : "Skipped" }))
+      .sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
     const live = sess.filter((s) => ["working", "waiting_on_you", "idle"].includes(s.status));
     return {
       tickets: sortQueue(tickets),
+      closedTickets,
       sessions: sess.map((s) => ({
         id: s.id, ticketRef: s.ref, slot: s.slot, status: s.status, currentTool: s.current_tool,
         lastOutputLine: this.previews.get(s.id) ?? "", worktreePath: s.worktree, startedAt: s.started_at, endedAt: s.ended_at,

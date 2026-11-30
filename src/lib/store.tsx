@@ -8,7 +8,7 @@ export interface Ticket {
   planeState?: string; labels?: string[]; url?: string; queuePosition?: number | null; changedSinceDraft?: boolean;
   pr?: { number: number; title: string; url: string; target?: string; state: string } | null;
   wrongBase?: boolean; review?: { kind: string; url: string; waiting?: boolean; thumbnailUrl?: string | null; sessionId?: string; slotGeneration?: number; openedAt?: string } | null;
-  sessionId?: string | null; waitingOnYou?: boolean;
+  sessionId?: string | null; waitingOnYou?: boolean; closed?: "Done" | "Cancelled" | "Skipped";
   session?: { status: "working" | "waiting_on_you" | "idle" | "ended"; reviewWaiting?: boolean };
 }
 export interface Session {
@@ -23,7 +23,7 @@ export interface Note {
 }
 export interface PlaneCheck { missingLabels: string[]; members: { id: string; display_name: string }[] }
 export interface XState {
-  tickets: Ticket[]; sessions: Session[]; projects: Project[];
+  tickets: Ticket[]; closedTickets: Ticket[]; sessions: Session[]; projects: Project[];
   connections: { planeCheck?: PlaneCheck | null; planeBlocked?: string | null; gitea?: boolean; claude?: boolean };
   notifications: Note[]; unread: number; capacity: { running: number; queued: number; max: number }; lastSync: string | null;
   banner?: { kind: string } | null; syncing?: boolean; me?: string; role?: "owner" | "viewer";
@@ -31,7 +31,7 @@ export interface XState {
 export interface Toast { id: number; text: string; kind: "error" | "info" }
 export type Theme = "dark" | "light" | "system";
 
-const EMPTY: XState = { tickets: [], sessions: [], projects: [], connections: {}, notifications: [], unread: 0, capacity: { running: 0, queued: 0, max: 2 }, lastSync: null };
+const EMPTY: XState = { tickets: [], closedTickets: [], sessions: [], projects: [], connections: {}, notifications: [], unread: 0, capacity: { running: 0, queued: 0, max: 2 }, lastSync: null };
 
 /** Fills what fixture scenarios or older servers omit so screens can read every field. */
 function normalize(raw: any): XState {
@@ -169,7 +169,7 @@ export function newestPerTicket(sessions: Session[]): Map<string, Session> {
   for (const s of sessions) if (!byRef.has(s.ticketRef)) byRef.set(s.ticketRef, s);
   return byRef;
 }
-export const ticketOf = (s: XState, ref: string) => s.tickets.find((t) => t.ref === ref);
+export const ticketOf = (s: XState, ref: string) => s.tickets.find((t) => t.ref === ref) ?? s.closedTickets.find((t) => t.ref === ref);
 
 export function ago(iso?: string | null, now = Date.now()): string {
   const t = iso ? Date.parse(iso) : NaN;

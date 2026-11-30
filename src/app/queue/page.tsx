@@ -8,7 +8,7 @@ import { Kbd, MILESTONE, MilestoneLabel, PriorityBars, ProjectBadge, ProjectDot,
 import type { Milestone } from "@/lib/domain";
 import { ago, AGENT_BY_SLOT, useViewer, useXenon, type Ticket } from "@/lib/store";
 
-const href = (t: Ticket) => (t.milestone === "prompt_ready" || t.milestone === "needs_info" || !t.sessionId ? `/tickets/${t.ref}` : `/sessions/${t.ref}`);
+const href = (t: Ticket) => (t.closed || t.milestone === "prompt_ready" || t.milestone === "needs_info" || !t.sessionId ? `/tickets/${t.ref}` : `/sessions/${t.ref}`);
 
 export default function Queue() {
   const { state, sync, loaded } = useXenon(), viewer = useViewer(), router = useRouter();
@@ -17,13 +17,15 @@ export default function Queue() {
   const search = useRef<HTMLInputElement>(null);
   const reg = state.projects.map((p) => p.planeLabel).join("|");
 
-  const rows = useMemo(() => state.tickets.filter((t) => {
-    if (waitOnly && !t.waitingOnYou) return false;
+  const match = (t: Ticket) => {
     if (projects.length && !projects.includes(projectOf(t, reg.split("|")) ?? "")) return false;
     if (ms !== "all" && t.milestone !== ms) return false;
     const s = q.trim().toLowerCase();
     return !s || t.ref.toLowerCase().includes(s) || t.title.toLowerCase().includes(s);
-  }), [state.tickets, waitOnly, projects, ms, q, reg]);
+  };
+  const rows = useMemo(() => state.tickets.filter((t) => (!waitOnly || t.waitingOnYou) && match(t)), [state.tickets, waitOnly, projects, ms, q, reg]); // eslint-disable-line react-hooks/exhaustive-deps
+  // no closed ticket is waiting on you, so that filter hides them
+  const closedRows = useMemo(() => (waitOnly ? [] : state.closedTickets.filter(match)), [state.closedTickets, waitOnly, projects, ms, q, reg]); // eslint-disable-line react-hooks/exhaustive-deps
   const regList = reg.split("|");
 
   // state.tickets is already in default sort order, so groups just partition it
@@ -33,6 +35,7 @@ export default function Queue() {
     { id: "wait", title: "Waiting on you", tone: "waiting", items: wait },
     { id: "run", title: "Running", tone: "running", items: run },
     { id: "rest", title: "Everything else", tone: "neutral", items: rows.filter((t) => !wait.includes(t) && !run.includes(t)) },
+    { id: "closed", title: "Closed", tone: "neutral", items: closedRows },
   ];
   const flat = groups.flatMap((g) => g.items);
   const cur = flat.find((t) => t.ref === sel) ?? flat[0];
@@ -59,7 +62,7 @@ export default function Queue() {
 
   return (
     <>
-      <PageHeader title="Queue" sub={`Plane · Frontend Work · ${state.tickets.length} open`}>
+      <PageHeader title="Queue" sub={`Plane · Frontend Work · ${state.tickets.length} open · ${state.closedTickets.length} closed`}>
         <input ref={search} className="search" type="search" placeholder="Search ref or title ( / )" aria-label="Search tickets" value={q} onChange={(e) => setQ(e.target.value)} />
         {labelsOk && <span className="muted">Labels OK</span>}
       </PageHeader>
@@ -95,14 +98,14 @@ export default function Queue() {
                 {g.items.map((t) => {
                   const s = t.sessionId ? state.sessions.find((x) => x.id === t.sessionId) : undefined;
                   return (
-                    <li key={t.ref} className={`qrow${cur?.ref === t.ref ? " sel" : ""}${t.milestone === "done" ? " dim" : ""}`} onClick={() => setSel(t.ref)}>
+                    <li key={t.ref} className={`qrow${cur?.ref === t.ref ? " sel" : ""}${t.milestone === "done" || t.closed ? " dim" : ""}`} onClick={() => setSel(t.ref)}>
                       <PriorityBars p={t.priority} />
                       <span className="mono muted">{t.ref}</span>
                       <span className="qmain">
                         <span className="qtitle"><ProjectBadge label={projectOf(t, regList)} /><Link href={href(t)} className="ellipsis">{t.title}</Link></span>
                         <span className="mono muted ellipsis">{s?.lastOutputLine || s?.currentTool || t.planeState || ""}</span>
                       </span>
-                      <span className="qms"><MilestoneLabel t={t} /><Track step={MILESTONE[t.milestone].step} tone={toneOf(t)} /></span>
+                      <span className="qms">{t.closed ? <span className="chip">{t.closed}</span> : <><MilestoneLabel t={t} /><Track step={MILESTONE[t.milestone].step} tone={toneOf(t)} /></>}</span>
                       <span className="qstatus">
                         {t.queuePosition ? <span className="muted">Queued · position {t.queuePosition}</span>
                           : s ? <><Avatar agent={AGENT_BY_SLOT[s.slot - 1]} size={26} /><StatusChip s={s} /></>
@@ -115,7 +118,7 @@ export default function Queue() {
               </ul>
             </section>
           ))}
-          {state.tickets.length > 0 && !flat.length && <p className="muted pad">No tickets match these filters.</p>}
+          {(state.tickets.length > 0 || state.closedTickets.length > 0) && !flat.length && <p className="muted pad">No tickets match these filters.</p>}
         </main>
         <aside className="inspector" aria-label="Ticket inspector">
           {cur ? (

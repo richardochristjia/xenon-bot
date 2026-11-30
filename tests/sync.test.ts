@@ -78,6 +78,22 @@ describe("sync (AC2, AC21, AC23)", () => {
     expect(s.argv()).not.toMatch(/comment|state/); // no Plane write
     expect(s.argv()).toMatch(/--project FRONTENDWO --workspace it-payroll-2026/);
   });
+  it("splits open and closed tickets, and a reopened ticket returns to open", async () => {
+    const { s, c, db, bus, sync } = setup(data([issue("OPEN"), issue("DONE", { state: "Done", updated_at: "2026-01-05T00:00:00Z" }),
+      issue("CANC", { state: "Cancelled", updated_at: "2026-01-03T00:00:00Z" }), issue("SKIP", { updated_at: "2026-01-04T00:00:00Z" })]));
+    const api = new Api(db, c, bus, sync, {} as never, new Notifications(db, bus), { giteaToken: false, claudeToken: false });
+    const tickets = new Tickets(db, sync, {} as never, {} as never, {} as never, bus);
+    await sync.sync();
+    expect((await tickets.handle("POST", "/api/tickets/SKIP/skip", {}))?.status).toBe(200);
+    let st = api.state();
+    expect(st.tickets.map((t) => t.ref)).toEqual(["OPEN"]);
+    expect(st.closedTickets.map((t: any) => [t.ref, t.closed])).toEqual([["DONE", "Done"], ["SKIP", "Skipped"], ["CANC", "Cancelled"]]);
+    s.set(data([issue("DONE", { state: "Backlog", updated_at: "2026-01-06T00:00:00Z" })]));
+    await sync.sync();
+    st = api.state();
+    expect(st.tickets.map((t) => t.ref).sort()).toEqual(["DONE", "OPEN"]);
+    expect(st.closedTickets.map((t: any) => t.ref)).toEqual(["SKIP", "CANC"]);
+  });
   it("keeps creation, update and seen independent across sync failures and old CLI output", async () => {
     const legacy = issue("OLD", { body_html: '<p>First &amp; &#x1f680;</p><div data-x=">">Second</div><script>no</script>' });
     const { s, c, db, bus, sync, events } = setup(data([legacy, issue("BAD", { created_at: "2026-02-30T00:00:00Z" })]));

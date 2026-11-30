@@ -26,6 +26,9 @@ const BASE = {
       waitStartedAt: "2026-11-27T07:10:00Z", excerpt: "Completing the final lesson leaves the course progress at 99%; expected 100% without needing to refresh.",
       review: { kind: "plan", url: "https://lavish.example.test/plan/17", waiting: true, sessionId: "s-17", slotGeneration: 2, openedAt: NOW } },
   ] as Ticket[],
+  closedTickets: [
+    { ...T("FRONTENDWO-1", "Fix timesheet rounding", "done", "medium"), planeState: "Done", closed: "Done", createdAt: "2026-11-10T09:00:00Z", excerpt: "Totals were rounded per row instead of per day." },
+  ] as Ticket[],
   sessions: [
     { id: "s-13", ticketRef: "FRONTENDWO-13", slot: 1, status: "working", currentTool: "Bash: bun test", lastOutputLine: "✓ 11 passed", worktreePath: "~/worktrees/xenon/FRONTENDWO-13", startedAt: NOW, slotGeneration: 1 },
     { id: "s-17", ticketRef: "FRONTENDWO-17", slot: 3, status: "waiting_on_you", lastOutputLine: "Review the plan in Lavish, then reply approve", worktreePath: "~/worktrees/xenon/FRONTENDWO-17", startedAt: NOW, waitStartedAt: NOW, slotGeneration: 2 },
@@ -143,7 +146,7 @@ export function fixtureApi(f: Fixture, method: string, path: string): Res | null
   if (note && method === "POST") return (f.markRead(Number(note[1])), ok());
   const t = path.match(/^\/api\/tickets\/([^/]+)(?:\/(\w+))?$/);
   if (t) {
-    const item = st.tickets.find((x) => x.ref === t[1]) as Record<string, any> | undefined;
+    const item = [...st.tickets, ...st.closedTickets].find((x) => x.ref === t[1]) as Record<string, any> | undefined;
     if (!item) return { status: 404, body: { error: "not_found" } };
     if (t[2] === "seen" && method === "POST") return (f.markSeen(item as Ticket), ok());
     if (["draft", "redraft"].includes(t[2]) && method === "POST") {
