@@ -175,7 +175,7 @@ export function fixtureApi(f: Fixture, method: string, path: string): Res | null
     const failedWb = st.banner?.kind === "writeback_failed";
     return ok({
       session: { id: sess.id, ref: sess.ticketRef, slot: sess.slot, status: sess.status, worktree: sess.worktreePath, started_at: sess.startedAt, ended_at: sess.status === "failed" ? NOW : null, current_tool: sess.currentTool ?? null },
-      pr: tk.milestone === "pr_open" ? { number: 214, title: "Fix leave form", url: "https://gitea.example.test/pr/214", target: "development", state: "open" } : null, wrongBase: false, review: tk.review ?? null,
+      pr: tk.milestone === "pr_open" ? { number: 214, title: "Fix leave form", url: "https://gitea.example.test/pr/214", target: "development", state: "open" } : null, wrongBase: false, review: tk.review ?? null, endable: ["working", "waiting_on_you", "idle"].includes(sess.status) && tk.milestone === "pr_open",
       writebacks: [{ id: 2, kind: "comment", payload: '{"text":"plan ready"}', ok: failedWb ? 0 : 1, error: failedWb ? "502" : null, at: NOW }, { id: 1, kind: "state", payload: '{"state":"In Progress"}', ok: 1, error: null, at: NOW }],
     });
   }

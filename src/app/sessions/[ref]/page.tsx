@@ -10,7 +10,8 @@ import { Timeline } from "@/components/parts";
 import { Kbd, MilestoneLabel, ProjectBadge, projectOf, StatusChip } from "@/components/ui";
 import { ago, agentOf, json, LIVE, newestPerTicket, ticketOf, useMarkTicketSeen, useViewer, useXenon, type Session, type Ticket } from "@/lib/store";
 
-interface Detail { session: { id: string; worktree?: string }; pr: Ticket["pr"]; wrongBase: boolean; review: Ticket["review"]; writebacks: { id: number; kind: string; payload: string; ok: number; error?: string; at: string }[] }
+interface Detail { session: { id: string; worktree?: string }; pr: Ticket["pr"]; wrongBase: boolean; review: Ticket["review"]; writebacks: { id: number; kind: string; payload: string; ok: number; error?: string; at: string }[]; endable?: boolean }
+const confirmEnd = (end: () => void) => { if (window.confirm("End this session? Claude stops; you can resume it later.")) end(); };
 const RELAUNCHABLE = ["failed", "interrupted"];
 const tabLabel = (s: Session) => `${AGENTS[agentOf(s)].name} · ${s.status === "waiting_on_you" ? "waiting on you" : s.status === "working" ? s.currentTool ?? "working" : s.status}`;
 const summary = (w: Detail["writebacks"][number]) => { const p = json<Record<string, string>>(w.payload, {}); return w.kind === "state" ? `State → ${p.state ?? ""}` : `Comment: ${(p.text ?? "").slice(0, 40)}`; };
@@ -72,13 +73,23 @@ export default function SessionPage() {
         ))}
         {!tabs.length && <span className="muted pad">No sessions yet. Approve a ticket to start one.</span>}
       </div>
+      {cur && !t && (
+        <div className="ticketbar">
+          <Avatar agent={agentOf(cur)} size={30} /><b>{AGENTS[agentOf(cur)].name}</b>
+          <span className="mono">{cur.ticketRef}</span>
+          <span style={{ flex: 1 }} /><StatusChip s={cur} />
+          {!viewer && LIVE.includes(cur.status) && d?.endable && <button type="button" className="btn" onClick={() => confirmEnd(() => void post(`/api/sessions/${cur.id}/end`))}>End session</button>}
+          {!viewer && cur.status === "ended" && <button type="button" className="btn strong" onClick={() => void post(`/api/sessions/${cur.id}/resume`)}>Resume</button>}
+          <span className="muted">started {ago(cur.startedAt)} ago</span>
+        </div>
+      )}
       {cur && t && (
         <>
           <div className="ticketbar">
             <Avatar agent={agentOf(cur)} size={30} /><b>{AGENTS[agentOf(cur)].name}</b>
             <Link href={`/tickets/${t.ref}`} className="mono">{t.ref}</Link><ProjectBadge label={project} /><span className="ellipsis">{t.title}</span>
             <span style={{ flex: 1 }} /><MilestoneLabel t={t} /><StatusChip s={cur} />
-            {!viewer && LIVE.includes(cur.status) && t.pr && <button type="button" className="btn" onClick={() => { if (window.confirm("End this session? Claude stops; you can resume it later.")) void post(`/api/sessions/${cur.id}/end`); }}>End session</button>}
+            {!viewer && LIVE.includes(cur.status) && d?.endable && <button type="button" className="btn" onClick={() => confirmEnd(() => void post(`/api/sessions/${cur.id}/end`))}>End session</button>}
             <span className="muted">started {ago(cur.startedAt)} ago</span>
           </div>
           {RELAUNCHABLE.includes(status ?? "") && (

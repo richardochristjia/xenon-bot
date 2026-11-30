@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import WebSocket, { WebSocketServer } from "ws";
 import { validateConfig } from "../src/server/config.ts";
 import { openDb } from "../src/server/db.ts";
+import { Api } from "../src/server/api.ts";
 import { EventBus } from "../src/server/events.ts";
 import { FakePty } from "../src/server/fixture.ts";
 import { Hooks } from "../src/server/hooks.ts";
@@ -46,8 +47,8 @@ function setup(maxConcurrent = 2, block: string | null = null) {
   const runner = new HostRunner(spawn as never, { PATH: "/bin", HOME: "/h", ANTHROPIC_API_KEY: "secret", GITEA_TOKEN: "g", OTHER: "x" });
   const wb = { write: async (...a: unknown[]) => (wbCalls.push(a), 1) };
   const sessions = new Sessions(db, cfg, { draftBlockReason: () => block } as never, wb as never, runner, bus, { dataDir: join(r.root, "data"), port: 4600 });
-  const ticket = (ref: string, over: { milestone?: string } = {}) => {
-    db.prepare("INSERT INTO tickets (ref,title,labels,first_seen_at,milestone) VALUES (?,?,?,?,?)").run(ref, ref, '["klip-frontend"]', "t", over.milestone ?? "prompt_ready");
+  const ticket = (ref: string, over: { milestone?: string; state?: string; archived?: number; pr?: string } = {}) => {
+    db.prepare("INSERT INTO tickets (ref,title,labels,first_seen_at,milestone,state,archived,pr) VALUES (?,?,?,?,?,?,?,?)").run(ref, ref, '["klip-frontend"]', "t", over.milestone ?? "prompt_ready", over.state ?? null, over.archived ?? 0, over.pr ?? null);
     db.prepare("INSERT INTO drafts (ref,kind,skill,model,prompt,created_at) VALUES (?,?,?,?,?,?)").run(ref, "prompt", "forge", "opus", `do ${ref}`, "t");
   };
   const row = (sql: string, ...a: any[]) => db.prepare(sql).get(...a) as any;
@@ -431,5 +432,64 @@ describe("end session", () => {
   });
   it("8: viewers cannot POST /end", () => {
     expect(viewerBlock("POST", "/api/sessions/x/end")).toBe(403);
+  });
+
+  describe("archived ticket in a Plane closed state", () => {
+    // ticket goes live as open, then Sync archives it with the given Plane state
+    const closed = async (s: ReturnType<typeof setup>, state: string) => {
+      const sid = await live(s, false);
+      s.db.prepare("UPDATE tickets SET state=?, archived=1 WHERE ref='FRONTENDWO-1'").run(state);
+      return sid;
+    };
+    it("1: ends on Done with no PR, milestone unchanged, audited, slot freed", async () => {
+      const s = setup(), sid = await closed(s, "Done");
+      expect((await post(s, sid, "end"))?.status).toBe(200);
+      await wait(() => s.row("SELECT status FROM sessions").status === "ended");
+      expect(s.row("SELECT milestone m FROM tickets").m).toBe("planning");
+      expect(listAudit(s.db).some((a: any) => a.action === "session.end" && a.actor === "owner")).toBe(true);
+      s.ticket("FRONTENDWO-2");
+      await s.sessions.approve("FRONTENDWO-2");
+      expect(s.row("SELECT slot FROM sessions WHERE ref='FRONTENDWO-2'").slot).toBe(1);
+    });
+    it("2: ends on Cancelled with no PR", async () => {
+      const s = setup(), sid = await closed(s, "Cancelled");
+      expect((await post(s, sid, "end"))?.status).toBe(200);
+      await wait(() => s.row("SELECT status FROM sessions").status === "ended");
+    });
+    it("3: refuses a skipped (open) archived ticket, pty stays alive", async () => {
+      const s = setup(), sid = await closed(s, "In Progress");
+      expect((await post(s, sid, "end"))?.status).toBe(409);
+      expect(s.ptys[0].killed).toBe(false);
+    });
+    it("4: natural exit on a Done ticket with no PR ends, not fails", async () => {
+      const s = setup();
+      await closed(s, "Done");
+      s.ptys[0].exit(1);
+      await wait(() => s.row("SELECT status FROM sessions").status !== "waiting_on_you");
+      expect(s.row("SELECT status FROM sessions").status).toBe("ended");
+      expect(s.row("SELECT milestone m FROM tickets").m).not.toBe("failed");
+    });
+    it("5: resumes an ended row of the archived ticket with --resume", async () => {
+      const s = setup(), sid = await closed(s, "Done");
+      s.db.prepare("UPDATE sessions SET prompted=1").run();
+      await post(s, sid, "end");
+      await wait(() => s.row("SELECT status FROM sessions").status === "ended");
+      expect((await post(s, sid, "resume"))?.status).toBe(200);
+      expect(s.spawned[1].args.slice(0, 2)).toEqual(["--resume", sid]);
+    });
+    it("6: detail endable: live+PR / live+Done / live+open / ended", async () => {
+      const api = (s: ReturnType<typeof setup>) => new Api(s.db, s.cfg, s.bus, {} as never, {} as never, {} as never, { giteaToken: false, claudeToken: false });
+      const ok = (s: ReturnType<typeof setup>, sid: string) => (api(s).session(sid) as any).endable;
+      let s = setup(), sid = await live(s);
+      expect(ok(s, sid)).toBe(true);
+      s = setup(); sid = await closed(s, "Done");
+      expect(ok(s, sid)).toBe(true);
+      s = setup(); sid = await closed(s, "In Progress");
+      expect(ok(s, sid)).toBe(false);
+      s = setup(); sid = await closed(s, "Done");
+      await post(s, sid, "end");
+      await wait(() => s.row("SELECT status FROM sessions").status === "ended");
+      expect(ok(s, sid)).toBe(false);
+    });
   });
 });
