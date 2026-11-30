@@ -24,6 +24,7 @@ describe("pathGuard", () => {
   it("denies outside, .., symlink, and absolute or .. patterns", async () => {
     expect(await denied("Read", { file_path: out })).toBe(true);
     expect(await denied("Read", { file_path: "../outside.txt" })).toBe(true);
+    expect(await denied("Read", { file_path: root + "-evil/x" })).toBe(true);
     expect(await denied("Read", { file_path: join(root, "link") })).toBe(true);
     expect(await denied("Glob", { pattern: "/etc/*" })).toBe(true);
     expect(await denied("Glob", { pattern: "../*" })).toBe(true);
