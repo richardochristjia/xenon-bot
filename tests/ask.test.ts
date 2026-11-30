@@ -1,9 +1,11 @@
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { insideRoot, pathGuard } from "../src/server/ask.ts";
-import { withRepoLock } from "../src/server/worktree.ts";
+import { validateConfig } from "../src/server/config.ts";
+import { Ask, AskError, askWorktree, insideRoot, LineMasker, maskSecrets, pathGuard } from "../src/server/ask.ts";
+import { ensureWorktree, withRepoLock } from "../src/server/worktree.ts";
 
 describe("pathGuard", () => {
   const base = mkdtempSync(join(tmpdir(), "ask-"));
@@ -39,5 +41,114 @@ describe("withRepoLock", () => {
     await expect(slow).rejects.toThrow();
     await next;
     expect(log).toEqual(["a1", "a2", "b"]);
+  });
+});
+
+const sh = (cwd: string, ...a: string[]) => execFileSync("git", ["-C", cwd, ...a], { encoding: "utf8" });
+function fixtureRepo() {
+  const base = mkdtempSync(join(tmpdir(), "ask-git-")), origin = join(base, "origin"), clone = join(base, "clone");
+  mkdirSync(join(origin, "src"), { recursive: true });
+  for (const f of [".env.development", "src/.env", "key.properties", "certs.pem", "src/client_secret.json", ".npmrc"]) writeFileSync(join(origin, f), "s");
+  writeFileSync(join(origin, "src/app.ts"), "ok");
+  sh(base, "init", "-q", "-b", "main", origin);
+  sh(origin, "-c", "user.name=t", "-c", "user.email=t@t", "add", "-A");
+  sh(origin, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "i");
+  sh(base, "clone", "-q", origin, clone);
+  const cfg = validateConfig(JSON.parse(readFileSync("xenon.config.example.json", "utf8")));
+  cfg.worktreeRoot = join(base, "wts");
+  const p = { ...cfg.projects[0], repoPath: clone, baseBranch: "main" };
+  return { base, origin, clone, cfg, p };
+}
+
+describe("askWorktree", () => {
+  it("leaves out secret-shaped files, keeps the clone full, and cleans an old worktree", async () => {
+    const { cfg, p, clone } = fixtureRepo();
+    const wt = await askWorktree(cfg, p);
+    expect(existsSync(join(wt, "src/app.ts"))).toBe(true);
+    for (const f of [".env.development", "src/.env", "key.properties", "certs.pem", "src/client_secret.json", ".npmrc"])
+      expect(existsSync(join(wt, f)), f).toBe(false);
+    expect(existsSync(join(clone, "certs.pem"))).toBe(true);
+    // an old worktree without sparse rules (full checkout) is cleaned on the next call
+    sh(wt, "sparse-checkout", "disable");
+    expect(existsSync(join(wt, "certs.pem"))).toBe(true);
+    await askWorktree(cfg, p);
+    expect(existsSync(join(wt, "certs.pem"))).toBe(false);
+    expect(existsSync(join(wt, "src/app.ts"))).toBe(true);
+  });
+  it("serializes with a session ensure on the same repo", async () => {
+    const { cfg, p } = fixtureRepo();
+    const [a, b] = await Promise.all([askWorktree(cfg, p), ensureWorktree(cfg, p, "T-1")]);
+    expect(existsSync(join(a, "src/app.ts"))).toBe(true);
+    expect(existsSync(join(b, ".env.development"))).toBe(true);
+  });
+});
+
+describe("maskSecrets / LineMasker", () => {
+  it("masks token shapes", () => {
+    expect(maskSecrets("k AKIAABCDEFGHIJKLMNOP x")).toBe("k [hidden] x");
+    expect(maskSecrets("sk-abcdefghijklmnop1234")).toBe("[hidden]");
+    expect(maskSecrets("t eyJhbGciOi.eyJzdWIiOi.abc_def")).toBe("t [hidden]");
+    expect(maskSecrets(`password = "hunter2hunter2"`)).toBe(`password = "[hidden]"`);
+    expect(maskSecrets("token: short")).toBe("token: short");
+  });
+  it("hides a PEM block split across chunks", () => {
+    const m = new LineMasker();
+    const out = [m.push("before\n-----BEGIN RSA PRIV"), m.push("ATE KEY-----\nMIIEabc\nMIIEdef\n-----END RSA PRIVATE"), m.push(" KEY-----\nafter"), m.flush()].join("");
+    expect(out).toBe("before\n[hidden]\nafter");
+    expect(out).not.toMatch(/MIIE|BEGIN/);
+  });
+});
+
+describe("Ask", () => {
+  const cfg = validateConfig(JSON.parse(readFileSync("xenon.config.example.json", "utf8")));
+  const label = cfg.projects[0].planeLabel;
+  const delta = (text: string) => ({ type: "stream_event", session_id: "s1", event: { type: "content_block_delta", delta: { type: "text_delta", text } } });
+  const make = (msgs: unknown[] | (() => AsyncIterable<any>), calls: any[] = []) => {
+    const q = (p: any) => { calls.push(p); return typeof msgs === "function" ? msgs() : (async function* () { yield* msgs; })(); };
+    return new Ask(cfg, { cookieSecret: "x".repeat(20), claudeOauthToken: "tok" }, q, async () => "/wt");
+  };
+  const collect = async (g: AsyncGenerator<any>) => { const o: any[] = []; for await (const e of g) o.push(e); return o; };
+  const args = (o: object = {}) => ({ user: "u1", project: label, question: "how?", ...o });
+  let release = () => {};
+  const gate = new Promise<void>((r) => { release = r; });
+  const never = () => (async function* () { await gate; })();
+  const status = async (g: AsyncGenerator<any>) => { try { await g.next(); } catch (e) { return (e as AskError).status; } };
+
+  it("sets the same options on first and resumed calls, and streams masked text", async () => {
+    const calls: any[] = [];
+    const ask = make([delta("hello AKIAABCDEFGHIJKLMNOP\nrest"), { type: "assistant", session_id: "s1", message: { content: [{ type: "tool_use", name: "Read", input: { file_path: "/wt/src/a.ts" } }] } }, { type: "result", subtype: "success" }], calls);
+    const ev = await collect(ask.ask(args()));
+    expect(ev).toEqual([{ type: "thread", id: "s1" }, { type: "text", text: "hello [hidden]\n" }, { type: "tool", name: "Read", path: "src/a.ts" }, { type: "text", text: "rest" }, { type: "done" }]);
+    await collect(ask.ask(args({ threadId: "s1" })));
+    for (const [i, c] of calls.entries()) {
+      expect(c.options).toMatchObject({ tools: ["Read", "Grep", "Glob"], allowedTools: ["Read", "Grep", "Glob"], permissionMode: "dontAsk", settingSources: [], model: "sonnet", maxTurns: 30, cwd: "/wt" });
+      expect(c.options.hooks.PreToolUse[0].hooks).toHaveLength(1);
+      expect(c.options.env.ANTHROPIC_API_KEY).toBeUndefined();
+      expect(c.options.resume).toBe(i === 1 ? "s1" : undefined);
+    }
+  });
+  it("reports a usage limit", async () => {
+    const ev = await collect(make([{ type: "rate_limit_event", rate_limit_info: { status: "rejected" } }, { type: "result", subtype: "error_during_execution" }]).ask(args()));
+    expect(ev.at(-1)).toMatchObject({ type: "error", code: "usage_limit", message: expect.stringMatching(/usage limit/) });
+  });
+  it("checks input and thread owners", async () => {
+    const ask = make([delta("x\n"), { type: "result", subtype: "success" }]);
+    expect(await status(ask.ask(args({ project: "nope" })))).toBe(400);
+    expect(await status(ask.ask(args({ question: "  " })))).toBe(400);
+    expect(await status(ask.ask(args({ question: "a".repeat(2001) })))).toBe(400);
+    expect(await status(ask.ask(args({ threadId: "gone" })))).toBe(410);
+    await collect(ask.ask(args()));
+    expect(await status(ask.ask(args({ user: "u2", threadId: "s1" })))).toBe(403);
+    expect(await collect(ask.ask(args({ threadId: "s1" })))).toContainEqual({ type: "done" });
+  });
+  it("caps 1 per user and 2 in total, and frees slots", async () => {
+    const ask = make(never);
+    const g1 = ask.ask(args()), g2 = ask.ask(args({ user: "u2" }));
+    void g1.next(); void g2.next();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(await status(ask.ask(args()))).toBe(429);
+    expect(await status(ask.ask(args({ user: "u3" })))).toBe(429);
+    release(); await g1.next(); await g2.next();
+    expect(await status(ask.ask(args({ user: "u3" })))).not.toBe(429);
   });
 });
