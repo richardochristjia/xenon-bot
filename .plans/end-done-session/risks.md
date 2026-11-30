@@ -1,3 +1,3 @@
-- tests/ac-server.test.ts (real server in fixture mode) exits 1 at startup, also on the untouched baseline (stash check), so unrelated to this change. Check: run `npm test` on development.
+- tests/ac-server.test.ts (real server in fixture mode) exits 1 at startup, also on the untouched baseline (stash check), so unrelated to this change. Cause (confirmed by running the server by hand): Next refuses to start with "Another next dev server is already running" (port 4600, dir xenon-bot) because a developer-started `tsx server.ts` (PID 13975, since 11:46) holds the `.next/dev` lock. Check: stop that dev server, then `npm test`.
 - Slim bar and End/Resume buttons are not exercised by any automated test (page.tsx has no component tests). Check: manual step in plan.md AC9.
 - Fixture `endable` is true only for live sessions whose ticket milestone is pr_open. Check: fixture walkthrough on a session page.
