@@ -30,18 +30,15 @@ export async function askWorktree(cfg: Config, p: Project, idle = true): Promise
   const repo = expandHome(p.repoPath), ref = `origin/${p.baseBranch}`;
   await withRepoLock(repo, async () => {
     const g = (cwd: string, ...a: string[]) => git("git", ["-C", cwd, ...a]);
-    if (!existsSync(path)) {
+    const fresh = !existsSync(path);
+    if (fresh) {
       mkdirSync(dirname(path), { recursive: true });
       await g(repo, "fetch", "origin", p.baseBranch);
       await g(repo, "worktree", "add", "--no-checkout", "--detach", path, ref);
-      await g(path, "sparse-checkout", "set", "--no-cone", ...SECRET_GLOBS);
-      await g(path, "checkout", "--detach", ref);
-      refreshed.set(path, Date.now());
-      return;
     }
     await g(path, "sparse-checkout", "set", "--no-cone", ...SECRET_GLOBS);
-    if (idle && Date.now() - (refreshed.get(path) ?? 0) >= REFRESH_MS) {
-      await g(repo, "fetch", "origin", p.baseBranch);
+    if (fresh || (idle && Date.now() - (refreshed.get(path) ?? 0) >= REFRESH_MS)) {
+      if (!fresh) await g(repo, "fetch", "origin", p.baseBranch);
       await g(path, "checkout", "--detach", ref);
       refreshed.set(path, Date.now());
     }
