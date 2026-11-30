@@ -1,4 +1,5 @@
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -6,9 +7,9 @@ import { validateConfig } from "../src/server/config.ts";
 import { openDb } from "../src/server/db.ts";
 import { EventBus, type XenonEvent } from "../src/server/events.ts";
 import { Notifications } from "../src/server/notifications.ts";
-import { Plane } from "../src/server/plane.ts";
+import { Plane, PlaneError } from "../src/server/plane.ts";
 import { Sync } from "../src/server/sync.ts";
-import { Draft, type DraftResult } from "../src/server/draft.ts";
+import { Draft, type DraftResult, type PlaneMaterials } from "../src/server/draft.ts";
 import { Tickets } from "../src/server/tickets.ts";
 import { Writeback } from "../src/server/writeback.ts";
 
@@ -16,7 +17,7 @@ const cfg = () => validateConfig(JSON.parse(readFileSync("xenon.config.example.j
 const result = (o: Partial<DraftResult> = {}): DraftResult => ({ kind: "prompt", model: "sonnet", confidence: "high",
   openQuestions: [], filesLookedAt: ["a.ts"], prompt: "do FRONTENDWO-1", planeComment: "", ...o });
 
-function setup(labels: string[], title = "Fix it", out: Partial<DraftResult> = {}) {
+function setup(labels: string[], title = "Fix it", out: Partial<DraftResult> = {}, plane?: PlaneMaterials, wt = "/wt") {
   const c = cfg(), db = openDb(":memory:"), bus = new EventBus(), calls: any[] = [], events: XenonEvent[] = [];
   const notes = new Notifications(db, bus);
   bus.on((e) => events.push(e));
@@ -24,7 +25,7 @@ function setup(labels: string[], title = "Fix it", out: Partial<DraftResult> = {
     .run(title, JSON.stringify(labels), "t", "2026-01-01T00:00:00Z");
   const messages: unknown[] = [{ type: "result", subtype: "success", structured_output: result(out) }];
   const queryFn = (p: any) => { calls.push(p); return (async function* () { yield* messages; })(); };
-  const draft = new Draft(db, c, { cookieSecret: "x".repeat(20), claudeOauthToken: "tok" }, bus, queryFn, async () => "/wt");
+  const draft = new Draft(db, c, { cookieSecret: "x".repeat(20), claudeOauthToken: "tok" }, bus, queryFn, async () => wt, plane);
   return { db, draft, calls, c, bus, events, messages, notes };
 }
 const row = (db: any) => db.prepare("SELECT * FROM drafts WHERE ref='FRONTENDWO-1'").get();
@@ -227,5 +228,125 @@ describe("writeback (AC15) and no write before Gate 1 (AC7)", () => {
     expect((await api.handle("POST", "/api/tickets/FRONTENDWO-1/redraft", {}))?.status).toBe(200);
     expect(await api.handle("GET", "/api/tickets/NOPE", {})).toMatchObject({ status: 404 });
     expect(() => s.argv()).toThrow(); // plane never invoked
+  });
+});
+
+const P1 = "11111111-1111-4111-8111-111111111111", P2 = "22222222-2222-4222-8222-222222222222";
+const PROJ = "99999999-9999-4999-8999-999999999999";
+const pageUrl = (ws: string, page: string) => `<a href="http://plane.local/${ws}/projects/${PROJ}/pages/${page}">spec</a>`;
+const asset = (i: number, size = 10) => ({ id: `a${i}`, name: `file${i}.png`, mime_type: "image/png", size });
+
+/** Fake Plane: records calls, returns the canned issue, writes downloaded assets for real. */
+function fakePlane(issue: any, pageErrors: Record<string, Error> = {}) {
+  const calls: any[][] = [];
+  const plane: PlaneMaterials = {
+    view: async (ref) => { calls.push(["view", ref]); if (issue instanceof Error) throw issue; return issue; },
+    downloadAsset: async (ref, id, dir) => {
+      calls.push(["download", ref, id]);
+      const out = join(dir, issue.assets.find((a: any) => a.id === id).name);
+      writeFileSync(out, "bytes");
+      return out;
+    },
+    page: async (id, project) => {
+      calls.push(["page", id, project]);
+      if (pageErrors[id]) throw pageErrors[id];
+      return { name: `Page ${id}`, body_html: `<p>${id}</p>` };
+    },
+  };
+  return { plane, calls, pages: () => calls.filter((c) => c[0] === "page") };
+}
+const materialsRun = async (issue: any, pageErrors: Record<string, Error> = {}, wt = mkdtempSync(join(tmpdir(), "xenon-wt-"))) => {
+  const f = fakePlane(issue, pageErrors), s = setup(["klip-frontend"], "Fix it", {}, f.plane, wt);
+  await s.draft.draft("FRONTENDWO-1");
+  return { ...s, ...f, wt, query: s.calls, prompt: s.calls[0].prompt as string }; // f.calls (Plane) shadows s.calls (SDK)
+};
+
+describe("ticket materials", () => {
+  it("1: saves an attachment and a linked page, and lists both (AC1, AC2)", async () => {
+    const r = await materialsRun({ assets: [asset(1)], page_links: [{ page_id: P1, page_title: "ERF Cancel Request" }] });
+    expect(readFileSync(join(r.wt, ".xenon/attachments/file1.png"), "utf8")).toBe("bytes");
+    expect(readFileSync(join(r.wt, `.xenon/pages/${P1}.html`), "utf8")).toBe(`<p>${P1}</p>`);
+    expect(r.prompt).toContain("- .xenon/attachments/file1.png (image/png)");
+    expect(r.prompt).toContain(`- .xenon/pages/${P1}.html (page "ERF Cancel Request")`);
+    expect(r.pages()).toEqual([["page", P1, undefined]]);
+    expect(r.query[0].options.systemPrompt).toMatch(/read them before drafting, cite their paths/);
+    expect(r.prompt).not.toMatch(/plane issues view/);
+  });
+  it("2: fetches a pasted page URL with the URL's project UUID (AC3)", async () => {
+    const r = await materialsRun({ assets: [], page_links: [], body_html: pageUrl("it-payroll-2026", P2) });
+    expect(r.pages()).toEqual([["page", P2, PROJ]]);
+    expect(existsSync(join(r.wt, `.xenon/pages/${P2}.html`))).toBe(true);
+    expect(r.prompt).toContain(`.xenon/pages/${P2}.html (page "Page ${P2}")`);
+  });
+  it("3: a page both linked and pasted is fetched once (AC4)", async () => {
+    const r = await materialsRun({ page_links: [{ page_id: P1, page_title: "T" }], body_html: pageUrl("it-payroll-2026", P1) + pageUrl("it-payroll-2026", P1) });
+    expect(r.pages()).toEqual([["page", P1, undefined]]);
+  });
+  it("4: ignores a pasted page URL from another workspace (AC5)", async () => {
+    const r = await materialsRun({ body_html: pageUrl("other-ws", P2) });
+    expect(r.pages()).toEqual([]);
+    expect(r.prompt).not.toMatch(/Ticket materials/);
+  });
+  it("5: a page not_found still saves the draft and is listed unavailable (AC8)", async () => {
+    const r = await materialsRun({ page_links: [{ page_id: P1, page_title: "Gone" }] }, { [P1]: new PlaneError("not_found", "no page") });
+    expect(milestone(r.db)).toBe("prompt_ready");
+    expect(r.prompt).toMatch(/Unavailable \(raise these as open points\):\n- page Gone \(not_found\)/);
+  });
+  it("6: a view failure still saves the draft and says materials are unavailable (AC8)", async () => {
+    const r = await materialsRun(new PlaneError("exec", "boom"));
+    expect(milestone(r.db)).toBe("prompt_ready");
+    expect(r.prompt).toMatch(/Ticket materials: could not be loaded from Plane/);
+  });
+  it("7: applies the file, size and page caps and lists the rest as skipped (AC9)", async () => {
+    const assets = [asset(0, 25 * 1024 * 1024), ...Array.from({ length: 12 }, (_, i) => asset(i + 1))];
+    const page_links = Array.from({ length: 12 }, (_, i) => ({ page_id: `p${i}`, page_title: `P${i}` }));
+    const r = await materialsRun({ assets, page_links });
+    expect(r.calls.filter((c) => c[0] === "download")).toHaveLength(10);
+    expect(r.pages()).toHaveLength(10);
+    expect(r.prompt).toContain("- file0.png: over the 20 MB cap");
+    expect(r.prompt).toContain("- file11.png: over the 10-file cap");
+    expect(r.prompt).toContain("- file12.png: over the 10-file cap");
+    expect(r.prompt).toContain("- page P11: over the 10-page cap");
+    expect(existsSync(join(r.wt, ".xenon/attachments/file0.png"))).toBe(false);
+  });
+  it("8: a re-draft removes files from the previous draft (AC7)", async () => {
+    const r = await materialsRun({ assets: [asset(1), asset(2)] });
+    const again = await materialsRun({ assets: [asset(1)] }, {}, r.wt);
+    expect(existsSync(join(again.wt, ".xenon/attachments/file1.png"))).toBe(true);
+    expect(existsSync(join(again.wt, ".xenon/attachments/file2.png"))).toBe(false);
+  });
+  it("9: .xenon/ is git-ignored (AC6)", async () => {
+    const wt = mkdtempSync(join(tmpdir(), "xenon-git-"));
+    execFileSync("git", ["init", "-q"], { cwd: wt });
+    await materialsRun({ assets: [asset(1)] }, {}, wt);
+    expect(() => execFileSync("git", ["check-ignore", "-q", ".xenon/x"], { cwd: wt })).not.toThrow();
+    expect(execFileSync("git", ["status", "--porcelain"], { cwd: wt, encoding: "utf8" })).toBe("");
+  });
+  it("10: a blocked label makes no Plane calls (AC10)", async () => {
+    const f = fakePlane({ assets: [asset(1)] }), s = setup([], "Fix it", {}, f.plane);
+    await s.draft.draft("FRONTENDWO-1");
+    expect(f.calls).toEqual([]);
+  });
+  it("11: no materials means no materials block (AC11)", async () => {
+    const r = await materialsRun({ assets: [], page_links: [], body_html: "<p>plain</p>" });
+    expect(r.prompt).not.toMatch(/Ticket materials/);
+  });
+  it("view() and page() unwrap the CLI's issue/page envelopes", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "plane-env-")), bin = join(dir, "plane");
+    writeFileSync(bin, `#!/usr/bin/env node
+const a = process.argv.slice(2);
+console.log(JSON.stringify(a.includes("pages") ? { page: { body_html: "<p>spec</p>" } } : { issue: { page_links: [{ page_id: "p" }] }, workspace: "w" }));
+`);
+    chmodSync(bin, 0o755);
+    const plane = new Plane(cfg(), bin);
+    expect((await plane.view("FRONTENDWO-2")).page_links).toEqual([{ page_id: "p" }]);
+    expect((await plane.page(P1)).body_html).toBe("<p>spec</p>");
+  });
+  it("page() passes a project override to the CLI", async () => {
+    const s = stubPlane(0), plane = new Plane(cfg(), s.bin);
+    await plane.page(P1, PROJ);
+    await plane.page(P2);
+    expect(s.argv()).toEqual([`--json pages view ${P1} --project ${PROJ} --workspace it-payroll-2026`,
+      `--json pages view ${P2} --project FRONTENDWO --workspace it-payroll-2026`]);
   });
 });

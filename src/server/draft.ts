@@ -1,3 +1,5 @@
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { query as sdkQuery } from "@anthropic-ai/claude-agent-sdk";
 import type { Config, Env, Project } from "./config.ts";
 import type { DB } from "./db.ts";
@@ -10,6 +12,15 @@ export interface DraftResult {
   confidence: "low" | "medium" | "high"; openQuestions: string[]; filesLookedAt: string[];
   prompt: string; planeComment: string;
 }
+/** The part of `Plane` the draft step uses to fetch ticket materials: tests inject a fake. */
+export interface PlaneMaterials {
+  view(ref: string): Promise<any>;
+  downloadAsset(ref: string, assetId: string, dir: string): Promise<string | undefined>;
+  page(pageId: string, project?: string): Promise<any>;
+}
+
+const MAX_FILES = 10, MAX_BYTES = 20 * 1024 * 1024, MAX_PAGES = 10;
+
 /** Seam over the Agent SDK `query`: tests inject a fake. */
 export type QueryFn = (p: { prompt: string; options: Record<string, unknown> }) => AsyncIterable<any>;
 
@@ -24,7 +35,7 @@ const SCHEMA = {
   },
 };
 
-const SYSTEM = `You are Xenon, a read-only drafting agent. Read the ticket and the repository in your working directory, answering from code only, and return either a brief (kind "prompt") or the questions blocking one (kind "needs_info", with a planeComment to post on the ticket). The brief is plain text of about 150 words for a developer who will plan the work next. Do not name any skill or slash command. Cover, in order: the goal in the ticket's own terms; the relevant code as file:line with why each place matters; what the code already does versus what the ticket asks for; open points. A title-only ticket with no description leans needs_info.`;
+const SYSTEM = `You are Xenon, a read-only drafting agent. Read the ticket and the repository in your working directory, answering from code only, and return either a brief (kind "prompt") or the questions blocking one (kind "needs_info", with a planeComment to post on the ticket). The brief is plain text of about 150 words for a developer who will plan the work next. Do not name any skill or slash command. Cover, in order: the goal in the ticket's own terms; the relevant code as file:line with why each place matters; what the code already does versus what the ticket asks for; open points. A title-only ticket with no description leans needs_info. When the prompt lists ticket materials, read them before drafting, cite their paths in the brief, and raise any unavailable ones as open points.`;
 
 export const DRAFT_TOOLS = ["Read", "Grep", "Glob"];
 
@@ -60,9 +71,11 @@ function assistantRateLimitReset(text: unknown): string | undefined {
   return `${time} (${timeZone})`;
 }
 
+const errorCode = (e: unknown) => (e as { code?: string })?.code ?? (e instanceof Error ? e.message : "error");
+
 export class Draft {
   constructor(private db: DB, private cfg: Config, private env: Env, private bus: EventBus,
-    private queryFn: QueryFn = sdkQuery as unknown as QueryFn, private ensureWt = ensureWorktree) {}
+    private queryFn: QueryFn = sdkQuery as unknown as QueryFn, private ensureWt = ensureWorktree, private plane?: PlaneMaterials) {}
 
   /** Label rule: runs before any SDK call. Returns the needs_info draft, or the project to draft in. */
   labelRule(labels: string[]): { block: { kind: "no_label" | "multiple_labels"; comment: string } } | { project: Project } {
@@ -83,7 +96,7 @@ export class Draft {
       if ("block" in rule) return this.save(t, { kind: "needs_info", model: "sonnet", confidence: "high",
         openQuestions: [], filesLookedAt: [], prompt: "", planeComment: rule.block.comment }, rule.block.kind);
       const wt = await this.ensureWt(this.cfg, rule.project, ref);
-      this.save(t, await this.runAgent(t, rule.project, wt));
+      this.save(t, await this.runAgent(t, rule.project, wt, await this.materials(t, wt)));
     } catch (e) {
       // back to new so the owner can retry; the error shows as a toast
       this.db.prepare("UPDATE tickets SET milestone='new' WHERE ref = ?").run(ref);
@@ -93,12 +106,58 @@ export class Draft {
     }
   }
 
-  private async runAgent(t: any, p: Project, cwd: string): Promise<DraftResult> {
-    const prompt = `Ticket ${t.ref} (read it with \`plane issues view ${t.ref}\` only if you need more; it is the ticket to work on, not the repo's own AGENTS.md project).
+  /** Rebuilds `<wt>/.xenon/` from the ticket's attachments and pages; returns the prompt block ("" when there is nothing). Plane failures never block the draft. */
+  private async materials(t: any, wt: string): Promise<string> {
+    if (!this.plane) return "";
+    const root = join(wt, ".xenon"), attDir = join(root, "attachments"), pageDir = join(root, "pages");
+    rmSync(root, { recursive: true, force: true });
+    mkdirSync(attDir, { recursive: true }); mkdirSync(pageDir, { recursive: true });
+    writeFileSync(join(root, ".gitignore"), "*\n");
+    let v: any;
+    try { v = await this.plane.view(t.ref); } catch {
+      return "Ticket materials: could not be loaded from Plane. Raise this as an open point.";
+    }
+    const files: string[] = [], skipped: string[] = [], unavailable: string[] = [];
+    let count = 0, bytes = 0;
+    for (const a of v.assets ?? []) {
+      const name = basename(String(a.name ?? "")), size = Number(a.size) || 0;
+      if (!name || name === "." || name === "..") { skipped.push(`attachment ${a.id}: unsafe file name`); continue; }
+      if (count >= MAX_FILES) { skipped.push(`${name}: over the ${MAX_FILES}-file cap`); continue; }
+      if (bytes + size > MAX_BYTES) { skipped.push(`${name}: over the 20 MB cap`); continue; }
+      count++; bytes += size;
+      try {
+        const out = await this.plane.downloadAsset(t.ref, a.id, attDir);
+        files.push(`- .xenon/attachments/${basename(out || name)} (${a.mime_type ?? "unknown type"})`);
+      } catch (e) { unavailable.push(`${name} (${errorCode(e)})`); }
+    }
+    const pages = new Map<string, { project?: string; title?: string }>();
+    for (const l of v.page_links ?? []) if (l.page_id) pages.set(String(l.page_id), { title: l.page_title });
+    const urls = /\/([^/\s"'<>?#]+)\/projects\/([0-9a-f-]{36})\/pages\/([0-9a-f-]{36})/gi;
+    for (const [, ws, project, id] of String(v.body_html ?? t.body_html ?? "").matchAll(urls))
+      if (ws === this.cfg.plane.workspace && !pages.has(id)) pages.set(id, { project });
+    let fetched = 0;
+    for (const [id, { project, title }] of pages) {
+      if (!/^[\w-]+$/.test(id)) { skipped.push(`page ${title ?? id}: unsafe page id`); continue; }
+      if (fetched >= MAX_PAGES) { skipped.push(`page ${title ?? id}: over the ${MAX_PAGES}-page cap`); continue; }
+      fetched++;
+      try {
+        const pg = await this.plane.page(id, project);
+        writeFileSync(join(pageDir, `${id}.html`), String(pg.body_html ?? ""));
+        files.push(`- .xenon/pages/${id}.html (page "${title ?? pg.name ?? id}")`);
+      } catch (e) { unavailable.push(`page ${title ?? id} (${errorCode(e)})`); }
+    }
+    if (!files.length && !skipped.length && !unavailable.length) return "";
+    return ["Ticket materials (files in your working directory; read them before drafting):", ...files,
+      ...(skipped.length ? ["Skipped:", ...skipped.map((s) => `- ${s}`)] : []),
+      ...(unavailable.length ? ["Unavailable (raise these as open points):", ...unavailable.map((s) => `- ${s}`)] : [])].join("\n");
+  }
+
+  private async runAgent(t: any, p: Project, cwd: string, materials = ""): Promise<DraftResult> {
+    const prompt = `Ticket ${t.ref} (it is the ticket to work on, not the repo's own AGENTS.md project).
 Repo: ${p.giteaRepo} (${p.stack}), base branch ${p.baseBranch}.
 Title: ${t.title}
 Description:
-${t.body_html || "(none)"}`;
+${t.body_html || "(none)"}${materials && `\n\n${materials}`}`;
     let out: unknown, usageLimited = false;
     let eventReset: string | undefined, assistantReset: string | undefined;
     try {
