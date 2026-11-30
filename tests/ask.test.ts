@@ -187,6 +187,16 @@ describe("askRoute", () => {
     expect(r.status).toBe(400);
     expect(r.rows).toHaveLength(0);
   });
+  it("frees the cap slot when the audit throws", async () => {
+    const db = openDb(":memory:");
+    db.close();
+    const q = () => (async function* () { yield { type: "stream_event", session_id: "s1", event: { type: "content_block_delta", delta: { type: "text_delta", text: "hi\n" } } }; yield { type: "result", subtype: "success" }; })();
+    const ask = new Ask(cfg, { cookieSecret: "x".repeat(20), claudeOauthToken: "tok" }, q as never, async () => "/wt");
+    const res = { writeHead: () => res, write: () => true, end: () => res } as never;
+    const a = { user: "u1", project: label, question: "q" };
+    await expect(askRoute(ask.ask(a), db, "Ann (u1)", label, { on: () => {} }, res, new AbortController())).rejects.toThrow();
+    await expect(ask.ask(a).next()).resolves.toMatchObject({ value: { type: "thread" } });
+  });
 });
 
 describe("placeLauncher", () => {
