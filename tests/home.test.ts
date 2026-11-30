@@ -9,7 +9,7 @@ const session = (id: string, ticketRef: string, fields: Partial<Session> = {}): 
   id, ticketRef, slot: 1, status: "working", ...fields,
 });
 const state = (tickets: Ticket[], sessions: Session[], max = 2): XState => ({
-  tickets, sessions, projects: [], connections: {}, notifications: [], unread: 0,
+  tickets, closedTickets: [], sessions, projects: [], connections: {}, notifications: [], unread: 0,
   capacity: { running: 0, queued: 0, max }, lastSync: null,
 });
 
@@ -25,6 +25,14 @@ describe("homeSlots", () => {
     expect(homeSlots(state([failed], [retry, old]))[1].session).toBe(retry);
     expect(homeSlots(state([failed], [retry], 1))[1]).toMatchObject({ enabled: false, session: undefined });
     expect(homeSlots(state([], [old]))[0].session).toBeUndefined();
+  });
+});
+
+describe("homeFeed", () => {
+  it("lists only the tickets it is given, so closed tickets in state never reach it", () => {
+    const open = ticket("OPEN", { createdAt: "2026-11-01T00:00:00Z" });
+    const st = { ...state([open], []), closedTickets: [ticket("DONE", { createdAt: "2026-11-02T00:00:00Z", closed: "Done" as const })] };
+    expect(homeFeed(st.tickets).map((t) => t.ref)).toEqual(["OPEN"]);
   });
 });
 

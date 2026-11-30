@@ -41,7 +41,7 @@ Entries are added or amended **only with human approval**.
 
 ---
 
-- (queue) The ticket queue is the open tickets of Plane project Frontend Work, read through the `plane` CLI on Sync.
+- (queue) The ticket queue lists every ticket of Plane project Frontend Work, read through the `plane` CLI on Sync, with Done, Cancelled and skipped tickets in a read-only Closed group.
 - (queue) A ticket's repo is chosen by its single Plane label, matched against the label-to-repo config.
 - (queue) Tickets sort by waiting-on-you first, then running, then Plane priority, then most recent update.
 - (draft) The draft agent runs through the Agent SDK with only read-only tools and never edits files.
@@ -81,6 +81,7 @@ Entries are added or amended **only with human approval**.
 - (home) On desktop viewports that fit the side-by-side layout, Agents Home locks page scroll and only the active ticket tab body scrolls.
 - (home) The Agents Home ticket panel defaults to Plane tickets and remembers its active tab for the browser session.
 - (home) The Agents Home peek previews agent output without sending input to the session.
+- (home) Agents Home and its Plane ticket count show only open tickets.
 - (draft) Drafting downloads a ticket's Plane attachments, linked pages and Plane page URLs found in its description into an untracked folder in the ticket's worktree, where the draft agent and the session both read them.
 - (draft) Ticket attachments and pages are fetched only when drafting, never on Sync.
 - (draft) The draft agent never asks questions, and clarifying questions are left to `/forge` in the session.

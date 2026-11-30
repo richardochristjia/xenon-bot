@@ -42,7 +42,8 @@ export default function TicketPage() {
   }, [ref]);
   useEffect(() => { void load(); }, [load, t?.milestone, t?.updatedAt]);
 
-  const ms = t?.milestone;
+  // closed tickets are read-only: no milestone-driven controls, whatever their stored milestone says
+  const ms = t?.closed ? undefined : t?.milestone;
   const isNeeds = ms === "needs_info", isGate = ms === "prompt_ready", drafting = ms === "drafting";
   // autosave the prompt 800 ms after the last keystroke (Gate 1 only)
   useEffect(() => {
@@ -98,7 +99,7 @@ export default function TicketPage() {
   return (
     <>
       <PageHeader title={ref} sub="Queue / ticket" actions={false}>
-        <span className="muted">{!viewer && <><Kbd>⌘↵</Kbd> {isNeeds ? "post" : "approve"} · <Kbd>r</Kbd> redraft · <Kbd>x</Kbd> skip · </>}<Kbd>e</Kbd> open in Plane · <Kbd>esc</Kbd> back</span>
+        <span className="muted">{!viewer && !t.closed && <><Kbd>⌘↵</Kbd> {isNeeds ? "post" : "approve"} · <Kbd>r</Kbd> redraft · <Kbd>x</Kbd> skip · </>}<Kbd>e</Kbd> open in Plane · <Kbd>esc</Kbd> back</span>
         <Link className="btn" href="/queue">Queue</Link>
         {d.ticket.url && <a className="btn" href={d.ticket.url} target="_blank" rel="noreferrer">Open in Plane ↗</a>}
       </PageHeader>
@@ -117,7 +118,8 @@ export default function TicketPage() {
           </header>
 
           {reason && <div className="callout" role="alert"><b>{reason.title}</b> {reason.body}</div>}
-          {t.changedSinceDraft && <div className="callout" role="status">The ticket changed in Plane after this draft. Redraft to refresh it.</div>}
+          {t.closed && <div className="callout" role="status">{t.closed === "Skipped" ? "Skipped" : `Closed in Plane (${t.closed})`}</div>}
+          {t.changedSinceDraft && !t.closed && <div className="callout" role="status">The ticket changed in Plane after this draft. Redraft to refresh it.</div>}
           {d.blockReason && ms === "new" && <div className="callout warnbox" role="alert">Drafting blocked: {d.blockReason}</div>}
 
           <section className="card">
