@@ -71,6 +71,14 @@ describe("real server in fixture mode", () => {
     expect((await call("/auth/logout", "POST")).status).toBe(200);
   });
 
+  it("POST /api/ask: viewer ok, signed-out 401, foreign origin 403", async () => {
+    const post = (headers: Record<string, string>) => fetch(`http://${base}/api/ask`, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify({ project: "x", question: "q" }) }).then(async (r) => { await r.text(); return r.status; });
+    const login = await fetch(`http://${base}/auth/login`, { method: "POST", headers: { origin: `http://${base}`, "content-type": "application/json" }, body: '{"token":"fixture-viewer"}' });
+    const v = login.headers.get("set-cookie")!.split(";")[0]; // fresh: an earlier test logs the shared viewer out
+    expect(await post({ cookie: v, origin: `http://${base}` })).toBe(200);
+    expect(await post({ origin: `http://${base}` })).toBe(401);
+    expect(await post({ cookie: v, origin: "http://evil.example" })).toBe(403);
+  });
   it("a viewer terminal is read-only (AC5)", async () => {
     // the previous test logged the first viewer cookie out
     const v = await fetch(`http://${base}/auth/login`, { method: "POST", headers: { origin: `http://${base}`, "content-type": "application/json" }, body: '{"token":"fixture-viewer"}' });

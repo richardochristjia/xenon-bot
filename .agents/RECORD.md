@@ -50,7 +50,7 @@ Entries are added or amended **only with human approval**.
 - (sessions) Each approved ticket runs one `claude` CLI session in a pty, inside its own git worktree.
 - (sessions) Sessions start through a session-runner interface whose only implementation runs `claude` on the host.
 - (sessions) The worker is bounded by a configured session cap, two by default, and further approvals wait in line.
-- (sessions) Sessions and the draft agent receive only an allowlisted set of environment variables.
+- (sessions) Sessions, the draft agent and the codebase chat receive only an allowlisted set of environment variables.
 - (sync) A session starts from a freshly fetched `origin/development`, never from a local branch.
 - (status) Session status comes from Claude Code hooks passed to each session through `--settings`.
 - (plane) The app writes to Plane only after the human approves a ticket's prompt.
@@ -58,12 +58,12 @@ Entries are added or amended **only with human approval**.
 - (delivery) Every pull request targets `development`, and a pull request found with another base is flagged for retargeting.
 - (server) The app is served through an HTTPS reverse proxy and refuses to bind a non-loopback address while no login is configured.
 - (auth) Login is handled by verifying a Plane API token against Plane's current-user endpoint, which must match the configured owner or a member of Plane project Frontend Work.
-- (auth) Members of Plane project Frontend Work sign in as viewers, who can read every page except Settings and take no action.
+- (auth) Members of Plane project Frontend Work sign in as viewers, who can read every page except Settings and whose only action is asking the codebase chat.
 - (auth) A session's role is derived on every request from the configured owner and the Frontend Work member list stored by the last Sync.
 - (auth) Viewers watch session terminals read-only, and their keystrokes and resizes never reach the session.
 - (auth) The app keeps its own session cookie and never stores the Plane token used to log in.
-- (billing) Sessions and the draft agent authenticate with the owner's Claude subscription token, and `ANTHROPIC_API_KEY` is never passed to them.
-- (audit) The app persists every login, approval, external write and session start or stop to an audit log with actor and time.
+- (billing) Sessions, the draft agent and the codebase chat authenticate with the owner's Claude subscription token, and `ANTHROPIC_API_KEY` is never passed to them.
+- (audit) The app persists every login, approval, external write, session start or stop, and codebase chat question to an audit log with actor and time, never the question text.
 - (deploy) The app runs on a company server for one owner, with read-only viewers drawn from Plane project Frontend Work.
 - (state) The app persists tickets, drafts, sessions and milestones to SQLite.
 - (draft) Xenon shows draft failures immediately and keeps them in Notifications.
@@ -84,3 +84,13 @@ Entries are added or amended **only with human approval**.
 - (draft) Drafting downloads a ticket's Plane attachments, linked pages and Plane page URLs found in its description into an untracked folder in the ticket's worktree, where the draft agent and the session both read them.
 - (draft) Ticket attachments and pages are fetched only when drafting, never on Sync.
 - (draft) The draft agent never asks questions, and clarifying questions are left to `/forge` in the session.
+- (chat) The codebase chat is a floating panel in the app shell, available on every signed-in page and expandable to full screen.
+- (chat) The codebase chat answers questions about one configured project through the Agent SDK with only read-only tools and never edits files.
+- (chat) The codebase chat reads a dedicated detached worktree of the project's base branch, never the owner's working copy.
+- (chat) The chat worktree's sparse checkout leaves out secret-shaped files such as env files, keys, certificates and keystores.
+- (chat) A hook denies every chat agent tool call whose resolved path is outside the chat worktree.
+- (chat) The codebase chat explains how credentials are handled but refuses to reveal credential values.
+- (chat) Chat answers stream only on the asking request, never over the shared event bus.
+- (chat) Chat transcripts persist to Claude's session store on the server, including file contents the agent read.
+- (chat) The server resumes a chat thread only for the user who started it, and only until the server restarts.
+- (chat) The codebase chat is bounded by one running answer per user and two across all users.
