@@ -79,7 +79,7 @@ kbd { font: 500 10.5px var(--mono); padding: 1px 5px; border: 1px solid var(--bo
 .track i.gate { width: 14px; } .track i.done { background: var(--track-done); } .track i.future.gate { box-shadow: inset 0 0 0 1px var(--gate-ring); }
 .track i.cur.waiting { background: var(--amber); } .track i.cur.running { background: var(--run); } .track i.cur.success { background: var(--ok); } .track i.cur.failure { background: var(--bad); } .track i.cur.neutral { background: var(--muted); }
 .mlabel { font-size: 12px; font-weight: 500; } .mlabel.waiting { color: var(--amber-text); } .mlabel.running { color: var(--run-text); } .mlabel.success { color: var(--ok-text); } .mlabel.failure { color: var(--bad-text); } .mlabel.neutral { color: var(--text2); }
-.chip { display: inline-flex; align-items: center; gap: 6px; padding: 1px 8px; border-radius: 10px; font-size: 11.5px; background: #2F3742; color: #AEB7C2; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 1px 8px; border-radius: 10px; font-size: 11.5px; background: #2F3742; color: #C2CAD4; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .chip .dot, .chip .diamond { margin: 0; flex: none; }
 .chip.working { background: var(--run-bg); color: var(--run-text); } .chip.working .dot { background: var(--run); }
 .chip.waiting { background: var(--amber-bg); color: var(--amber-text); }
