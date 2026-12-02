@@ -17,17 +17,17 @@ interface Ag {
   parent: string; depth: number; nested: number; label: string; model?: string;
 }
 
-const parse = (p: string): any[] => {
+export const parse = (p: string): any[] => {
   let raw = "";
   try { raw = readFileSync(p, "utf8"); } catch { return []; }
   return raw.split("\n").flatMap((l) => { try { const o = JSON.parse(l); return o && typeof o === "object" ? [o] : []; } catch { return []; } });
 };
-const blocks = (o: any): any[] => {
+export const blocks = (o: any): any[] => {
   const c = o?.message?.content;
   return (typeof c === "string" ? [{ type: "text", text: c }] : Array.isArray(c) ? c : []).filter((b) => b && typeof b === "object");
 };
 const text = (o: any) => blocks(o).filter((b) => b.type === "text").map((b) => String(b.text)).join(" ");
-const stamp = (o: any): string | undefined => (typeof o.timestamp === "string" && !isNaN(Date.parse(o.timestamp)) ? o.timestamp : undefined);
+export const stamp = (o: any): string | undefined => (typeof o.timestamp === "string" && !isNaN(Date.parse(o.timestamp)) ? o.timestamp : undefined);
 
 /** Real Claude transcripts hold many other line types; only user and assistant lines count (api-request-blob repeats tool calls). */
 function scan(lines: any[], owner: string, calls: Map<string, Call>) {
@@ -61,29 +61,39 @@ function scan(lines: any[], owner: string, calls: Map<string, Call>) {
   return { evs, skills, final, answered };
 }
 
+/** The projects subdirectory holding this session's transcript, or undefined when it is gone. */
+export function findTranscriptDir(projectsDir: string, sid: string): string | undefined {
+  let dirs: string[] = [];
+  try { dirs = readdirSync(projectsDir); } catch { /* missing projects dir reads as gone */ }
+  return dirs.map((d) => join(projectsDir, d)).find((d) => existsSync(join(d, `${sid}.jsonl`)));
+}
+
+/** Parsed subagent transcripts; `id` keeps the `agent-` prefix. */
+export function loadSubagents(dir: string, sid: string): { id: string; lines: any[]; meta: any }[] {
+  const sub = join(dir, sid, "subagents");
+  let files: string[] = [];
+  try { files = readdirSync(sub).filter((f) => /^agent-.+\.jsonl$/.test(f)); } catch { /* no subagents */ }
+  return files.map((f) => {
+    const id = f.slice(0, -".jsonl".length), lines = parse(join(sub, f));
+    let meta: any = {};
+    try { meta = JSON.parse(readFileSync(join(sub, `${id}.meta.json`), "utf8")) ?? {}; } catch { /* meta may not exist while a helper runs */ }
+    return { id, lines, meta };
+  });
+}
+
 export function readWorkflow(
   db: DB, sid: string, { projectsDir = join(homedir(), ".claude/projects"), now = Date.now() }: { projectsDir?: string; now?: number } = {},
 ): Workflow | null {
   const s = db.prepare("SELECT id, status, worktree, started_at FROM sessions WHERE id = ?").get(sid) as any;
   if (!s || !/^[0-9a-f-]{36}$/i.test(sid)) return null;
   const live = LIVE.includes(s.status);
-  let dirs: string[] = [];
-  try { dirs = readdirSync(projectsDir); } catch { /* missing projects dir reads as gone */ }
-  const dir = dirs.map((d) => join(projectsDir, d)).find((d) => existsSync(join(d, `${sid}.jsonl`)));
+  const dir = findTranscriptDir(projectsDir, sid);
   if (!dir) return { gone: true, live, steps: [], handoffs: [] };
 
   // shortcut: re-parses every transcript on each 5 s poll; cache by path+mtime if a session grows past ~50 MB (real 90 MB+ files cost 0.4-0.6 s).
   const calls = new Map<string, Call>();
   const main = scan(parse(join(dir, `${sid}.jsonl`)), "main", calls);
-  const sub = join(dir, sid, "subagents");
-  let files: string[] = [];
-  try { files = readdirSync(sub).filter((f) => /^agent-.+\.jsonl$/.test(f)); } catch { /* no subagents */ }
-  const loaded = files.map((f) => {
-    const id = f.slice(0, -".jsonl".length), lines = parse(join(sub, f));
-    let meta: any = {};
-    try { meta = JSON.parse(readFileSync(join(sub, `${id}.meta.json`), "utf8")) ?? {}; } catch { /* meta may not exist while a helper runs */ }
-    return { id, lines, meta, ...scan(lines, id, calls) };
-  });
+  const loaded = loadSubagents(dir, sid).map((a) => ({ ...a, ...scan(a.lines, a.id, calls) }));
 
   const ags = new Map<string, Ag>(), byCall = new Map<string, Ag>();
   for (const l of loaded) {
