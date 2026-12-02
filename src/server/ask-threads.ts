@@ -32,6 +32,10 @@ export function saveTurn(db: DB, a: { id: string; owner: string; project: string
   } catch (e) { db.exec("ROLLBACK"); throw e; }
 }
 
+/** The project an ask runs on: a saved thread's own project, else the one the client sent. */
+export const threadProject = (db: DB, owner: string, id: unknown, requested: unknown) =>
+  (typeof id === "string" && id ? getThread(db, owner, id)?.project : undefined) ?? String(requested);
+
 export function markGone(db: DB, id: string) { db.prepare("UPDATE ask_threads SET gone = 1 WHERE id = ?").run(id); }
 
 /** Wraps one ask run: checks the thread, resumes its session, forwards events, and saves the turn when the run ends. */
@@ -47,7 +51,7 @@ export async function* askThread(
   let id = tid, session = row?.session, a = "", blocked = 0, seen = false, ended = false, gone = false, failed = false;
   const steps: Step[] = [];
   try {
-    for await (const ev of run(row?.session, row?.project ?? (requestedProject as string))) {
+    for await (const ev of run(row?.session, project)) {
       if (ev.type === "thread") { seen = true; session = ev.id; id ??= ev.id; yield { type: "thread", id }; continue; }
       if (ev.type === "text") a += ev.text;
       else if (ev.type === "tool") steps.push({ name: ev.name, path: ev.path });
