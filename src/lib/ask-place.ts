@@ -12,3 +12,20 @@ export function placeLauncher(at: { x: number; y: number }, vp: { w: number; h: 
   const bottom = vp.h - at.y - size / 2;
   return { side: at.x < vp.w / 2 ? "left" : "right", bottom: Math.max(24, Math.min(bottom, vp.h - size - 24)) };
 }
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** One line for a collapsed steps pill: Read counts as files, Grep and Glob as searches. */
+export function stepSummary(steps: { name: string }[]): string {
+  const files = steps.filter((s) => s.name === "Read").length, searches = steps.filter((s) => s.name === "Grep" || s.name === "Glob").length;
+  const parts = [files && `Looked at ${plural(files, "file", "files")}`, searches && `${files ? "searched" : "Searched"} ${plural(searches, "time", "times")}`].filter(Boolean);
+  return parts.join(" · ");
+}
+
+/** A step as a verb and what it touched, for the opened steps list. */
+export const stepLine = (s: { name: string; path: string }): { verb: string; what: string } =>
+  ({ verb: s.name === "Read" ? "Read" : s.name === "Glob" ? "Looked for" : "Searched for", what: s.path });
+
+/** True when the view is within `px` of the bottom, so new text should keep it following. */
+export const nearBottom = (el: { scrollHeight: number; scrollTop: number; clientHeight: number }, px = 48) =>
+  el.scrollHeight - el.scrollTop - el.clientHeight <= px;

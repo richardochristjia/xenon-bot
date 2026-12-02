@@ -1,12 +1,12 @@
 "use client";
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { isDrag, placeLauncher, stepLabel, type Side } from "@/lib/ask-place";
+import { isDrag, nearBottom, placeLauncher, stepLabel, stepLine, stepSummary, type Side } from "@/lib/ask-place";
 import { useXenon } from "@/lib/store";
 
 const SIZE = 76, MAX_Q = 2000, POS_KEY = "xenon.ask.pos", GREET_KEY = "xenon.ask.greeted";
 const EXAMPLES = ["Where is routing set up?", "How do API errors reach the UI?", "Which screens use the payroll table?"];
 
-interface Turn { q: string; a: string; blocked: number; stopped?: boolean }
+interface Turn { q: string; a: string; blocked: number; steps: { name: string; path: string }[]; stopped?: boolean }
 type Notice = { kind: "busy" | "limit" | "expired" | "fail"; text: string };
 type Mode = "closed" | "panel" | "full";
 
@@ -48,7 +48,9 @@ export function AskAgent({ size = 96, blink = false }: { size?: number; blink?: 
 const Ico = ({ d, size = 16 }: { d: string; size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
 );
-const I = { plus: "M12 5v14M5 12h14", full: "M4 9V4h5M20 15v5h-5M4 4l6 6M20 20l-6-6", exit: "M9 4v5H4M15 20v-5h5M9 9L4 4M15 15l5 5", min: "M6 9l6 6 6-6", lock: "M7 11V8a5 5 0 0 1 10 0v3M5 11h14v9H5z" };
+const I = { plus: "M12 5v14M5 12h14", full: "M4 9V4h5M20 15v5h-5M4 4l6 6M20 20l-6-6", exit: "M9 4v5H4M15 20v-5h5M9 9L4 4M15 15l5 5", min: "M6 9l6 6 6-6", lock: "M7 11V8a5 5 0 0 1 10 0v3M5 11h14v9H5z", list: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01", search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5", file: "M14 3H6v18h12V7zM14 3v4h4", right: "M9 6l6 6-6 6", down: "M12 5v14M5 12l7 7 7-7" };
+const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const Dots = ({ trail = false }: { trail?: boolean }) => <span className={`ask-dots${trail ? " trail" : ""}`} aria-hidden="true"><i /><i /><i /></span>;
 
 /** Plain text with file:line citations drawn as chips. */
 function Cited({ text }: { text: string }) {
@@ -63,6 +65,7 @@ export function AskWidget() {
   const [turns, setTurns] = useState<Turn[]>([]), [input, setInput] = useState(""), [busy, setBusy] = useState(false);
   const [status, setStatus] = useState(""), [ready, setReady] = useState(""), [notice, setNotice] = useState<Notice | null>(null), [unread, setUnread] = useState(false);
   const [pos, setPos] = useState<{ side: Side; bottom: number }>({ side: "right", bottom: 24 }), [free, setFree] = useState<{ x: number; y: number } | null>(null);
+  const [openSteps, setOpenSteps] = useState<Set<number>>(new Set()), [jump, setJump] = useState(false), follow = useRef(true);
   const [greeted, setGreeted] = useState(true), [vp, setVp] = useState({ w: 1280, h: 800 });
   const abort = useRef<AbortController | null>(null), box = useRef<HTMLTextAreaElement>(null), log = useRef<HTMLDivElement>(null);
   const press = useRef<{ x: number; y: number; left: number; top: number; moved: boolean } | null>(null), wasDrag = useRef(false);
@@ -80,11 +83,14 @@ export function AskWidget() {
     return () => removeEventListener("resize", fit);
   }, []);
   useEffect(() => { if (mode !== "closed") box.current?.focus(); }, [mode]);
-  useEffect(() => { log.current?.scrollTo({ top: log.current.scrollHeight }); }, [turns, notice]);
+  useEffect(() => {
+    if (follow.current) log.current?.scrollTo({ top: log.current.scrollHeight });
+    else setJump(true);
+  }, [turns, notice]);
 
   const greet = () => { setGreeted(true); store.set(GREET_KEY, "1"); };
   const open = () => { greet(); setUnread(false); setModeBoth("panel"); };
-  const reset = (p = proj) => { abort.current?.abort(); setTurns([]); setThreadId(undefined); setNotice(null); setBusy(false); setStatus(""); setReady(""); setInput(""); setProject(p); };
+  const reset = (p = proj) => { abort.current?.abort(); setTurns([]); setThreadId(undefined); setNotice(null); setBusy(false); setStatus(""); setReady(""); setInput(""); setProject(p); setOpenSteps(new Set()); setJump(false); follow.current = true; };
 
   // keep the saved offset on screen when the window gets smaller
   const bottom = placeLauncher({ x: pos.side === "left" ? 0 : vp.w, y: vp.h - pos.bottom - SIZE / 2 }, vp, SIZE).bottom;
@@ -112,7 +118,7 @@ export function AskWidget() {
     const q = text.trim();
     if (!q || busy || q.length > MAX_Q) return;
     const ac = new AbortController(); abort.current = ac;
-    setNotice(null); setInput(""); setReady(""); setBusy(true); setTurns((t) => [...t, { q, a: "", blocked: 0 }]);
+    setNotice(null); setInput(""); setReady(""); setBusy(true); follow.current = true; setTurns((t) => [...t, { q, a: "", blocked: 0, steps: [] }]);
     const upd = (f: (t: Turn) => Turn) => setTurns((ts) => ts.map((t, i) => (i === ts.length - 1 ? f(t) : t)));
     const drop = (n: Notice) => { setTurns((ts) => ts.slice(0, -1)); setInput(q); setNotice(n); };
     try {
@@ -129,7 +135,7 @@ export function AskWidget() {
       const handle = (ev: { type: string; id?: string; text?: string; name?: string; path?: string; code?: string; message?: string }) => {
         if (ev.type === "thread" && ev.id) setThreadId(ev.id);
         else if (ev.type === "text") { setStatus(""); upd((t) => ({ ...t, a: t.a + ev.text })); }
-        else if (ev.type === "tool") setStatus(stepLabel(ev.name ?? "", ev.path ?? ""));
+        else if (ev.type === "tool") { setStatus(stepLabel(ev.name ?? "", ev.path ?? "")); upd((t) => ({ ...t, steps: [...t.steps, { name: ev.name ?? "", path: ev.path ?? "" }] })); }
         else if (ev.type === "blocked") upd((t) => ({ ...t, blocked: t.blocked + 1 }));
         else if (ev.type === "done") { setStatus(""); setReady("Answer ready"); if (modeRef.current === "closed") setUnread(true); }
         else if (ev.type === "error") { setStatus(""); setNotice({ kind: ev.code === "usage_limit" ? "limit" : "fail", text: ev.message ?? "Xenon could not answer." }); }
@@ -156,6 +162,7 @@ export function AskWidget() {
   const full = mode === "full", panelBottom = Math.max(24, Math.min(bottom, vp.h - 620 - 24));
   const dock: CSSProperties = free ? { left: free.x, top: free.y, right: "auto", bottom: "auto" } : ({ "--ask-b": `${bottom}px` } as CSSProperties);
   const hasTurns = turns.length > 0, expired = notice?.kind === "expired";
+  const toTop = () => { const el = log.current; if (!el) return; follow.current = true; setJump(false); el.scrollTo({ top: el.scrollHeight, behavior: reduced() ? "auto" : "smooth" }); };
   const iconBtn = (label: string, d: string, onClick: () => void, extra = ""): ReactNode => (
     <button type="button" className={`ask-ib ${extra}`} aria-label={label} title={label} onClick={onClick}><Ico d={d} /></button>
   );
@@ -195,22 +202,46 @@ export function AskWidget() {
             {full && <kbd>Esc</kbd>}
             {iconBtn("Minimize", I.min, () => setModeBoth("closed"))}
           </header>
-          <div className="ask-body" ref={log}>
+          <div className="ask-bodywrap">
+          <div className="ask-body" ref={log} onScroll={(e) => { const near = nearBottom(e.currentTarget); follow.current = near; if (near) setJump(false); }}>
             {!hasTurns && !expired && (
               <div className="ask-empty">
                 <b>Ask how {proj} works</b>
                 {EXAMPLES.map((x) => <button key={x} type="button" className="ask-ex" disabled={busy} onClick={() => void send(x)}>{x}</button>)}
               </div>
             )}
-            {turns.map((t, i) => (
+            {turns.map((t, i) => {
+              const last = i === turns.length - 1, running = busy && last, open = openSteps.has(i);
+              return (
               <div key={i} className="ask-turn">
                 <div className="ask-q">{t.q}</div>
+                {running && !t.a && (
+                  <div className="ask-think" role="status">
+                    <span className="ask-think-face"><AskAgent size={26} blink /></span>
+                    <span className="ask-think-text"><Dots /><span className="ask-think-step">{status || "Thinking…"}</span></span>
+                  </div>
+                )}
                 {t.blocked > 0 && <div className="ask-blocked"><Ico d={I.lock} size={13} />Blocked {t.blocked} read{t.blocked > 1 ? "s" : ""} outside the repo</div>}
-                {t.a && <div className="ask-a"><Cited text={t.a} /></div>}
+                {!running && t.steps.length > 0 && (
+                  <>
+                    <button type="button" className="ask-steps" aria-expanded={open}
+                      onClick={() => setOpenSteps((s) => { const n = new Set(s); if (!n.delete(i)) n.add(i); return n; })}>
+                      <Ico d={I.list} size={14} /><span>{stepSummary(t.steps)}</span><span className="ask-chev"><Ico d={I.right} size={12} /></span>
+                    </button>
+                    {open && (
+                      <ol className="ask-steplist">
+                        {t.steps.map((s, k) => { const l = stepLine(s); return (
+                          <li key={k}><Ico d={s.name === "Read" ? I.file : I.search} size={14} /><span className="muted">{l.verb}</span> <span className="mono">{l.what}</span></li>
+                        ); })}
+                      </ol>
+                    )}
+                  </>
+                )}
+                {t.a && <div className="ask-a"><Cited text={t.a} />{running && <Dots trail />}</div>}
                 {t.stopped && <div className="ask-stopped">Stopped. The answer above is incomplete.</div>}
               </div>
-            ))}
-            <div role="status" className="ask-status">{busy && (status || (turns[turns.length - 1]?.a ? "" : "Thinking…"))}</div>
+              );
+            })}
             {notice && (
               <div className={`ask-note ${notice.kind === "busy" ? "warn" : notice.kind === "expired" ? "info" : "bad"}`} role="alert">
                 <span>{notice.text}</span>
@@ -219,6 +250,8 @@ export function AskWidget() {
               </div>
             )}
             <span className="sr" role="status">{ready}</span>
+          </div>
+          {jump && <button type="button" className="ask-jump" onClick={toTop}><Ico d={I.down} size={14} />Jump to latest</button>}
           </div>
           <footer className="ask-foot">
             <textarea ref={box} rows={2} maxLength={MAX_Q} value={input} disabled={expired} aria-label="Question"

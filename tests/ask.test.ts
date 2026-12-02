@@ -11,7 +11,7 @@ import { Ask, AskError, askRoute, askWorktree, insideRoot, LineMasker, maskSecre
 import { ensureWorktree, withRepoLock } from "../src/server/worktree.ts";
 import { askThread, getThread, KEEP_PER_USER, listThreads, markGone, saveTurn } from "../src/server/ask-threads.ts";
 import { DatabaseSync } from "node:sqlite";
-import { isDrag, placeLauncher, stepLabel } from "../src/lib/ask-place.ts";
+import { isDrag, nearBottom, placeLauncher, stepLabel, stepLine, stepSummary } from "../src/lib/ask-place.ts";
 
 describe("pathGuard", () => {
   const base = mkdtempSync(join(tmpdir(), "ask-"));
@@ -363,5 +363,26 @@ describe("placeLauncher", () => {
   it("isDrag is false at 3px and true at 5px", () => {
     expect(isDrag(3, 0)).toBe(false);
     expect(isDrag(0, 5)).toBe(true);
+  });
+});
+
+describe("stepSummary, stepLine, nearBottom", () => {
+  it("summarises files and searches with singular and plural forms", () => {
+    const r = { name: "Read" }, g = { name: "Grep" }, l = { name: "Glob" };
+    expect(stepSummary([r, r, r, r, g, l])).toBe("Looked at 4 files · searched 2 times");
+    expect(stepSummary([r, g])).toBe("Looked at 1 file · searched 1 time");
+    expect(stepSummary([g, g, l])).toBe("Searched 3 times");
+    expect(stepSummary([r])).toBe("Looked at 1 file");
+    expect(stepSummary([])).toBe("");
+  });
+  it("names each step's verb", () => {
+    expect(stepLine({ name: "Read", path: "a.ts" })).toEqual({ verb: "Read", what: "a.ts" });
+    expect(stepLine({ name: "Grep", path: "foo" })).toEqual({ verb: "Searched for", what: "foo" });
+    expect(stepLine({ name: "Glob", path: "*.ts" })).toEqual({ verb: "Looked for", what: "*.ts" });
+  });
+  it("nearBottom uses a 48px default", () => {
+    expect(nearBottom({ scrollHeight: 1000, scrollTop: 452, clientHeight: 500 })).toBe(true);
+    expect(nearBottom({ scrollHeight: 1000, scrollTop: 451, clientHeight: 500 })).toBe(false);
+    expect(nearBottom({ scrollHeight: 1000, scrollTop: 400, clientHeight: 500 }, 100)).toBe(true);
   });
 });
