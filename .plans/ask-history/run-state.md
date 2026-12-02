@@ -22,3 +22,12 @@ outcome: 21 ACs met; 1 gap fixed (86b081e corrupt turns JSON reads as []); vites
 ## Verify
 status: done
 outcome: lint ok, vitest 167/167, e2e 40 pass 1 skip (port 4611, prod build); no fixes; 62b2cad
+## Push and merge-request link
+status: done
+outcome: https://github.com/richardochristjia/xenon-bot/pull/18 (base codebase-chat)
+## Browser walkthrough
+status: skipped
+outcome: no fixture at .harness/ — run make-fixture in this repo
+## CI status
+status: done
+outcome: no CI configured (no .github/workflows, no checks on PR 18)
