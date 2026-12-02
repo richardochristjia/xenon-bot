@@ -79,6 +79,23 @@ describe("real server in fixture mode", () => {
     expect(await post({ origin: `http://${base}` })).toBe(401);
     expect(await post({ cookie: v, origin: "http://evil.example" })).toBe(403);
   });
+  it("thread routes: owner sees the thread without its session, others get 404", async () => {
+    const login = async (token: string) => (await fetch(`http://${base}/auth/login`, { method: "POST", headers: { origin: `http://${base}`, "content-type": "application/json" }, body: JSON.stringify({ token }) })).headers.get("set-cookie")!.split(";")[0];
+    const owner = await login("fixture"), v = await login("fixture-viewer");
+    const body = await (await fetch(`http://${base}/api/ask`, { method: "POST", headers: { cookie: owner, origin: `http://${base}`, "content-type": "application/json" }, body: JSON.stringify({ project: "x", question: "where is login?" }) })).text();
+    const id = body.split("\n").filter(Boolean).map((l) => JSON.parse(l)).find((e) => e.type === "thread").id;
+    const get = (path: string, c = owner) => fetch(`http://${base}${path}`, { headers: { cookie: c } });
+    const list = await (await get("/api/ask/threads")).json();
+    expect(list.threads.map((t: any) => t.id)).toContain(id);
+    for (const t of list.threads) expect(t).not.toHaveProperty("session");
+    const one = await get(`/api/ask/threads/${id}`);
+    expect(one.status).toBe(200);
+    const t = await one.json();
+    expect(t.turns).toHaveLength(1);
+    expect(t).not.toHaveProperty("session");
+    expect((await get(`/api/ask/threads/${id}`, v)).status).toBe(404);
+    expect((await get("/api/ask/threads/nope")).status).toBe(404);
+  });
   it("a viewer terminal is read-only (AC5)", async () => {
     // the previous test logged the first viewer cookie out
     const v = await fetch(`http://${base}/auth/login`, { method: "POST", headers: { origin: `http://${base}`, "content-type": "application/json" }, body: '{"token":"fixture-viewer"}' });
