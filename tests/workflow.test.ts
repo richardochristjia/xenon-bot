@@ -88,6 +88,14 @@ describe("readWorkflow", () => {
     expect(setup(main, {}, "working").read()!.steps.find((x) => x.kind === "gate")!.status).toBe("done");
   });
 
+  it("3b an answered AskUserQuestion is not waiting after a later Stop", () => {
+    const main = [user(1, slash("forge")), tool(2, "AskUserQuestion", { questions: [{ question: "A?" }] }, "toolu_ask"),
+      user(3, [{ type: "tool_result", tool_use_id: "toolu_ask", content: "A" }]), tool(4, "Edit", { file_path: "x" }, "toolu_e"), say(5, "Here is the plan")];
+    const w = setup(main, {}, "waiting_on_you").read()!;
+    expect(w.steps.find((x) => x.label === "Answer 1 question")!.status).toBe("done");
+    expect(w.handoffs.find((h) => h.toName === "You")!.state).toBe("answered");
+  });
+
   it("4 nests runner, depth-2 helpers, and folds depth 3 into nested", () => {
     const w = full().read()!;
     const by = (l: string) => w.steps.find((x) => x.label === l)!;
