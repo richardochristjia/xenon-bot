@@ -1,0 +1,1 @@
+- Plan holds for the endpoint (read api.ts handle, fixture.ts, tests/core.test.ts). Two details: the HTTP server is root server.ts (no src/server/server.ts) and needs no change; fixtureApi's `/api/sessions/:id/:action` branch returns null for unknown actions, so the workflow route is added before it (src/server/fixture.ts session branch).

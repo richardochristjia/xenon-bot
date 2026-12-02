@@ -8,9 +8,9 @@
 - [x] Write `tests/workflow.test.ts` cases 1–8 with synthetic files in a temp dir. Use UUID session ids and insert a `tickets` row before the `sessions` row (foreign key on)
 
 ## Endpoint
-- [ ] Add `GET /api/sessions/:id/workflow` in `src/server/api.ts` (404 when unknown)
-- [ ] Add canned workflows for `s-13` and `s-17`, plus `gone` for other ids, to `fixtureApi` in `src/server/fixture.ts`
-- [ ] Add the endpoint auth case to `tests/core.test.ts` (owner 200, viewer 200, signed out 401, unknown 404)
+- [x] Add `GET /api/sessions/:id/workflow` in `src/server/api.ts` (404 when unknown)
+- [x] Add canned workflows for `s-13` and `s-17`, plus `gone` for other ids, to `fixtureApi` in `src/server/fixture.ts`
+- [x] Add the endpoint auth case to `tests/core.test.ts` (owner 200, viewer 200, signed out 401, unknown 404)
 
 ## Layout
 - [ ] Add `layout(steps)` in `src/lib/workflow-layout.ts`: columns, boxes per kind, rounded elbow edges and heads, edge states
