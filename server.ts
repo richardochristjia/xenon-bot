@@ -12,7 +12,7 @@ import { Fixture, fixtureApi, fixtureAsk, fixtureTerminal } from "./src/server/f
 import { Plane } from "./src/server/plane.ts";
 import { Sync } from "./src/server/sync.ts";
 import { Ask, askRoute } from "./src/server/ask.ts";
-import { askThread, getThread, listThreads } from "./src/server/ask-threads.ts";
+import { askThread, getThread, listThreads, threadProject } from "./src/server/ask-threads.ts";
 import { Draft } from "./src/server/draft.ts";
 import { Tickets } from "./src/server/tickets.ts";
 import { Writeback } from "./src/server/writeback.ts";
@@ -92,9 +92,10 @@ const server = createServer(async (req, res) => {
       return json(res, 403, { error: "bad_origin" });
     if (path === "/api/ask" && req.method === "POST" && me) {
       const b = await readJson(req), ac = new AbortController();
+      const project = threadProject(db, me.userId, b.threadId, b.project); // the audit row names the project the agent reads
       const gen = askThread(db, me.userId, b.threadId, b.question,
-        (resume, project) => fixture ? fixtureAsk(resume) : ask.ask({ user: me.userId, project, question: b.question, resume, signal: ac.signal }), b.project);
-      return await askRoute(gen, db, `${me.displayName} (${me.userId})`, b.project, res, ac);
+        (resume, p) => fixture ? fixtureAsk(resume) : ask.ask({ user: me.userId, project: p, question: b.question, resume, signal: ac.signal }), project);
+      return await askRoute(gen, db, `${me.displayName} (${me.userId})`, project, res, ac);
     }
     if (path === "/api/ask/threads" && req.method === "GET" && me) return json(res, 200, { threads: listThreads(db, me.userId) });
     const th = path.match(/^\/api\/ask\/threads\/([\w-]{1,100})$/);
