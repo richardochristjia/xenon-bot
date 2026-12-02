@@ -316,6 +316,17 @@ describe("askThread", () => {
     expect(getThread(db, "u1", "mine")!.turns).toHaveLength(1);
     expect(rows(db)).toHaveLength(1);
   });
+  it("saves nothing when a run fails after the thread event with no answer", async () => {
+    const db = openDb(":memory:");
+    const fail = async function* (): AsyncGenerator<any> { yield { type: "thread", id: "s2" }; yield { type: "error", code: "failed", message: "x" }; };
+    await collect(askThread(db, "u1", undefined, "q", fail, "P"));
+    expect(getThread(db, "u1", "s2")).toBeNull();
+    expect(listThreads(db, "u1")).toEqual([]);
+    expect(rows(db)).toEqual([]);
+    saveTurn(db, { id: "mine", owner: "u1", project: "P", session: "s", turn: turn("q") });
+    await collect(askThread(db, "u1", "mine", "q", fail, "P"));
+    expect(getThread(db, "u1", "mine")).toMatchObject({ session: "s", turns: [{ q: "q" }] });
+  });
   it("marks a thread gone on thread_gone and saves no turn", async () => {
     const db = openDb(":memory:");
     saveTurn(db, { id: "mine", owner: "u1", project: "P", session: "s", turn: turn("q") });

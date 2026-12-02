@@ -44,7 +44,7 @@ export async function* askThread(
   if (tid && !row) throw new AskError(404, "thread_not_found", "This thread is no longer available. Start a new thread.");
   if (row?.gone) throw new AskError(410, "thread_gone", GONE_TEXT);
   const project = row?.project ?? String(requestedProject);
-  let id = tid, session = row?.session, a = "", blocked = 0, seen = false, ended = false, gone = false;
+  let id = tid, session = row?.session, a = "", blocked = 0, seen = false, ended = false, gone = false, failed = false;
   const steps: Step[] = [];
   try {
     for await (const ev of run(row?.session, row?.project ?? (requestedProject as string))) {
@@ -56,13 +56,14 @@ export async function* askThread(
       else if (ev.type === "error") {
         ended = true;
         if (ev.code === "thread_gone") { gone = true; yield { type: "error", code: "thread_gone", message: GONE_TEXT }; continue; }
+        failed = true;
       }
       yield ev;
     }
   } finally {
     try {
       if (gone && tid) markGone(db, tid);
-      else if (seen && id && session) saveTurn(db, { id, owner, project, session, turn: { q: String(question).trim(), a, blocked, steps, ...(ended ? {} : { stopped: true }) } });
+      else if (seen && id && session && !(failed && !a)) saveTurn(db, { id, owner, project, session, turn: { q: String(question).trim(), a, blocked, steps, ...(ended ? {} : { stopped: true }) } });
     } catch (e) { console.error("ask thread save failed", e); }
   }
 }
