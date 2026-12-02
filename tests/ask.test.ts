@@ -9,7 +9,7 @@ import { listAudit } from "../src/server/audit.ts";
 import { validateConfig } from "../src/server/config.ts";
 import { Ask, AskError, askRoute, askWorktree, insideRoot, LineMasker, maskSecrets, pathGuard } from "../src/server/ask.ts";
 import { ensureWorktree, withRepoLock } from "../src/server/worktree.ts";
-import { askThread, getThread, KEEP_PER_USER, listThreads, markGone, saveTurn } from "../src/server/ask-threads.ts";
+import { askThread, getThread, KEEP_PER_USER, listThreads, markGone, saveTurn, threadProject } from "../src/server/ask-threads.ts";
 import { DatabaseSync } from "node:sqlite";
 import { historyGroup, historyTime, isDrag, nearBottom, placeLauncher, stepLabel, stepLine, stepSummary } from "../src/lib/ask-place.ts";
 
@@ -326,6 +326,14 @@ describe("askThread", () => {
     saveTurn(db, { id: "mine", owner: "u1", project: "P", session: "s", turn: turn("q") });
     await collect(askThread(db, "u1", "mine", "q", fail, "P"));
     expect(getThread(db, "u1", "mine")).toMatchObject({ session: "s", turns: [{ q: "q" }] });
+  });
+  it("threadProject uses the saved thread's project over the one sent", () => {
+    const db = openDb(":memory:");
+    saveTurn(db, { id: "mine", owner: "u1", project: "A", session: "s", turn: turn("q") });
+    expect(threadProject(db, "u1", "mine", "B")).toBe("A");
+    expect(threadProject(db, "u2", "mine", "B")).toBe("B");
+    expect(threadProject(db, "u1", "nope", "B")).toBe("B");
+    expect(threadProject(db, "u1", undefined, "B")).toBe("B");
   });
   it("marks a thread gone on thread_gone and saves no turn", async () => {
     const db = openDb(":memory:");
