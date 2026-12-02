@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agent graph component</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#161A21}
+@keyframes gTravel{0%{offset-distance:0%;opacity:0}12%{opacity:1}88%{opacity:1}100%{offset-distance:100%;opacity:0}}
+@keyframes gBreathe{0%,100%{box-shadow:0 0 0 0 rgba(255,160,122,.42)}50%{box-shadow:0 0 0 9px rgba(255,160,122,0)}}
+@keyframes gFlash{0%,100%{opacity:1}50%{opacity:.3}}
+@keyframes gBlink{0%,100%{opacity:1}50%{opacity:.35}}
+@keyframes gPop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+@keyframes gOut{from{transform:none;opacity:1}to{transform:scale(.5);opacity:0}}
+@keyframes gDraw{from{stroke-dashoffset:var(--len)}to{stroke-dashoffset:0}}
+@keyframes gRipA{from{transform:scale(1);opacity:.6}to{transform:scale(1.45);opacity:0}}
+@keyframes gRipB{from{transform:scale(1);opacity:.6}to{transform:scale(1.45);opacity:0}}
+@keyframes gBumpA{0%,100%{transform:scale(1)}40%{transform:scale(1.4)}}
+@keyframes gBumpB{0%,100%{transform:scale(1)}40%{transform:scale(1.4)}}
+@keyframes gTurn{to{transform:rotate(360deg)}}
+@keyframes gShim{0%{background-position:130% 0}60%,100%{background-position:-30% 0}}
+.gpulse{offset-rotate:auto;offset-anchor:100% 50%;animation:gTravel 1.8s linear infinite}
+.gpulse1{offset-rotate:auto;offset-anchor:100% 50%;opacity:0;animation:gTravel .9s ease-in-out 1 both}
+.gbreathe{animation:gBreathe 2.4s ease-in-out infinite}
+.gflash{animation:gFlash .9s ease-in-out 3}
+.glive{animation:gBlink 2s ease-in-out infinite}
+.gPop{animation:gPop .56s cubic-bezier(.2,.9,.3,1.25) both}
+.gOut{animation:gOut .42s ease-in forwards;pointer-events:none}
+.gDraw{stroke-dasharray:var(--len);animation:gDraw .56s ease-out both}
+.gEdgeOut{opacity:0;transition:opacity .42s ease-in}
+.gRipA{animation:gRipA .6s ease-out both}
+.gRipB{animation:gRipB .6s ease-out both}
+.gBumpA{display:inline-block;animation:gBumpA .36s ease-out}
+.gBumpB{display:inline-block;animation:gBumpB .36s ease-out}
+.gTurn{position:absolute;inset:-6px;border-radius:50%;border:2px solid transparent;border-top-color:#FFA07A;animation:gTurn 1.2s linear infinite;pointer-events:none}
+.gShimmer{background-image:linear-gradient(100deg,transparent 35%,rgba(247,196,106,.24) 50%,transparent 65%)!important;background-size:250% 100%!important;animation:gShim 2.4s linear infinite}
+@media (prefers-reduced-motion: reduce){.gpulse,.gpulse1{display:none}.gbreathe,.gflash,.glive,.gPop,.gDraw,.gRipA,.gRipB,.gBumpA,.gBumpB,.gTurn,.gShimmer{animation:none}.gTurn{display:none}.gOut{animation:none;opacity:0}}
+</style>
+</helmet>
+<div role="group" aria-label="Agent graph" style="{{rootStyle}}">
+
+<div style="display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; border-bottom: 1px solid #1C2129; flex-wrap: nowrap; overflow: hidden">
+<span style="font-size: 13px; font-weight: 600; color: #E6EAF0; white-space: nowrap">Agent graph</span>
+<span style="font-size: 12px; color: #9CA6B3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{stats}}</span>
+<div style="flex: 1"></div>
+<sc-if value="{{showWaitChip}}" hint-placeholder-val="{{ false }}">
+<button type="button" class="gPop" style="display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border-radius: 12px; border: 1px solid #5C4A1E; background: #352A14; color: #F7C46A; font: 600 11.5px Inter, system-ui, sans-serif; cursor: pointer; white-space: nowrap">
+<svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l10 10-10 10L2 12z"/></svg>Needs you</button>
+</sc-if>
+<sc-if value="{{showFailChip}}" hint-placeholder-val="{{ false }}">
+<button type="button" class="gPop" style="display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border-radius: 12px; border: 1px solid #5A2626; background: #3F2121; color: #FFB4B2; font: 600 11.5px Inter, system-ui, sans-serif; cursor: pointer; white-space: nowrap">
+<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>1 failed</button>
+</sc-if>
+<span style="{{liveStyle}}"><span class="{{liveDotCls}}" style="{{liveDot}}"></span>{{liveText}}</span>
+</div>
+
+<div style="{{canvasStyle}}">
+<sc-for list="{{edges}}" as="e" hint-placeholder-count="10">
+<svg width="{{W}}" height="{{CHs}}" viewBox="{{viewBox}}" aria-hidden="true" class="{{e.svgCls}}" style="{{e.svgStyle}}"><path d="{{e.d}}" fill="none" stroke="{{e.col}}" stroke-width="{{e.t}}" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="{{e.dash}}" class="{{e.cls}}" style="{{e.pstyle}}"></path></svg>
+</sc-for>
+<sc-for list="{{pulses}}" as="p" hint-placeholder-count="4">
+<span class="{{p.cls}}" style="{{p.style}}"></span>
+</sc-for>
+
+<sc-for list="{{nodes}}" as="n" hint-placeholder-count="10">
+<button type="button" aria-label="{{n.aria}}" aria-expanded="{{n.expanded}}" class="{{n.cls}}" style="{{n.btn}}">
+
+<sc-if value="{{n.isLead}}" hint-placeholder-val="{{ false }}">
+<span class="{{n.ringCls}}" style="{{n.ring}}"><dc-import name="Avatar" agent="he" status="{{n.avatarStatus}}" size="{{n.avatarSize}}" hint-size="52px,52px"></dc-import><sc-if value="{{n.turning}}" hint-placeholder-val="{{ false }}"><span class="gTurn"></span></sc-if><span class="{{n.ripCls}}" style="{{n.ripStyle}}"></span></span>
+<span style="display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 2px 8px 3px; border-radius: 6px; background: #0D1015">
+<span style="font-size: 13px; font-weight: 600; color: #E6EAF0; white-space: nowrap">Helium <span style="font-size: 10.5px; font-weight: 600; color: #9CA6B3; letter-spacing: .06em; text-transform: uppercase">lead</span></span>
+<span style="{{n.doingStyle}}">{{n.doing}}</span>
+</span>
+</sc-if>
+
+<sc-if value="{{n.isAgent}}" hint-placeholder-val="{{ false }}">
+<span class="{{n.ringCls}}" style="{{n.ring}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4M5.3 5.3l2.6 2.6M16.1 16.1l2.6 2.6M5.3 18.7l2.6-2.6M16.1 7.9l2.6-2.6"/></svg><sc-if value="{{n.turning}}" hint-placeholder-val="{{ false }}"><span class="gTurn"></span></sc-if><span class="{{n.ripCls}}" style="{{n.ripStyle}}"></span></span>
+<span style="display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 2px 8px 3px; border-radius: 6px; background: #0D1015">
+<span style="font-size: 12.5px; font-weight: 600; color: #E6EAF0; white-space: nowrap">{{n.label}}</span>
+<span style="{{n.subStyle}}">{{n.sub}}</span>
+</span>
+</sc-if>
+
+<sc-if value="{{n.isTool}}" hint-placeholder-val="{{ false }}">
+<span style="display: inline-flex; width: 14px; height: 14px; color: {{n.iconColor}}">
+<sc-if value="{{n.iRead}}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg></sc-if>
+<sc-if value="{{n.iGrep}}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg></sc-if>
+<sc-if value="{{n.iWeb}}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3.2 3.2 3.2 14.8 0 18M12 3c-3.2 3.2-3.2 14.8 0 18"/></svg></sc-if>
+<sc-if value="{{n.iEdit}}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></sc-if>
+<sc-if value="{{n.iWrite}}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M12 10v6M9 13h6"/></svg></sc-if>
+<sc-if value="{{n.iSkill}}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg></sc-if>
+<sc-if value="{{n.iBash}}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8l4 4-4 4M12 16h7"/></svg></sc-if>
+</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; white-space: nowrap">{{n.label}}</span>
+<span class="{{n.bumpCls}}" style="{{n.countStyle}}">{{n.count}}</span>
+<span class="{{n.ripCls}}" style="{{n.ripStyle}}"></span>
+</sc-if>
+
+<sc-if value="{{n.isUser}}" hint-placeholder-val="{{ false }}">
+<sc-if value="{{n.userWaiting}}" hint-placeholder-val="{{ false }}"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l10 10-10 10L2 12z"/></svg></sc-if>
+<sc-if value="{{n.userCalm}}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></sc-if>
+<span style="font-size: 12.5px; font-weight: 600; white-space: nowrap">{{n.label}}</span>
+<span class="{{n.ripCls}}" style="{{n.ripStyle}}"></span>
+</sc-if>
+
+</button>
+</sc-for>
+
+<sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
+<p style="{{emptyStyle}}">No tool calls yet. Subagents and tools appear here as Helium works.</p>
+</sc-if>
+
+<sc-if value="{{showLegend}}" hint-placeholder-val="{{ true }}">
+<div aria-hidden="true" style="position: absolute; left: 14px; bottom: 10px; display: flex; align-items: center; gap: 14px; font-size: 11px; color: #939DAA">
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 18px; height: 1.5px; background: #4A5464"></span><span style="width: 18px; height: 4px; border-radius: 2px; background: #6B7686"></span>calls in the last 20s</span>
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 22px; height: 2.5px; border-radius: 2px; background: linear-gradient(90deg, transparent, #5B9DFF)"></span>call</span>
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 22px; height: 2.5px; border-radius: 2px; background: linear-gradient(90deg, transparent, #3FB27F)"></span>result</span>
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 22px; height: 2.5px; border-radius: 2px; background: linear-gradient(90deg, transparent, #F0605D)"></span>failed</span>
+<sc-if value="{{isDemo}}" hint-placeholder-val="{{ false }}"><span style="color: #7F8A98">· replay of a real forge → ship-plan run, sped up</span></sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{showCard}}" hint-placeholder-val="{{ false }}">
+<section role="dialog" aria-label="Review details" class="gPop" style="{{cardStyle}}">
+<div style="display: flex; align-items: center; gap: 10px">
+<span style="width: 30px; height: 30px; border-radius: 15px; border: 1.5px solid #FFA07A; display: flex; align-items: center; justify-content: center; color: #FFD3BF; flex: none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/></svg></span>
+<div style="display: flex; flex-direction: column; min-width: 0; flex: 1">
+<b style="font-size: 13.5px; color: #E6EAF0">Review</b>
+<span style="font-size: 11.5px; color: #9CA6B3">Subagent of Run ship-plan · Sonnet · interrogate</span>
+</div>
+<button type="button" aria-label="Close" style="width: 28px; height: 28px; border-radius: 6px; border: 1px solid #3C4553; background: transparent; color: #AEB7C2; display: flex; align-items: center; justify-content: center; cursor: pointer; flex: none"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<span style="display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 11px; background: #1C3B2C; color: #9BE3BF; font-size: 11.5px; font-weight: 600"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>Working · 3s</span>
+<span style="display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 11px; background: #2A3342; color: #C2CAD4; font-size: 11.5px">4 subagents · 1 call</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #939DAA">Asked to</span>
+<span style="font-size: 12.5px; color: #C2CAD4">Review the branch from four angles and merge the findings</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #939DAA">Recent calls</span>
+<sc-for list="{{cardCalls}}" as="c" hint-placeholder-count="4">
+<div style="display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: 12px">
+<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#7FD1A8" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>
+<span style="font-family: 'JetBrains Mono', monospace; color: #C9D1DB; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.label}}</span>
+<span style="font-family: 'JetBrains Mono', monospace; color: #939DAA; font-size: 11px; white-space: nowrap">{{c.meta}}</span>
+</div>
+</sc-for>
+</div>
+</section>
+</sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"state":{"editor":"enum","options":["demo","live","waiting","error","card","empty","ended"],"default":"live"},"w":{"editor":"int","min":360,"max":1600,"default":960},"h":{"editor":"int","min":360,"max":1200,"default":620},"$preview":{"width":960,"height":620}}'>
+// Nodes and links live in a "world" whose arrays only grow during one run, so a new element is always a new DOM node
+// and its entrance animation plays. Leaving is a class change (gOut / gEdgeOut), then the node is hidden.
+// Positions are not fixed: every render lays the present nodes out as a tree around the lead, and moves slide (CSS transitions).
+var CALL = '#5B9DFF', RESULT = '#3FB27F', FAIL = '#F0605D', AMBER = '#F5A524', HE = '#FFA07A', HEL = '#FFD3BF';
+var ICON = { Bash: 'bash', Read: 'read', Edit: 'edit', Write: 'write', Skill: 'skill', Grep: 'grep' };
+var IDLE_TOOL = 7000; // demo stand-in for the real 60s
+
+function newWorld() { return { t: 0, seq: 0, nodes: [], links: [], pulses: [], fail: false, waiting: false, ended: false, calls: [], doing: '', lead: 'working' }; }
+// newest first, so a node that left and came back resolves to the live copy
+function node(w, id) { for (var i = w.nodes.length - 1; i >= 0; i--) if (w.nodes[i].id === id) return w.nodes[i]; return null; }
+function present(n) { return n && n.phase !== 'out' && n.phase !== 'gone'; }
+function link(w, a, b) { for (var i = 0; i < w.links.length; i++) { var l = w.links[i]; if (l.phase !== 'out' && ((l.from === a && l.to === b) || (l.from === b && l.to === a))) return l; } return null; }
+
+// Engine runs a scripted session against a world. live: real timers. sim: a queue drained up to a time, for the static boards.
+function Engine(w, live, onChange) { this.w = w; this.live = live; this.q = []; this.timers = []; this.onChange = onChange; }
+Engine.prototype.at = function (ms, fn) {
+  var self = this, due = this.w.t + ms;
+  if (this.live) this.timers.push(setTimeout(function () { self.w.t = Math.max(self.w.t, due); fn(); self.onChange(); }, ms));
+  else this.q.push({ t: due, s: this.w.seq++, fn: fn });
+};
+Engine.prototype.runTo = function (T) {
+  while (this.q.length) {
+    this.q.sort(function (a, b) { return a.t - b.t || a.s - b.s; });
+    if (this.q[0].t > T) break;
+    var e = this.q.shift(); this.w.t = e.t; e.fn();
+    this.sweep();
+  }
+  this.w.t = T; this.sweep();
+};
+Engine.prototype.stop = function () { this.timers.forEach(function (t) { clearTimeout(t); }); this.timers = []; };
+Engine.prototype.add = function (id, o) {
+  var n = { id: id, phase: 'in', n: 0, rip: 0, bump: 0, calls: 0, status: 'working', born: this.w.seq++, last: this.w.t };
+  for (var k in o) n[k] = o[k];
+  this.w.nodes.push(n);
+  var self = this; this.at(650, function () { if (n.phase === 'in') n.phase = 'shown'; });
+  return n;
+};
+Engine.prototype.addLink = function (a, b) {
+  if (link(this.w, a, b)) return;
+  var l = { from: a, to: b, heat: 0.15, phase: 'in', fail: false }; this.w.links.push(l);
+  this.at(650, function () { if (l.phase === 'in') l.phase = 'shown'; });
+};
+Engine.prototype.spawn = function (id, label, parent, model, skill) {
+  this.add(id, { kind: 'agent', label: label, parent: parent, model: model || 'Sonnet', skill: skill || '' });
+  this.addLink(parent, id);
+  var p = node(this.w, parent); if (p && p.kind === 'lead') { this.w.lead = 'delegating'; this.w.doing = 'Agent: ' + label; }
+};
+// one tool call: a streak out, a ripple and count bump on arrival, then a streak back and a ripple on the caller
+Engine.prototype.call = function (caller, tool, doing, fail) {
+  var w = this.w, self = this, t = node(w, tool);
+  if (!present(t)) t = this.add(tool, { kind: 'tool', label: tool, owner: caller, callers: {} });
+  t.callers[caller] = w.t; t.last = w.t;
+  // a tool sits beside the agent using it; it slides to a new caller once its previous one has been quiet for 3s or is gone
+  var own = node(w, t.owner); if (caller !== t.owner && (!present(own) || own.status !== 'working' || w.t - (t.callers[t.owner] || -1e9) > 3000)) t.owner = caller;
+  t.callers[caller] = w.t;
+  this.addLink(caller, tool);
+  var c = node(w, caller), l = link(w, caller, tool);
+  if (c && c.kind === 'agent') { c.calls++; if (tool === 'Skill' && doing) c.skill = doing.replace('Skill: ', ''); }
+  if (c && c.kind === 'lead' && doing) w.doing = doing;
+  if (l) l.heat = Math.min(1, l.heat + 0.3);
+  w.calls.push(w.t);
+  w.pulses.push({ from: caller, to: tool, col: CALL, at: w.t });
+  this.at(900, function () { var t = node(w, tool); if (t) { t.rip++; t.n++; t.bump++; } });
+  this.at(1150, function () {
+    w.pulses.push({ from: tool, to: caller, col: fail ? FAIL : RESULT, at: w.t });
+    if (fail) { var t = node(w, tool); if (t) t.failed = true; if (l) l.fail = true; w.fail = true; var c = node(w, caller); if (c) c.status = 'failed'; }
+  });
+  this.at(2050, function () { var c = node(w, caller); if (c) c.rip++; });
+};
+Engine.prototype.finish = function (id) { var n = node(this.w, id); if (n && n.status !== 'failed') n.status = 'done'; };
+Engine.prototype.leave = function (id) {
+  var w = this.w, n = node(w, id); if (!present(n)) return;
+  n.phase = 'out';
+  w.links.forEach(function (l) { if (l.from === id || l.to === id) l.phase = 'out'; });
+  if (n.kind === 'agent' && n.status === 'failed') { w.fail = false; w.links.forEach(function (l) { l.fail = false; }); w.nodes.forEach(function (t) { if (t.kind === 'tool') t.failed = false; }); }
+  // tools it owned slide over to their most recent other caller
+  var orphans = [];
+  w.nodes.forEach(function (t) {
+    if (t.kind !== 'tool' || t.owner !== id || !present(t)) return;
+    var best = null, bt = -1;
+    for (var c in t.callers) { var cn = node(w, c); if (present(cn) && t.callers[c] > bt) { best = c; bt = t.callers[c]; } }
+    if (best) t.owner = best; else orphans.push(t.id); // nobody left who uses it: it leaves with its caller
+  });
+  var self = this; orphans.forEach(function (id) { self.leave(id); });
+  this.at(450, function () { n.phase = 'gone'; });
+};
+Engine.prototype.sweep = function () {
+  var w = this.w, self = this;
+  w.nodes.forEach(function (t) { if (t.kind === 'tool' && present(t) && w.t - t.last > IDLE_TOOL) self.leave(t.id); });
+};
+
+// the replay: session a891e24d (forge → approve-plan → ship-plan), compressed from 25 minutes to about 46 seconds
+function script(E) {
+  var w = E.w, S = [];
+  function s(t, fn) { S.push([t, fn]); }
+  function steps(id, label, model, skill, t0, calls, fail) {
+    s(t0, function () { E.spawn(id, label, 'runner', model, skill); });
+    calls.forEach(function (c, i) { s(t0 + 500 + i * 520, function () { E.call(id, c[0], c[1], fail && i === calls.length - 1); }); });
+    var tEnd = t0 + 500 + calls.length * 520 + 700;
+    s(tEnd, function () { E.finish(id); });
+    s(tEnd + 700, function () { E.leave(id); });
+    return tEnd + 700;
+  }
+  s(300, function () { E.add('lead', { kind: 'lead' }); E.add('you', { kind: 'user' }); E.addLink('lead', 'you'); w.doing = 'Reading the brief'; });
+  s(900, function () { E.call('lead', 'Bash', 'Bash: rg "cutoff" src'); });
+  s(1700, function () { E.call('lead', 'Read', 'Read: LeaveForm.vue'); });
+  s(2400, function () { E.call('lead', 'Skill', 'Skill: pick-tier'); });
+  s(3200, function () { E.call('lead', 'Bash', 'Bash: sed -n 1,80p'); });
+  s(4200, function () { w.lead = 'waiting'; w.waiting = true; w.doing = 'Asking you 2 questions'; });
+  s(6200, function () { w.lead = 'working'; w.waiting = false; w.doing = 'Writing the plan'; w.pulses.push({ from: 'you', to: 'lead', col: AMBER, at: w.t }); E.at(900, function () { node(w, 'lead').rip++; }); });
+  s(7000, function () { E.call('lead', 'Write', 'Write: plan.md'); });
+  s(7800, function () { E.call('lead', 'Write', 'Write: tasks.md'); });
+  s(8600, function () { E.call('lead', 'Bash', 'Bash: git commit'); });
+  s(9600, function () { E.spawn('runner', 'Run ship-plan', 'lead', 'Sonnet', 'ship-plan'); w.doing = 'Waiting on ship-plan'; });
+  s(10200, function () { E.call('runner', 'Skill', 'Skill: ship-plan'); });
+  s(10800, function () { E.call('runner', 'Bash'); });
+  var t = steps('build', 'Build', 'Sonnet', 'phased-loop', 11400, [['Skill', 'Skill: phased-loop'], ['Edit'], ['Bash'], ['Bash']], true);
+  t = steps('build2', 'Build (retry)', 'Sonnet', 'phased-loop', t + 100, [['Edit'], ['Bash'], ['Bash']]);
+  t = steps('ctx', 'Context pack', 'Sonnet', 'context-pack', t, [['Bash'], ['Read']]);
+  // the review step fans out into four parallel reviewers
+  var r0 = t;
+  s(r0, function () { E.spawn('rev', 'Review', 'runner', 'Sonnet', 'interrogate'); });
+  s(r0 + 500, function () { E.call('rev', 'Skill', 'Skill: interrogate'); });
+  [['r1', 'Correctness'], ['r2', 'Security'], ['r3', 'Structure'], ['r4', 'Tests']].forEach(function (r, i) {
+    s(r0 + 1100 + i * 220, function () { E.spawn(r[0], r[1], 'rev', 'Sonnet'); });
+    s(r0 + 1900 + i * 300, function () { E.call(r[0], i % 2 ? 'Read' : 'Bash'); });
+    s(r0 + 3300 + i * 260, function () { E.call(r[0], i % 2 ? 'Bash' : 'Read'); });
+    s(r0 + 5400 + i * 120, function () { E.finish(r[0]); });
+    s(r0 + 6100 + i * 120, function () { E.leave(r[0]); });
+  });
+  s(r0 + 6600, function () { E.finish('rev'); });
+  s(r0 + 7300, function () { E.leave('rev'); });
+  t = r0 + 7400;
+  t = steps('impact', 'Blast radius', 'Sonnet', 'check-impact', t, [['Bash'], ['Read']]);
+  t = steps('falsify', 'Falsify findings', 'Sonnet', 'falsify', t, [['Read'], ['Bash']]);
+  t = steps('fix', 'Fix finding', 'Opus', '', t, [['Edit'], ['Bash']]);
+  t = steps('simplify', 'Simplify + deslop', 'Sonnet', 'deslop', t, [['Skill', 'Skill: deslop'], ['Edit']]);
+  t = steps('gap', 'Spec check', 'Sonnet', 'gap-analysis', t, [['Skill', 'Skill: gap-analysis'], ['Read']]);
+  t = steps('verify', 'Final verify', 'Sonnet', '', t, [['Bash'], ['Bash']]);
+  t = steps('pr', 'Push + open PR', 'Sonnet', '', t, [['Bash'], ['Bash']]);
+  t = steps('ci', 'CI status', 'Sonnet', '', t, [['Bash']]);
+  s(t + 200, function () { E.finish('runner'); });
+  s(t + 900, function () { E.leave('runner'); w.doing = 'PR #57 opened'; });
+  s(t + 1800, function () { w.lead = 'waiting'; w.waiting = true; w.doing = 'PR #57 opened · your turn'; });
+  S.forEach(function (x) { E.at(x[0], x[1]); });
+  return t + 8000; // loop length
+}
+
+// lay out the present nodes: the lead in the middle; each agent's subagents and tools fan out beside it, facing away from its parent
+function layout(w, W, CH, legend, narrow) {
+  var nodes = w.nodes.filter(function (n) { return n.phase !== 'gone'; });
+  var live = nodes.filter(present), kids = {}, pos = {};
+  function parentOf(n) { return n.kind === 'agent' ? n.parent : n.kind === 'tool' ? n.owner : n.kind === 'user' ? 'lead' : null; }
+  live.forEach(function (n) { var p = parentOf(n); if (p) (kids[p] = kids[p] || []).push(n); });
+  var rank = { agent: 0, tool: 1, user: 2 };
+  var k = narrow ? 0.82 : 1;
+  var RAD = { agent: 190 * k, tool: 130 * k, user: 140 * k };
+  // each node's box, label included: half width, half height, and how far the box centre sits below the node's anchor
+  function box(n) {
+    if (n.kind === 'lead') return [100, 60, 22];
+    if (n.kind === 'agent') return [80, 48, 20];
+    if (n.kind === 'tool') return [(44 + n.label.length * 7.4 + 26) / 2 + 8, 24, 0];
+    return [74, 24, 0];
+  }
+  function place(n, x, y, dir) {
+    var b = box(n);
+    pos[n.id] = { x: x, y: y, tx: x, ty: y, hw: b[0] * k, hh: b[1] * k, oy: b[2] * k, r: Math.max(b[0], b[1]), root: n.kind === 'lead' };
+    var ks = (kids[n.id] || []).slice().sort(function (a, b) { return rank[a.kind] - rank[b.kind] || a.born - b.born; });
+    var m = ks.length; if (!m) return;
+    ks.forEach(function (c, i) {
+      var a;
+      if (dir === null) a = -90 + (i + 0.5) * 360 / m;
+      else { var width = Math.min(170, 46 * (m - 1)); a = dir + (m > 1 ? -width / 2 + i * width / (m - 1) : 0); }
+      var r = RAD[c.kind] + (dir === null ? 0 : Math.max(0, m - 4) * 12);
+      var t = a * Math.PI / 180;
+      place(c, x + r * Math.cos(t), y + r * Math.sin(t), a);
+    });
+  }
+  var lead = live.filter(function (n) { return n.kind === 'lead'; })[0];
+  if (lead) place(lead, 0, 0, null);
+  // settle: push overlapping nodes apart, with a light pull back toward where the tree put them
+  var ids = Object.keys(pos);
+  for (var it = 0; it < 80; it++) {
+    for (var i = 0; i < ids.length; i++) for (var j = i + 1; j < ids.length; j++) {
+      var A = pos[ids[i]], B = pos[ids[j]];
+      var dx = B.x - A.x, dy = (B.y + B.oy) - (A.y + A.oy), ox = A.hw + B.hw - Math.abs(dx), oy2 = A.hh + B.hh - Math.abs(dy);
+      if (ox > 0 && oy2 > 0) {
+        // push apart along the axis that needs the smaller move
+        var mxv = ox < oy2 ? (dx >= 0 ? ox : -ox) : 0, myv = ox < oy2 ? 0 : (dy >= 0 ? oy2 : -oy2);
+        if (A.root) { B.x += mxv; B.y += myv; } else if (B.root) { A.x -= mxv; A.y -= myv; }
+        else { A.x -= mxv / 2; A.y -= myv / 2; B.x += mxv / 2; B.y += myv / 2; }
+      }
+    }
+    ids.forEach(function (id) { var P = pos[id]; if (!P.root) { P.x += (P.tx - P.x) * 0.04; P.y += (P.ty - P.y) * 0.04; } });
+  }
+  // fit the whole graph in the pane (never zoom in past 1)
+  var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  ids.forEach(function (id) { var P = pos[id]; x0 = Math.min(x0, P.x - P.hw); x1 = Math.max(x1, P.x + P.hw); y0 = Math.min(y0, P.y + P.oy - P.hh); y1 = Math.max(y1, P.y + P.oy + P.hh); });
+  if (!ids.length) { x0 = y0 = -1; x1 = y1 = 1; }
+  var s = Math.max(0.6, Math.min(1, (W - 40) / (x1 - x0), (CH - legend - 30) / (y1 - y0)));
+  var mx = (x0 + x1) / 2, my = (y0 + y1) / 2, cx = W / 2, cy = (CH - legend) / 2;
+  var out = {};
+  nodes.forEach(function (n) {
+    if (pos[n.id]) { n.sx = cx + (pos[n.id].x - mx) * s; n.sy = cy + (pos[n.id].y - my) * s; }
+    if (n.sx != null) out[n.id] = [n.sx, n.sy]; // a node fading out keeps its last spot
+  });
+  return out;
+}
+
+class Component extends DCLogic {
+  componentDidMount() { if ((this.props.state || 'live') === 'demo') this.startDemo(); }
+  componentWillUnmount() { this.stopDemo(); }
+  stopDemo() { if (this.E) this.E.stop(); if (this.tick) clearInterval(this.tick); this.tick = null; }
+  startDemo() {
+    var self = this;
+    this.stopDemo();
+    this.world = newWorld();
+    this.E = new Engine(this.world, true, function () { self.forceUpdate(); });
+    var loop = script(this.E);
+    this.E.at(loop, function () { self.startDemo(); });
+    this.tick = setInterval(function () {
+      var w = self.world; w.t += 500;
+      w.links.forEach(function (l) { l.heat = Math.max(0.12, l.heat * 0.92); });
+      self.E.sweep(); self.forceUpdate();
+    }, 500);
+    this.forceUpdate();
+  }
+  snapshot(st) {
+    var w = newWorld(), E = new Engine(w, false, function () {});
+    var T = { live: 25000, card: 25000, waiting: 5200, error: 15400, empty: 400, ended: 99000 }[st] || 30600;
+    var loop = script(E); E.runTo(Math.min(T, loop - 7000));
+    w.nodes.forEach(function (n) { if (n.phase === 'in') n.phase = 'shown'; });
+    w.links.forEach(function (l) { if (l.phase === 'in') l.phase = 'shown'; });
+    // keep the calls that were in flight as looping streaks
+    w.pulses = w.pulses.filter(function (p) { return w.t - p.at < 1600; }).map(function (p, i) { return { from: p.from, to: p.to, col: p.col, loop: true, delay: -i * 0.45 }; });
+    if (st === 'empty') { w.lead = 'waiting'; w.waiting = true; w.doing = 'Brief typed · press Enter'; w.pulses = []; }
+    if (st === 'ended') {
+      // ended: lead, the runner and the tools with their final counts; the runner's steps fold into its line
+      w.nodes.forEach(function (n) { if (n.id === 'runner' || n.kind === 'tool') { n.phase = 'shown'; n.status = 'done'; n.failed = false; if (n.kind === 'tool') n.owner = n.id === 'Skill' || n.id === 'Write' ? 'lead' : 'runner'; } else if (n.kind === 'agent') n.phase = 'gone'; });
+      var tot = { Bash: 41 + 32 + 60, Read: 1 + 12, Edit: 4 + 8, Write: 6, Skill: 1 + 12 };
+      w.nodes.forEach(function (n) { if (tot[n.id]) n.n = tot[n.id]; });
+      var r = node(w, 'runner'); if (r) { r.calls = 186; r.stepsDone = 13; }
+      w.links = []; w.nodes.forEach(function (n) { if (present(n) && n.kind !== 'lead') w.links.push({ from: n.kind === 'tool' ? n.owner : n.kind === 'user' ? 'lead' : n.parent, to: n.id, heat: 0, phase: 'shown' }); });
+      w.ended = true; w.waiting = false; w.fail = false; w.lead = 'ended'; w.doing = 'Ended · PR #57'; w.pulses = [];
+    }
+    return w;
+  }
+
+  renderVals() {
+    var st = this.props.state || 'live';
+    var demo = st === 'demo';
+    var w = demo ? (this.world || newWorld()) : (this._snapKey === st ? this._snap : (this._snap = this.snapshot(st), this._snapKey = st, this._snap));
+    var W = Number(this.props.w) || 960, H = Number(this.props.h) || 620;
+    var narrow = W < 640, CH = H - 44, legend = narrow ? 0 : 30;
+    var card = st === 'card', waiting = w.waiting, ended = w.ended, empty = st === 'empty';
+    var at = layout(w, W, CH, legend, narrow);
+    var focus = null;
+    if (card) { focus = { rev: 1, runner: 1, r1: 1, r2: 1, r3: 1, r4: 1, Skill: 1 }; }
+    function phaseCls(ph) { return ph === 'in' ? 'gPop' : ph === 'out' ? 'gOut' : ''; }
+    function rip(n, radius, col) { return { ripCls: n.rip ? (n.rip % 2 ? 'gRipA' : 'gRipB') : '', ripStyle: 'position: absolute; inset: -2px; border-radius: ' + radius + '; border: 1.5px solid ' + col + '; opacity: 0; pointer-events: none' }; }
+    var MOVE = '; transition: left .6s cubic-bezier(.3,.7,.2,1), top .6s cubic-bezier(.3,.7,.2,1), background .3s, border-color .3s, color .3s, width .3s';
+
+    var nodes = w.nodes.filter(function (n) { return at[n.id]; }).map(function (n) {
+      var p = at[n.id], o = { isLead: false, isAgent: false, isTool: false, isUser: false, expanded: 'false', turning: false, cls: phaseCls(n.phase) };
+      var dim = (focus && !focus[n.id]) || ended ? '; opacity: ' + (ended ? '.62' : '.32') : '';
+      var gone = n.phase === 'gone' ? '; display: none' : '';
+      var base = 'position: absolute; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0; border: 0; background: transparent; font-family: Inter, system-ui, sans-serif; color: #E6EAF0; cursor: pointer';
+      var r;
+      if (n.kind === 'lead') {
+        var sz = narrow ? 64 : 72, bw = 190, ls = w.lead, work = ls === 'working' && !w.fail;
+        var ring = ls === 'ended' ? '#4A5464' : ls === 'waiting' ? AMBER : w.fail ? FAIL : HE;
+        o.isLead = true; o.turning = work;
+        o.ring = 'position: relative; width: ' + sz + 'px; height: ' + sz + 'px; border-radius: 50%; border: 2px solid ' + ring + '; background: #1E242D; display: flex; align-items: center; justify-content: center; box-sizing: border-box; transition: border-color .48s';
+        o.ringCls = work ? 'gbreathe' : ls === 'waiting' ? 'gShimmer' : '';
+        o.avatarStatus = ls === 'ended' ? 'idle' : ls === 'waiting' ? 'waiting' : 'working';
+        o.avatarSize = narrow ? 46 : 52;
+        o.doing = w.doing;
+        o.doingStyle = "font-family: 'JetBrains Mono', monospace; font-size: 11.5px; white-space: nowrap; color: " + (ls === 'waiting' ? '#F7C46A' : '#9CA6B3');
+        o.aria = 'Helium, lead agent, ' + w.doing;
+        o.btn = base + '; width: ' + bw + 'px; left: ' + (p[0] - bw / 2) + 'px; top: ' + (p[1] - sz / 2) + 'px' + MOVE + dim + gone;
+        r = rip(n, '50%', HE);
+      } else if (n.kind === 'agent') {
+        var asz = narrow ? 46 : 52, abw = 150, working = n.status === 'working', failed = n.status === 'failed';
+        var sel = card && n.id === 'rev';
+        o.isAgent = true; o.label = n.label; o.turning = working;
+        o.ring = 'position: relative; width: ' + asz + 'px; height: ' + asz + 'px; border-radius: 50%; border: 1.5px solid ' + (failed ? FAIL : working ? HE : '#4A5464') + '; background: ' + (failed ? '#3F2121' : '#1E242D') + '; color: ' + (failed ? '#FFB4B2' : working ? HEL : '#AEB7C2') + '; display: flex; align-items: center; justify-content: center; box-sizing: border-box; transition: border-color .3s, background .3s' + (sel ? '; outline: 2px solid #9CC2FF; outline-offset: 3px' : '');
+        o.ringCls = working ? 'gbreathe' : '';
+        o.sub = n.stepsDone ? n.stepsDone + ' steps · ' + n.calls + ' calls' : failed ? 'Failed · ' + n.model : working ? n.model + (n.skill ? ' · ' + n.skill : '') : 'Done · ' + n.calls + (n.calls === 1 ? ' call' : ' calls');
+        o.subStyle = 'font-size: 11px; white-space: nowrap; color: ' + (failed ? '#FFB4B2' : working ? (n.model === 'Opus' ? '#C9B6FF' : '#F2C2AC') : '#939DAA');
+        o.aria = n.label + ', subagent, ' + o.sub;
+        o.expanded = sel ? 'true' : 'false';
+        o.btn = base + '; width: ' + abw + 'px; left: ' + (p[0] - abw / 2) + 'px; top: ' + (p[1] - asz / 2) + 'px' + MOVE + dim + gone;
+        r = rip(n, '50%', HE);
+      } else if (n.kind === 'tool') {
+        var tf = !!n.failed, label = n.label, tw = 44 + label.length * 7.4 + 14 + String(n.n).length * 6, th = 32;
+        o.isTool = true; o.label = label; o.count = String(n.n);
+        ['read', 'grep', 'web', 'edit', 'bash', 'write', 'skill'].forEach(function (k) { o['i' + k.charAt(0).toUpperCase() + k.slice(1)] = ICON[n.label] === k; });
+        o.iconColor = tf ? '#FFB4B2' : '#AEB7C2';
+        o.bumpCls = n.bump ? (n.bump % 2 ? 'gBumpA' : 'gBumpB') : '';
+        o.countStyle = "font-family: 'JetBrains Mono', monospace; font-size: 10.5px; padding: 0 5px; border-radius: 4px; background: " + (tf ? '#5A2626' : '#2A3342') + '; color: ' + (tf ? '#FFB4B2' : '#AEB7C2');
+        o.aria = label + ', tool, ' + n.n + (n.n === 1 ? ' call' : ' calls') + (tf ? ', last call failed' : '');
+        o.btn = 'position: absolute; display: inline-flex; align-items: center; gap: 7px; height: ' + th + 'px; padding: 0 8px 0 10px; box-sizing: border-box; border-radius: 8px; font-family: Inter, system-ui, sans-serif; cursor: pointer; left: ' + (p[0] - tw / 2) + 'px; top: ' + (p[1] - th / 2) + 'px; width: ' + tw + 'px; border: 1px solid ' + (tf ? FAIL : '#3C4553') + '; background: ' + (tf ? '#3F2121' : '#1E242D') + '; color: ' + (tf ? '#FFB4B2' : '#E6EAF0') + MOVE + dim + gone;
+        r = rip(n, '8px', CALL);
+      } else {
+        var uwait = waiting && !ended, uw = uwait ? 132 : 72;
+        o.isUser = true; o.userWaiting = uwait; o.userCalm = !uwait;
+        o.label = uwait ? 'You · needs you' : 'You';
+        o.aria = uwait ? 'You, Helium is waiting on you' : 'You';
+        if (uwait && n.phase !== 'out') o.cls = (o.cls ? o.cls + ' ' : '') + 'gShimmer';
+        o.btn = 'position: absolute; display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px; padding: 0 12px; box-sizing: border-box; border-radius: 16px; font-family: Inter, system-ui, sans-serif; cursor: pointer; left: ' + (p[0] - uw / 2) + 'px; top: ' + (p[1] - 16) + 'px; width: ' + uw + 'px; border: 1px solid ' + (uwait ? AMBER : '#3C4553') + '; background: ' + (uwait ? '#352A14' : '#1E242D') + '; color: ' + (uwait ? '#F7C46A' : '#C2CAD4') + MOVE + dim + gone;
+        r = rip(n, '16px', AMBER);
+      }
+      o.ripCls = r.ripCls; o.ripStyle = r.ripStyle;
+      return o;
+    });
+
+    // right-angle routes with one rounded bend, chosen from where the target sits: mostly beside → horizontal first
+    function f(v) { return v.toFixed(1); }
+    function route(a, b) {
+      var x1 = a[0], y1 = a[1], x2 = b[0], y2 = b[1], dx = x2 - x1, dy = y2 - y1, ax = Math.abs(dx), ay = Math.abs(dy);
+      var R = Math.min(8, ax / 2, ay / 2), sx = dx > 0 ? 1 : -1, sy = dy > 0 ? 1 : -1;
+      // every route has the same commands (M L Q L), so the CSS d transition can morph one into another when nodes move
+      if (ax < 2 || ay < 2 || R < 1) { var hx = (x1 + x2) / 2, hy = (y1 + y2) / 2; return { d: 'M ' + f(x1) + ' ' + f(y1) + ' L ' + f(hx) + ' ' + f(hy) + ' Q ' + f(hx) + ' ' + f(hy) + ' ' + f(hx) + ' ' + f(hy) + ' L ' + f(x2) + ' ' + f(y2), len: ax + ay }; }
+      if (ay >= ax) return { d: 'M ' + f(x1) + ' ' + f(y1) + ' L ' + f(x1) + ' ' + f(y2 - sy * R) + ' Q ' + f(x1) + ' ' + f(y2) + ' ' + f(x1 + sx * R) + ' ' + f(y2) + ' L ' + f(x2) + ' ' + f(y2), len: ax + ay };
+      return { d: 'M ' + f(x1) + ' ' + f(y1) + ' L ' + f(x2 - sx * R) + ' ' + f(y1) + ' Q ' + f(x2) + ' ' + f(y1) + ' ' + f(x2) + ' ' + f(y1 + sy * R) + ' L ' + f(x2) + ' ' + f(y2), len: ax + ay };
+    }
+    var edges = w.links.filter(function (l) { return at[l.from] && at[l.to] && l.phase !== 'gone'; }).map(function (l) {
+      var t = 1.25 + l.heat * 2.75, wait = l.to === 'you' && waiting && !ended;
+      var col = l.fail ? FAIL : wait ? AMBER : l.heat > 0.5 ? '#5B6676' : '#343C48';
+      var dim = focus && !(focus[l.from] && focus[l.to]) ? '; opacity: .22' : '';
+      var pr = route(at[l.from], at[l.to]);
+      return { d: pr.d, t: wait ? 1.5 : t, col: col, dash: wait ? '5 5' : 'none',
+        cls: l.fail ? 'gflash' : l.phase === 'in' && !wait ? 'gDraw' : '',
+        pstyle: '--len: ' + Math.ceil(pr.len + 2) + "; d: path('" + pr.d + "'); transition: d .6s cubic-bezier(.3,.7,.2,1), stroke .3s, stroke-width .5s",
+        svgCls: l.phase === 'out' ? 'gEdgeOut' : '',
+        svgStyle: 'position: absolute; left: 0; top: 0; overflow: visible' + dim };
+    });
+
+    var pulses = w.pulses.filter(function (pu) { return at[pu.from] && at[pu.to]; }).map(function (pu) {
+      var pr = route(at[pu.from], at[pu.to]);
+      return { cls: pu.loop ? 'gpulse' : 'gpulse1', style: "position: absolute; left: 0; top: 0; width: 38px; height: 2.5px; border-radius: 2px; background: linear-gradient(90deg, transparent, " + pu.col + "); offset-path: path('" + pr.d + "'); animation-delay: " + (pu.delay || 0) + 's' };
+    });
+
+    var live = w.nodes.filter(present);
+    var agents = live.filter(function (n) { return n.kind === 'lead' || n.kind === 'agent'; }).length;
+    var tools = live.filter(function (n) { return n.kind === 'tool'; }).length;
+    var recent = w.calls.filter(function (t) { return w.t - t < 6000; }).length;
+    var stats = empty ? '1 agent · no calls yet' : ended ? '15 agents · 5 tools · 238 calls' : agents + (agents === 1 ? ' agent · ' : ' agents · ') + tools + (tools === 1 ? ' tool' : ' tools') + (narrow ? '' : ' · ' + recent * 10 + ' calls/min');
+
+    var cardStyle = narrow ? 'position: absolute; left: 8px; right: 8px; bottom: 8px' : 'position: absolute; width: 300px; right: 14px; top: 14px';
+    cardStyle += '; box-sizing: border-box; padding: 14px; border-radius: 10px; border: 1px solid #3C4553; background: #1E242D; box-shadow: 0 12px 32px rgba(0,0,0,.45); display: flex; flex-direction: column; gap: 12px; font-family: Inter, system-ui, sans-serif; color: #E6EAF0';
+
+    return {
+      rootStyle: 'width: ' + W + 'px; height: ' + H + 'px; box-sizing: border-box; border-radius: 8px; background: #0D1015; border: 1px solid #2F3742; overflow: hidden; display: flex; flex-direction: column; font-family: Inter, system-ui, sans-serif; color: #E6EAF0',
+      canvasStyle: 'position: relative; flex: none; height: ' + (CH - 1) + 'px; overflow: hidden',
+      W: W, CHs: CH - 1, viewBox: '0 0 ' + W + ' ' + (CH - 1),
+      stats: stats, isDemo: demo,
+      showWaitChip: waiting && !ended, showFailChip: w.fail,
+      liveText: ended ? 'Ended' : 'Live',
+      liveStyle: 'display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; white-space: nowrap; color: ' + (ended ? '#939DAA' : '#9BE3BF'),
+      liveDot: 'width: 7px; height: 7px; border-radius: 4px; background: ' + (ended ? '#66758A' : '#3FB27F'),
+      liveDotCls: ended ? '' : 'glive',
+      nodes: nodes, edges: edges, pulses: pulses,
+      empty: empty,
+      emptyStyle: 'position: absolute; left: 0; right: 0; top: ' + ((CH - legend) / 2 - (narrow ? 110 : 125)) + 'px; margin: 0; text-align: center; font-size: 12.5px; color: #9CA6B3; padding: 0 24px',
+      showLegend: !narrow,
+      showCard: card,
+      cardStyle: cardStyle,
+      cardCalls: [
+        { label: 'Agent: Tests', meta: 'running · 2s' },
+        { label: 'Agent: Structure', meta: 'running · 2s' },
+        { label: 'Agent: Security', meta: 'running · 3s' },
+        { label: 'Skill: interrogate', meta: '410ms · 4s' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

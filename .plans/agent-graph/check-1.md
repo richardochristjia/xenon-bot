@@ -1,0 +1,1 @@
+- Plan holds for Phase 1: read workflow.ts (parse/blocks/stamp, the dir lookup and subagent loading inside readWorkflow) and tests/workflow.test.ts; `id` keeps the `agent-` prefix and meta is read from `<id>.meta.json`, so the extraction is a pure move.

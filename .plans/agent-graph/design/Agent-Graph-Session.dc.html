@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Session with agent graph</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#161A21}
+a{color:#9CC2FF}a:hover{color:#C7DCFF}
+</style>
+</helmet>
+<div style="min-height: 980px; display: flex; flex-wrap: wrap; background: #161A21; color: #E6EAF0; font-family: Inter, system-ui, sans-serif; font-size: 13px">
+
+<nav aria-label="Main" style="flex: 0 0 64px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 0; background: #12161C; border-right: 1px solid #2F3742">
+<div title="xenon" style="width: 44px; height: 44px; border-radius: 10px; background: #1E242D; display: flex; align-items: center; justify-content: center; margin-bottom: 10px"><dc-import name="Avatar" agent="xe" status="static" size="40" hint-size="40px,40px"></dc-import></div>
+<a href="Monitor.dc.html" aria-label="Agents" style="width: 48px; height: 48px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #9CA6B3; text-decoration: none; font-size: 10px">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="10" r="6"/><path d="M9 9.5v.5M15 9.5v.5M6 20c1.5-2.5 3.5-3.5 6-3.5s4.5 1 6 3.5"/></svg>Agents</a>
+<a href="Main.dc.html" aria-label="Queue" style="width: 48px; height: 48px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #9CA6B3; text-decoration: none; font-size: 10px">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Queue</a>
+<a href="#" aria-current="page" aria-label="Sessions" style="width: 48px; height: 48px; border-radius: 8px; background: #2A3342; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #E6EAF0; text-decoration: none; font-size: 10px">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></svg>Sessions</a>
+<a href="Settings.dc.html" aria-label="Settings" style="width: 48px; height: 48px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #9CA6B3; text-decoration: none; font-size: 10px">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>Settings</a>
+</nav>
+
+<div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+
+<div role="tablist" aria-label="Running sessions" style="display: flex; align-items: stretch; height: 44px; border-bottom: 1px solid #2F3742; background: #12161C; overflow-x: auto">
+<button type="button" role="tab" aria-selected="true" style="display: flex; align-items: center; gap: 8px; padding: 0 14px; border: 0; border-right: 1px solid #2F3742; font: inherit; color: #E6EAF0; cursor: pointer; white-space: nowrap; background: #161A21; box-shadow: inset 0 2px 0 #5B9DFF">
+<dc-import name="Avatar" agent="he" status="static" size="24" hint-size="24px,24px"></dc-import>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px">FRONTENDWO-15</span>
+<span style="color: #9CA6B3; font-size: 12px">Helium · Bash: npm test</span>
+<kbd style="font-family: 'JetBrains Mono', monospace; font-size: 10.5px; padding: 0 4px; border: 1px solid #3C4553; border-radius: 3px; color: #939DAA">⌘1</kbd>
+</button>
+<button type="button" role="tab" aria-selected="false" style="display: flex; align-items: center; gap: 8px; padding: 0 14px; border: 0; border-right: 1px solid #2F3742; font: inherit; color: #E6EAF0; cursor: pointer; white-space: nowrap; background: transparent">
+<dc-import name="Avatar" agent="ne" status="static" size="24" hint-size="24px,24px"></dc-import>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px">FRONTENDWO-9</span>
+<span style="color: #9CA6B3; font-size: 12px">Neon · waiting on you</span>
+<kbd style="font-family: 'JetBrains Mono', monospace; font-size: 10.5px; padding: 0 4px; border: 1px solid #3C4553; border-radius: 3px; color: #939DAA">⌘2</kbd>
+</button>
+<div style="flex: 1"></div>
+<button type="button" style="display: flex; align-items: center; gap: 6px; padding: 0 14px; border: 0; border-left: 1px solid #2F3742; background: transparent; color: #AEB7C2; font: inherit; font-size: 12px; cursor: pointer">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg>Split view <kbd style="font-family: 'JetBrains Mono', monospace; font-size: 10.5px; padding: 0 4px; border: 1px solid #3C4553; border-radius: 3px; color: #939DAA">⌘\</kbd></button>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 20px; border-bottom: 1px solid #2F3742">
+<span style="display: inline-flex; align-items: center; gap: 8px"><dc-import name="Avatar" agent="he" status="static" size="30" hint-size="30px,30px"></dc-import><span style="font-weight: 600">Helium</span></span>
+<span style="font-family: 'JetBrains Mono', monospace; color: #AEB7C2; font-size: 12px">FRONTENDWO-15</span>
+<span style="font-size: 10.5px; font-weight: 600; padding: 2px 6px; border-radius: 4px; background: #47223D; color: #F9A8D4; font-family: 'JetBrains Mono', monospace">ATH</span>
+<h1 style="margin: 0; font-size: 15px; font-weight: 600">Course progress bar stuck at 99%</h1>
+<div style="flex: 1"></div>
+<span style="display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 13px; background: #1D3354; color: #9CC2FF; font-size: 12px; font-weight: 600">Milestone: Shipping</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 13px; background: #1D3354; color: #9CC2FF; font-size: 12px"><span style="width: 7px; height: 7px; border-radius: 4px; background: #5B9DFF"></span>Session: working</span>
+<span style="color: #939DAA; font-size: 12px">started 23m ago</span>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; flex: 1 1 auto">
+
+<main style="flex: 999 1 560px; min-width: 0; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 12px">
+<div role="tablist" aria-label="Pane view" style="display: inline-flex; padding: 3px; gap: 2px; border-radius: 8px; background: #12161D; border: 1px solid #2F3742">
+<button type="button" role="tab" aria-selected="{{termSel}}" onClick="{{showTerm}}" style="{{termTab}}">
+<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8l4 4-4 4M12 16h7"/></svg>Terminal</button>
+<button type="button" role="tab" aria-selected="{{graphSel}}" onClick="{{showGraph}}" style="{{graphTab}}">
+<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="4.5" cy="6" r="2"/><circle cx="19.5" cy="6" r="2"/><circle cx="12" cy="21" r="1.8"/><path d="M6.2 7.1l3.4 3M17.8 7.1l-3.4 3M12 15v4.2"/></svg>Graph</button>
+</div>
+<span style="color: #939DAA; font-size: 12px">The terminal keeps running while the graph is open.</span>
+</div>
+
+<sc-if value="{{isGraph}}" hint-placeholder-val="{{ true }}">
+<dc-import name="Agent-Graph" state="demo" w="986" h="760" hint-size="986px,760px"></dc-import>
+</sc-if>
+
+<sc-if value="{{isTerm}}" hint-placeholder-val="{{ false }}">
+<div style="height: 760px; box-sizing: border-box; border-radius: 8px; background: #0D1015; border: 1px solid #2F3742; display: flex; flex-direction: column; overflow: hidden">
+<div style="display: flex; align-items: center; height: 30px; padding: 0 12px; border-bottom: 1px solid #1C2129; color: #939DAA; font-family: 'JetBrains Mono', monospace; font-size: 11.5px">claude · ~/worktrees/xenon/FRONTENDWO-15-progress-99</div>
+<div style="flex: 1; padding: 12px 16px; font-family: 'JetBrains Mono', monospace; font-size: 13px; line-height: 1.6">
+<div style="color: #9CC2FF; white-space: pre">● Agent(Explore: find where course progress is computed)</div>
+<div style="color: #939DAA; white-space: pre">  ⎿ Done (9 tool uses · 41s)</div>
+<div style="color: #9CC2FF; white-space: pre">● Edit(src/composables/useCourseProgress.ts)</div>
+<div style="color: #939DAA; white-space: pre">  ⎿ Updated with 6 additions and 2 removals</div>
+<div style="color: #9CC2FF; white-space: pre">● Bash(npm test)</div>
+<div style="color: #939DAA; white-space: pre">  ⎿ Running…</div>
+</div>
+</div>
+</sc-if>
+</main>
+
+<aside aria-label="Session details" style="flex: 1 1 320px; max-width: 380px; border-left: 1px solid #2F3742; background: #1E242D; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+<section>
+<h2 style="margin: 0 0 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #9CA6B3">Milestones</h2>
+<ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 12.5px">
+<li style="color: #C2CAD4">New · Drafting · Prompt ready · Planning · Plan ready</li>
+<li style="color: #9CC2FF; font-weight: 600">Shipping</li>
+<li style="color: #939DAA">PR open · Done</li>
+</ol>
+</section>
+<section style="display: grid; grid-template-columns: 64px 1fr; row-gap: 6px; font-size: 12px; padding: 12px; border: 1px solid #2F3742; border-radius: 8px">
+<span style="color: #9CA6B3">Branch</span><span style="font-family: 'JetBrains Mono', monospace; color: #C2CAD4; word-break: break-all">xenon/FRONTENDWO-15-progress-99</span>
+<span style="color: #9CA6B3">Repo</span><span style="font-family: 'JetBrains Mono', monospace; color: #C2CAD4">Athenix_Frontend</span>
+<span style="color: #9CA6B3">Base</span><span style="font-family: 'JetBrains Mono', monospace; color: #C2CAD4">development</span>
+</section>
+<section style="padding: 12px; border: 1px dashed #3C4553; border-radius: 8px; color: #9CA6B3; font-size: 12px">Pull request appears here once the agent opens one.</section>
+</aside>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":980}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var graph = (this.state && this.state.view) !== 'terminal';
+    var self = this;
+    function tab(sel) {
+      return 'display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 6px; border: 0; font: 600 12.5px Inter, system-ui, sans-serif; cursor: pointer; ' + (sel ? 'background: #2A3342; color: #E6EAF0' : 'background: transparent; color: #9CA6B3');
+    }
+    return {
+      isGraph: graph, isTerm: !graph,
+      graphSel: graph ? 'true' : 'false', termSel: graph ? 'false' : 'true',
+      graphTab: tab(graph), termTab: tab(!graph),
+      showGraph: function () { self.setState({ view: 'graph' }); },
+      showTerm: function () { self.setState({ view: 'terminal' }); }
+    };
+  }
+}
+</script>
+</body>
+</html>
