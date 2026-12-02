@@ -912,3 +912,74 @@ test("Floating chat: thinking card, trailing dots and jump pill while streaming"
   const sc = await body.evaluate((el) => { const c = getComputedStyle(el); return [c.overscrollBehaviorY, c.scrollbarWidth]; });
   expect(sc).toEqual(["contain", "thin"]);
 });
+
+test("Floating chat: history reopens a thread and a follow-up continues it", async ({ page }) => {
+  await login(page, "S10");
+  await page.goto("/queue");
+  await page.getByRole("button", { name: "Ask Xenon about the code" }).click();
+  const panel = page.getByRole("region", { name: "Ask about the code" });
+  await panel.getByLabel("Question").fill("Where is login handled?");
+  await panel.getByRole("button", { name: "Send" }).click();
+  await expect(panel).toContainText("src/pages/Login/LoginForm.tsx:58");
+  await panel.getByRole("button", { name: "New thread" }).click();
+  await expect(panel).not.toContainText("LoginForm.tsx:58");
+  await panel.getByRole("button", { name: "History" }).click();
+  await expect(panel.getByLabel("Question")).toHaveCount(0);
+  await axe(page);
+  const row = panel.locator(".ask-hrow", { hasText: "Where is login handled?" }).first();
+  await expect(row).toContainText("just now");
+  await expect(panel.locator(".ask-hlabel").first()).toHaveText("Today");
+  await row.click();
+  await expect(panel).toContainText("src/pages/Login/LoginForm.tsx:58");
+  await expect(panel.locator(".ask-steps")).toContainText("Looked at 1 file");
+  await panel.getByLabel("Question").fill("And then?");
+  await panel.getByRole("button", { name: "Send" }).click();
+  await expect(panel).toContainText("Following up");
+  await expect(panel).toContainText("src/pages/Login/LoginForm.tsx:58");
+  await panel.getByRole("button", { name: "History" }).click();
+  await expect(panel.locator(".ask-hrow.current")).toHaveAttribute("aria-current", "true");
+  await axe(page);
+  await panel.getByRole("button", { name: "Back to chat" }).click();
+  await expect(panel.getByLabel("Question")).toBeVisible();
+});
+
+test("Floating chat: history empty state, groups, gone thread, disabled while answering", async ({ page }) => {
+  await login(page, "S10");
+  const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+  let list: object[] = [];
+  await page.route("**/api/ask/threads", (r) => r.fulfill({ json: { threads: list } }));
+  await page.route("**/api/ask/threads/dead", (r) => r.fulfill({ json: { id: "dead", project: "S10", title: "Old question", turns: [{ q: "Old question", a: "Old answer", blocked: 0, steps: [] }], gone: true, updatedAt: ago(864e5 * 20), session: "x" } }));
+  await page.goto("/queue");
+  await page.getByRole("button", { name: "Ask Xenon about the code" }).click();
+  const panel = page.getByRole("region", { name: "Ask about the code" });
+  await panel.getByRole("button", { name: "History" }).click();
+  await expect(panel).toContainText("No past threads yet");
+  await axe(page);
+  await panel.getByRole("button", { name: "Ask a question" }).click();
+  await expect(panel.getByLabel("Question")).toBeFocused();
+
+  list = [
+    { id: "a", project: "S10", title: "Fresh question", updatedAt: ago(5 * 6e4) },
+    { id: "b", project: "S10", title: "Older question ".repeat(12), updatedAt: ago(864e5 * 40) },
+    { id: "dead", project: "S10", title: "Old question", updatedAt: ago(864e5 * 20) },
+  ];
+  await panel.getByRole("button", { name: "History" }).click();
+  await expect(panel.locator(".ask-hlabel")).toHaveText(["Today", "Older"]);
+  await expect(panel.locator(".ask-hrow").first()).toContainText("5 min ago");
+  expect(await panel.locator(".ask-hist").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  await axe(page);
+  await panel.locator(".ask-hrow", { hasText: "Old question" }).click();
+  await expect(panel.locator(".ask-note")).toContainText("can't be continued");
+  await expect(panel.getByLabel("Question")).toBeDisabled();
+  await expect(panel.getByRole("button", { name: "Send" })).toBeDisabled();
+  await panel.getByRole("button", { name: "New thread" }).first().click();
+  await expect(panel.getByLabel("Question")).toBeEnabled();
+
+  // History is off while an answer runs (the request never completes)
+  await page.route("**/api/ask", () => {});
+  await panel.getByLabel("Question").fill("Hold on");
+  await panel.getByRole("button", { name: "Send" }).click();
+  await expect(panel.getByRole("button", { name: "History" })).toBeDisabled();
+  await panel.getByRole("button", { name: "Stop" }).click();
+  await expect(panel.getByRole("button", { name: "History" })).toBeEnabled();
+});
