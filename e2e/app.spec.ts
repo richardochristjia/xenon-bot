@@ -983,3 +983,53 @@ test("Floating chat: history empty state, groups, gone thread, disabled while an
   await panel.getByRole("button", { name: "Stop" }).click();
   await expect(panel.getByRole("button", { name: "History" })).toBeEnabled();
 });
+
+test("Session workflow tab: lanes, card, rows, divider, terminal stays connected, axe", async ({ page }) => {
+  await login(page);
+  let sockets = 0;
+  page.on("websocket", (w) => { if (w.url().includes("/ws/terminal/s-13")) sockets++; });
+  await page.goto("/sessions/FRONTENDWO-13");
+  await expect(page.locator(".xterm").first()).toBeVisible();
+  await expect.poll(() => sockets).toBe(1);
+  await page.getByRole("button", { name: "Workflow", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Workflow", exact: true })).toHaveAttribute("aria-pressed", "true");
+  for (const lane of ["You", "Session", "Runner", "Helpers"]) await expect(page.locator(".wf-lane").filter({ hasText: lane })).toBeVisible();
+  await expect(page.locator(".wf-head")).toContainText("Tier L");
+  // card: opens on click, Esc closes
+  await page.getByRole("button", { name: "Session: /forge, Done" }).click();
+  await expect(page.getByRole("dialog", { name: "/forge" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // handoff row: Enter opens, then closes
+  const row = page.locator(".wf-item button.wf-row").first();
+  await row.focus();
+  await page.keyboard.press("Enter");
+  await expect(row).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Enter");
+  await expect(row).toHaveAttribute("aria-expanded", "false");
+  // divider: keyboard resizes, double-click resets
+  const top = page.locator(".wf-top"), h0 = (await top.boundingBox())!.height;
+  await page.locator(".wf-grip").focus();
+  await page.keyboard.press("ArrowDown");
+  await expect.poll(async () => (await top.boundingBox())!.height).not.toBe(h0);
+  await page.locator(".wf-grip").dblclick();
+  await expect.poll(async () => (await top.boundingBox())!.height).toBe(h0);
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished))); // axe samples colours, so wait out the entrance fades
+  await axe(page);
+  // the view survives a reload, and the terminal never reconnected while hidden
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Workflow", exact: true })).toHaveAttribute("aria-pressed", "true");
+  sockets = 0;
+  await page.getByRole("button", { name: "Terminal", exact: true }).click();
+  await expect(page.locator(".pane:not([hidden]) .xterm")).toBeVisible();
+  await page.getByRole("button", { name: "Workflow", exact: true }).click();
+  await page.getByRole("button", { name: "Terminal", exact: true }).click();
+  expect(sockets).toBe(1); // one socket after the reload, none from switching
+});
+
+test("Session workflow tab: waiting gate on s-17", async ({ page }) => {
+  await login(page);
+  await page.goto("/sessions/FRONTENDWO-17");
+  await page.getByRole("button", { name: "Workflow", exact: true }).click();
+  await expect(page.getByRole("button", { name: "You: Answer 2 questions, Waiting for you" })).toBeVisible();
+});
