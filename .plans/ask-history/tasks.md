@@ -29,28 +29,28 @@
 - [x] e2e with stubbed routes: empty state, groups and current row, gone thread opens with the notice and asking off, History disabled while an answer runs
 
 ## Verification
-- [ ] AC1: the sideways-scroll fix is committed on its own and its tests pass
-- [ ] AC2: the `ask_threads` migration applies on a fresh DB and on a previous-version DB
-- [ ] AC3: a finished answer saves owner, project, title, masked answer, steps and session; a follow-up appends to the same thread
-- [ ] AC4: a stopped answer saves `stopped: true`; a failure before any thread event saves nothing
-- [ ] AC5: GET /api/ask/threads lists only the caller's threads, newest first, at most 50, none older than 30 days, without turns
-- [ ] AC6: GET /api/ask/threads/:id returns the caller's thread; 404 for another user's, unknown or expired
-- [ ] AC7: POST /api/ask with another user's or an unknown threadId gives 404 and saves nothing; a gone thread gives 410 thread_gone
-- [ ] AC8: a resume that fails with "No conversation found" streams thread_gone and marks the thread gone without saving a turn
-- [ ] AC9: saving prunes rows older than 30 days and the user's rows beyond the newest 50
-- [ ] AC10: a viewer can list and open their own threads and still can't call non-ask write routes
-- [ ] AC11: Ask keeps no in-memory thread map; resume uses the saved session
-- [ ] AC12: the thinking card shows the agent, dots and current step on one line; a long step never scrolls the chat sideways
-- [ ] AC13: after the answer, a collapsed steps pill opens to list each step without sideways scroll
-- [ ] AC14: scrolling up while streaming keeps the view and shows Jump to latest; clicking it scrolls down and hides it; at the bottom the view follows
-- [ ] AC15: `.ask-body` has a thin scrollbar and overscroll-behavior contain
-- [ ] AC16: every select has appearance none, the custom chevron and 28px right padding; `.search` unchanged
-- [ ] AC17: History groups Today / This week / Older, shows the 2-line title and project · time, outlines the open thread, and shows the empty state
-- [ ] AC18: reopening a thread from History shows its turns and steps, and a follow-up continues it
-- [ ] AC19: a gone thread opens to read with the can't-continue notice and asking off; New thread works
-- [ ] AC20: the History button is disabled while an answer is running
-- [ ] AC21: lint, typecheck, vitest and the e2e suite (scratch copy on port 4611) pass
-- [ ] Record Updates: (1) review the complete implementation; (2a) if it matches the planned Record Updates in plan.md, write those exact entries (the amended entry and the 4 new ones) into `.agents/RECORD.md`; (2b) if the implementation diverged, do not write a wrong entry: surface the divergence in the final summary
+- [x] AC1: the sideways-scroll fix is committed on its own and its tests pass
+- [x] AC2: the `ask_threads` migration applies on a fresh DB and on a previous-version DB
+- [x] AC3: a finished answer saves owner, project, title, masked answer, steps and session; a follow-up appends to the same thread
+- [x] AC4: a stopped answer saves `stopped: true`; a failure before any thread event saves nothing
+- [x] AC5: GET /api/ask/threads lists only the caller's threads, newest first, at most 50, none older than 30 days, without turns
+- [x] AC6: GET /api/ask/threads/:id returns the caller's thread; 404 for another user's, unknown or expired
+- [x] AC7: POST /api/ask with another user's or an unknown threadId gives 404 and saves nothing; a gone thread gives 410 thread_gone
+- [x] AC8: a resume that fails with "No conversation found" streams thread_gone and marks the thread gone without saving a turn
+- [x] AC9: saving prunes rows older than 30 days and the user's rows beyond the newest 50
+- [x] AC10: a viewer can list and open their own threads and still can't call non-ask write routes
+- [x] AC11: Ask keeps no in-memory thread map; resume uses the saved session
+- [x] AC12: the thinking card shows the agent, dots and current step on one line; a long step never scrolls the chat sideways
+- [x] AC13: after the answer, a collapsed steps pill opens to list each step without sideways scroll
+- [x] AC14: scrolling up while streaming keeps the view and shows Jump to latest; clicking it scrolls down and hides it; at the bottom the view follows
+- [x] AC15: `.ask-body` has a thin scrollbar and overscroll-behavior contain
+- [x] AC16: every select has appearance none, the custom chevron and 28px right padding; `.search` unchanged
+- [x] AC17: History groups Today / This week / Older, shows the 2-line title and project · time, outlines the open thread, and shows the empty state
+- [x] AC18: reopening a thread from History shows its turns and steps, and a follow-up continues it
+- [x] AC19: a gone thread opens to read with the can't-continue notice and asking off; New thread works
+- [x] AC20: the History button is disabled while an answer is running
+- [x] AC21: lint, typecheck, vitest and the e2e suite (scratch copy on port 4611) pass
+- [x] Record Updates: (1) review the complete implementation; (2a) if it matches the planned Record Updates in plan.md, write those exact entries (the amended entry and the 4 new ones) into `.agents/RECORD.md`; (2b) if the implementation diverged, do not write a wrong entry: surface the divergence in the final summary
 
 ## Manual checks
 - [ ] manual: ask, restart Xenon, reopen the thread from History, ask a follow-up; it continues with context
