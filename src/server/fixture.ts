@@ -1,6 +1,7 @@
 // Fixture mode (XENON_FIXTURE=1): in-memory screen scenarios without Plane, Gitea or Claude.
 import type { Ticket, Note } from "../lib/store.tsx";
 import type { EventBus } from "./events.ts";
+import type { GCall, GEvent, GNode, Graph } from "../lib/graph-layout.ts";
 import type { Lane, WStatus, WStep, Workflow } from "../lib/workflow-layout.ts";
 export const SCENARIOS = ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10", "S11", "S12", "S13"] as const;
 export type Scenario = (typeof SCENARIOS)[number];
@@ -108,6 +109,23 @@ export class Fixture {
     for (const n of this.current.notifications) if (id == null || n.id === id) n.read = true;
     this.bus?.emit({ type: "notification.read", id });
   }
+  private replaying = false;
+  /** Scripted live graph for s-13: a reviewer spawns, one Bash call succeeds, one Read fails, then it stops. One replay at a time. */
+  replayGraph(sid: string) {
+    if (sid !== "s-13" || this.replaying || !this.bus) return;
+    this.replaying = true;
+    const bus = this.bus, at = () => new Date().toISOString();
+    const c = (id: string, tool: string, label: string): GCall => ({ id, from: "rev-tests", tool, label, at: at() });
+    const steps: (() => GEvent)[] = [
+      () => ({ k: "spawn", at: at(), node: { id: "rev-tests", kind: "agent", parent: "review", label: "Review · tests", agentType: "reviewer", model: "Sonnet", state: "working", calls: 0, failed: 0, first: at() } }),
+      () => ({ k: "call", call: c("rp1", "Bash", "Bash: npm test") }),
+      () => ({ k: "done", id: "rp1", ok: true, at: at() }),
+      () => ({ k: "call", call: c("rp2", "Read", "Read: missing.ts") }),
+      () => ({ k: "done", id: "rp2", ok: false, at: at() }),
+      () => ({ k: "stop", id: "rev-tests", at: at() }),
+    ];
+    steps.forEach((mk, i) => setTimeout(() => { bus.emit({ type: "session.graph", id: sid, e: mk() }); if (i === steps.length - 1) this.replaying = false; }, 300 * (i + 1)).unref?.());
+  }
   sync() {
     this.current.lastSync = new Date().toISOString();
     this.current.banner = null;
@@ -154,6 +172,22 @@ const FIXTURE_WORKFLOWS: Record<string, Workflow> = {
   ] },
 };
 
+const GN = (id: string, o: Partial<GNode> & Pick<GNode, "kind" | "label">): GNode => ({ state: "idle", calls: 0, failed: 0, ...o, id });
+const GT = (id: string, calls: number, caller: string): GNode => GN(id, { kind: "tool", label: id, calls, caller, last: NOW });
+const gc = (i: number, from: string, tool: string, label: string): GCall => ({ id: `c${i}`, from, tool, label, at: NOW, endAt: NOW, ok: true });
+const FIXTURE_GRAPHS: Record<string, Graph> = {
+  "s-13": { live: true, nodes: [
+    GN("lead", { kind: "lead", label: "lead", state: "working", calls: 3 }), GN("you", { kind: "you", label: "You" }),
+    GN("runner", { kind: "agent", label: "Ship plan", parent: "lead", agentType: "general-purpose", model: "Sonnet", skill: "ship-plan", state: "working", calls: 2, first: NOW }),
+    GN("build", { kind: "agent", label: "Build", parent: "runner", model: "Sonnet", state: "done", calls: 4, first: NOW, stoppedAt: NOW }),
+    GN("review", { kind: "agent", label: "Review", parent: "runner", model: "Opus", state: "working", calls: 1, first: NOW }),
+    GN("rev-a", { kind: "agent", label: "Review · types", parent: "review", model: "Sonnet", state: "working", calls: 2, first: NOW }),
+    GN("rev-b", { kind: "agent", label: "Review · security", parent: "review", model: "Sonnet", state: "working", calls: 1, first: NOW }),
+    GT("Bash", 12, "build"), GT("Read", 5, "rev-a"), GT("Edit", 2, "build"), GT("Grep", 3, "runner"),
+  ], calls: [gc(1, "lead", "Read", "Read: plan.md"), gc(2, "runner", "Grep", "Grep: toolKey"), gc(3, "build", "Edit", "Edit: page.tsx"), gc(4, "build", "Bash", "Bash: npm test"),
+    gc(5, "build", "Bash", "Bash: npm run lint"), gc(6, "rev-a", "Read", "Read: graph.ts"), gc(7, "rev-a", "Read", "Read: api.ts"), gc(8, "rev-b", "Grep", "Grep: token"), gc(9, "build", "Edit", "Edit: globals.css"), gc(10, "runner", "Bash", "Bash: git status")] },
+};
+
 /** GET detail and POST action stubs for the Ticket, Session and Settings screens. Returns null for other paths. */
 export function fixtureApi(f: Fixture, method: string, path: string): Res | null {
   const st = f.state();
@@ -191,6 +225,7 @@ export function fixtureApi(f: Fixture, method: string, path: string): Res | null
   if (s) {
     const sess = (st.sessions as any[]).find((x) => x.id === s[1]);
     if (!sess) return { status: 404, body: { error: "not_found" } };
+    if (s[2] === "graph" && method === "GET") { f.replayGraph(sess.id); return ok(FIXTURE_GRAPHS[sess.id] ?? { gone: true, live: false, nodes: [], calls: [] }); }
     if (s[2] === "workflow" && method === "GET") return ok(FIXTURE_WORKFLOWS[sess.id] ?? { gone: true, live: false, steps: [], handoffs: [] });
     if (s[2]) return ["resume", "restart"].includes(s[2]) ? ok({ sessionId: sess.id }) : null;
     const tk = st.tickets.find((x) => x.ref === sess.ticketRef) as Record<string, any>;

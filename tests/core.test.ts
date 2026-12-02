@@ -9,6 +9,7 @@ import { EventBus } from "../src/server/events.ts";
 import { Api } from "../src/server/api.ts";
 import { Notifications } from "../src/server/notifications.ts";
 import { Fixture, fixtureApi, SCENARIOS } from "../src/server/fixture.ts";
+import type { GEvent } from "../src/lib/graph-layout.ts";
 
 const raw = () => JSON.parse(readFileSync("xenon.config.example.json", "utf8"));
 
@@ -235,5 +236,15 @@ describe("events + fixture", () => {
     const f = new Fixture(); f.set("S10");
     expect((fixtureApi(f, "GET", "/api/sessions/s-13/workflow")?.body as any).steps.length).toBeGreaterThan(3);
     expect((fixtureApi(f, "GET", "/api/sessions/s-16/workflow")?.body as any).gone).toBe(true);
+  });
+  it("fixture serves a canned graph for s-13, gone for others, and replays once", async () => {
+    const bus = new EventBus(), got: any[] = [];
+    bus.on((e) => e.type === "session.graph" && got.push((e.e as GEvent).k));
+    const f = new Fixture(bus); f.set("S10");
+    expect((fixtureApi(f, "GET", "/api/sessions/s-13/graph")?.body as any).nodes.some((n: any) => n.id === "review")).toBe(true);
+    expect((fixtureApi(f, "GET", "/api/sessions/s-16/graph")?.body as any).gone).toBe(true);
+    fixtureApi(f, "GET", "/api/sessions/s-13/graph"); // overlapping replay is ignored
+    await new Promise((r) => setTimeout(r, 2200));
+    expect(got).toEqual(["spawn", "call", "done", "call", "done", "stop"]);
   });
 });
