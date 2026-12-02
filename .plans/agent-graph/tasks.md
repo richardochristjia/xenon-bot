@@ -3,11 +3,11 @@
 - [x] Rewrite `readWorkflow` on top of them with no behaviour change, and confirm `tests/workflow.test.ts` passes untouched
 
 ## Snapshot endpoint
-- [ ] Add the shared graph types and `toolKey` to `src/lib/graph-layout.ts`
-- [ ] Add `readGraph` to the new `src/server/graph.ts` (nodes, parents from `toolUseId`, counts, failures, handback skipped, masked labels, newest 200 calls, gone or null)
-- [ ] Add the `GET /api/sessions/:id/graph` route beside `/workflow` in `src/server/api.ts`
-- [ ] Add snapshot tests (cases 1 to 4 and the snapshot half of 9) to `tests/graph.test.ts`
-- [ ] Add the graph endpoint auth case to `tests/core.test.ts`
+- [x] Add the shared graph types and `toolKey` to `src/lib/graph-layout.ts`
+- [x] Add `readGraph` to the new `src/server/graph.ts` (nodes, parents from `toolUseId`, counts, failures, handback skipped, masked labels, newest 200 calls, gone or null)
+- [x] Add the `GET /api/sessions/:id/graph` route beside `/workflow` in `src/server/api.ts`
+- [x] Add snapshot tests (cases 1 to 4 and the snapshot half of 9) to `tests/graph.test.ts`
+- [x] Add the graph endpoint auth case to `tests/core.test.ts`
 
 ## Live hook events
 - [ ] Add `PostToolUseFailure`, `SubagentStart` and `SubagentStop` to `EVENTS` in `src/server/hooks.ts`

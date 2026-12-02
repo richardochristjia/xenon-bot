@@ -119,6 +119,23 @@ describe("auth", () => {
     expect(gateStatus(auth, { headers: {} } as any, path).status).toBe(401);
     expect((await api.handle("GET", "/api/sessions/nope/workflow", null))?.status).toBe(404);
   });
+  it("graph endpoint: owner and viewer 200, signed out 401, unknown 404", async () => {
+    const { db, auth } = make();
+    const bus = new EventBus();
+    const api = new Api(db, validateConfig(raw()), bus, {} as never, {} as never, new Notifications(db, bus), { giteaToken: false, claudeToken: false });
+    const sid = "11111111-1111-4111-8111-111111111111", path = `/api/sessions/${sid}/graph`;
+    db.prepare("INSERT INTO tickets (ref,title,labels,first_seen_at) VALUES ('T-1','t','[]','t')").run();
+    db.prepare("INSERT INTO sessions (id,ref,slot,status,hook_token,worktree,started_at) VALUES (?,'T-1',1,'working','tok','/nope','t')").run(sid);
+    members = ["m1"];
+    for (const [ip, key] of [["8.8.8.3", "owner"], ["8.8.8.4", "member"]]) {
+      const req = cookieOf(await auth.login(ip, key));
+      expect(gateStatus(auth, req, path).status).toBe(0);
+      expect(viewerBlock("GET", path)).toBeNull();
+      expect((await api.handle("GET", path, null))?.status).toBe(200);
+    }
+    expect(gateStatus(auth, { headers: {} } as any, path).status).toBe(401);
+    expect((await api.handle("GET", "/api/sessions/nope/graph", null))?.status).toBe(404);
+  });
   it("a member removed by a later Sync is signed out: row deleted, page 302 removed, api 401", async () => {
     const { db, auth } = make();
     members = ["m1"];
