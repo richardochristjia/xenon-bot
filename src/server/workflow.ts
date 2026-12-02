@@ -72,6 +72,7 @@ export function readWorkflow(
   const dir = dirs.map((d) => join(projectsDir, d)).find((d) => existsSync(join(d, `${sid}.jsonl`)));
   if (!dir) return { gone: true, live, steps: [], handoffs: [] };
 
+  // shortcut: re-parses every transcript on each 5 s poll; cache by path+mtime if a session grows past ~50 MB (real 90 MB+ files cost 0.4-0.6 s).
   const calls = new Map<string, Call>();
   const main = scan(parse(join(dir, `${sid}.jsonl`)), "main", calls);
   const sub = join(dir, sid, "subagents");
