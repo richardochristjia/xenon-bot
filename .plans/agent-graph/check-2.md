@@ -1,0 +1,3 @@
+- Plan holds for Phase 2: read workflow.ts (shared helpers, ids keep `agent-`), hooks.ts and api.ts. `toolLabel` has no Read/Grep/Glob yet (Phase 3), so snapshot labels for those are the bare name until then.
+- Plan says graph.ts imports `toolLabel` from hooks.ts, and hooks.ts will import `LiveGraph` from graph.ts (src/server/hooks.ts). That is an ESM cycle but only functions/classes used at call time, so it is safe; kept as planned.
+- Plan's `readGraph` step 4 scans each file once; tool_results are matched within the same file as their call (src/server/workflow.ts transcripts keep both in one file), so no cross-file pass.

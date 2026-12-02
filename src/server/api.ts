@@ -11,6 +11,7 @@ import { listAudit } from "./audit.ts";
 import { expandHome } from "./config.ts";
 import { plain } from "../lib/plane-text.ts";
 import { readWorkflow } from "./workflow.ts";
+import { readGraph } from "./graph.ts";
 import { sortQueue, waitingOnYou, type QueueItem } from "../lib/domain.ts";
 
 type Res = { status: number; body: unknown };
@@ -100,6 +101,8 @@ export class Api {
     if (s && method === "GET") { const r = this.session(s[1]); return r ? ok(r) : { status: 404, body: { error: "not_found" } }; }
     const wf = path.match(/^\/api\/sessions\/([^/]+)\/workflow$/);
     if (wf && method === "GET") { const r = readWorkflow(this.db, wf[1]); return r ? ok(r) : { status: 404, body: { error: "not_found" } }; }
+    const gr = path.match(/^\/api\/sessions\/([^/]+)\/graph$/);
+    if (gr && method === "GET") { const r = readGraph(this.db, gr[1]); return r ? ok(r) : { status: 404, body: { error: "not_found" } }; }
     const rt = path.match(/^\/api\/tickets\/([^/]+)\/retarget$/);
     if (rt && method === "POST") return this.gitea.retarget(rt[1]);
     if (path === "/api/projects" && method === "GET") return ok({ projects: this.projects() });
