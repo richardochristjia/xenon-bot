@@ -93,5 +93,9 @@ Entries are added or amended **only with human approval**.
 - (chat) The codebase chat explains how credentials are handled but refuses to reveal credential values.
 - (chat) Chat answers stream only on the asking request, never over the shared event bus.
 - (chat) Chat transcripts persist to Claude's session store on the server, including file contents the agent read.
-- (chat) The server resumes a chat thread only for the user who started it, and only until the server restarts.
+- (chat) The server resumes a chat thread only for the user who started it.
+- (chat) Chat threads persist to the `ask_threads` table with their questions, masked answers and the steps the agent took.
+- (chat) Each user can list and reopen only their own chat threads.
+- (chat) Chat threads are bounded by 30 days and 50 per user, and no one can delete them.
+- (chat) A chat thread whose Claude conversation is gone stays readable but can't be continued.
 - (chat) The codebase chat is bounded by one running answer per user and two across all users.
