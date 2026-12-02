@@ -155,6 +155,16 @@ describe("notifications", () => {
   });
 });
 
+describe("subagent hooks", () => {
+  it("SubagentStart and SubagentStop leave status alone, Stop still waits", () => {
+    const s = setup(), hooks = new Hooks(s.db, s.bus), st = () => (s.db.prepare("SELECT status FROM sessions").get() as any).status;
+    for (const ev of ["SubagentStart", "SubagentStop", "PostToolUseFailure"]) hooks.handle("s1", "tok", { hook_event_name: ev, agent_id: "a1" });
+    expect(st()).toBe("working");
+    hooks.handle("s1", "tok", { hook_event_name: "Stop" });
+    expect(st()).toBe("waiting_on_you");
+  });
+});
+
 describe("api state", () => {
   it("returns queue, sessions, notifications and capacity", () => {
     const s = setup(), n = new Notifications(s.db, s.bus);

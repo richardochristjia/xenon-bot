@@ -1,11 +1,13 @@
+import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { DB } from "./db.ts";
+import type { EventBus } from "./events.ts";
 import { maskSecrets } from "./ask.ts";
 import { toolLabel } from "./hooks.ts";
 import { blocks, findTranscriptDir, loadSubagents, parse, stamp } from "./workflow.ts";
 import { toolKey } from "../lib/graph-layout.ts";
-import type { GCall, GNode, Graph } from "../lib/graph-layout.ts";
+import type { GCall, GEvent, GNode, Graph } from "../lib/graph-layout.ts";
 
 const LIVE = ["working", "waiting_on_you", "idle"];
 
@@ -69,4 +71,58 @@ export function readGraph(
   const sorted = [...calls.values()].sort((x, y) => x.at.localeCompare(y.at));
   for (const t of tools.values()) t.state = sorted.findLast((c) => c.tool === t.id)?.ok === false ? "failed" : "idle";
   return { live, nodes: [lead, mk({ id: "you", kind: "you", label: "you" }), ...agents, ...tools.values()], calls: sorted.slice(-200) };
+}
+
+interface Pending { toolUseId: string; owner: string; desc?: string; type?: string; model?: string }
+interface SidState { pending: Pending[]; owners: Map<string, string>; agents: Map<string, { parent: string; confirmed: boolean; tries: number }>; dir?: string | null }
+
+/** Turns hook payloads into `session.graph` bus events. State is in memory only. */
+export class LiveGraph {
+  private sids = new Map<string, SidState>();
+  private projectsDir: string;
+  constructor(private bus: EventBus, opts: { projectsDir?: string } = {}) { this.projectsDir = opts.projectsDir ?? join(homedir(), ".claude/projects"); }
+
+  hook(sid: string, p: any): void {
+    const ev = String(p?.hook_event_name ?? "");
+    if (ev === "SessionEnd") { this.sids.delete(sid); return; }
+    const st = this.sids.get(sid) ?? this.sids.set(sid, { pending: [], owners: new Map(), agents: new Map() }).get(sid)!;
+    const emit = (e: GEvent) => this.bus.emit({ type: "session.graph", id: sid, e });
+    const at = new Date().toISOString(), name = p.tool_name, from = typeof p.agent_id === "string" ? p.agent_id : "lead";
+    const agentTool = name === "Agent" || name === "Task", skip = agentTool || name === "SubagentHandback";
+    const id = typeof p.tool_use_id === "string" ? p.tool_use_id : undefined;
+    if (ev === "PreToolUse") {
+      if (agentTool && id) {
+        const i = p.tool_input ?? {};
+        st.pending.push({ toolUseId: id, owner: from, desc: i.description, type: i.subagent_type, model: i.model });
+        st.owners.set(id, from);
+        if (st.owners.size > 500) st.owners.delete(st.owners.keys().next().value!);
+      } else if (!skip && name) {
+        emit({ k: "call", call: { id: id ?? `${at}-${name}`, from, tool: toolKey(name).key, label: toolLabel(p) ?? name, at } });
+      }
+    } else if ((ev === "PostToolUse" || ev === "PostToolUseFailure") && id && !skip) {
+      emit({ k: "done", id, ok: ev === "PostToolUse", at });
+    } else if (ev === "SubagentStart" && typeof p.agent_id === "string") {
+      const i = st.pending.findIndex((x) => x.type === p.agent_type), e = st.pending.splice(i < 0 ? 0 : i, 1)[0];
+      const parent = e?.owner ?? "lead";
+      st.agents.set(p.agent_id, { parent, confirmed: false, tries: 0 });
+      emit({ k: "spawn", at, node: { id: p.agent_id, kind: "agent", parent, label: String(e?.desc || p.agent_type || "Helper").slice(0, 60), agentType: p.agent_type, model: shortModel(e?.model), state: "working", calls: 0, failed: 0, first: at } });
+    } else if (ev === "SubagentStop" && typeof p.agent_id === "string") {
+      emit({ k: "stop", id: p.agent_id, at });
+    }
+    if (typeof p.agent_id === "string") this.confirm(sid, st, p.agent_id, emit);
+  }
+
+  /** Reads the subagent's meta file (never a payload path) and corrects a wrong guessed parent once. */
+  private confirm(sid: string, st: SidState, hex: string, emit: (e: GEvent) => void) {
+    const a = st.agents.get(hex);
+    if (!a || a.confirmed || a.tries >= 5 || !/^[a-z0-9]+$/i.test(hex)) return;
+    if (st.dir === undefined) st.dir = findTranscriptDir(this.projectsDir, sid) ?? null;
+    const f = st.dir ? join(st.dir, sid, "subagents", `agent-${hex}.meta.json`) : "";
+    if (!f || !existsSync(f)) { a.tries++; return; }
+    a.confirmed = true;
+    let meta: any = {};
+    try { meta = JSON.parse(readFileSync(f, "utf8")) ?? {}; } catch {}
+    const owner = st.owners.get(meta.toolUseId);
+    if (owner && owner !== a.parent) { a.parent = owner; emit({ k: "parent", id: hex, parent: owner }); }
+  }
 }

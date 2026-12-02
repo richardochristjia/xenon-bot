@@ -1,0 +1,1 @@
+- Live spawn parent relies on PreToolUse(Agent) carrying tool_use_id and firing before SubagentStart (src/server/graph.ts LiveGraph.hook); unverified on Claude Code builds other than 2.1.325. Check: run a forge session and compare Graph parents with the snapshot after reopening.
