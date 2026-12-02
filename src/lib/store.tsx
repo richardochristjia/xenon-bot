@@ -140,6 +140,7 @@ export function XenonProvider({ children }: { children: ReactNode }) {
           setState((s) => ({ ...s, sessions: s.sessions.map((x) => (x.id === String(e.id) ? { ...x, lastOutputLine: String(e.line) } : x)) }));
           return;
         }
+        if (e.type === "session.graph") { window.dispatchEvent(new CustomEvent("xenon:graph", { detail: e })); return; } // AgentGraph folds it itself
         if (e.type === "notification.created") {
           const note: Note | undefined = e.notification;
           const text = note?.message ?? note?.title;

@@ -18,12 +18,12 @@
 - [x] Fix any existing test that asserts a raw `current_tool` label
 
 ## Graph layout and component
-- [ ] Add `applyEvent`, `visible` (idle, re-homing and ended folding), `layout` and `route` to `src/lib/graph-layout.ts`, ported from `design/Agent-Graph.dc.html`
-- [ ] Add layout tests (cases 12 to 14) to `tests/graph-layout.test.ts`
-- [ ] Make `session.graph` socket messages dispatch a `xenon:graph` window event and skip `refresh()` in `src/lib/store.tsx`
-- [ ] Build `src/components/AgentGraph.tsx` (subscribe, then fetch, then fold the buffer, plus the ticker, SVG links, HTML node buttons, card, hidden list and the gone, error and empty states)
-- [ ] Add all motion from `design/graphspec.md` (pop, shrink, draw, streaks, ripple, badge spring, link weight, breathing, arc, shimmer, failure flash)
-- [ ] Add `.ag` styles to `src/app/globals.css` with tokens, light theme overrides, the narrow pane (under 640 px) and reduced motion
+- [x] Add `applyEvent`, `visible` (idle, re-homing and ended folding), `layout` and `route` to `src/lib/graph-layout.ts`, ported from `design/Agent-Graph.dc.html`
+- [x] Add layout tests (cases 12 to 14) to `tests/graph-layout.test.ts`
+- [x] Make `session.graph` socket messages dispatch a `xenon:graph` window event and skip `refresh()` in `src/lib/store.tsx`
+- [x] Build `src/components/AgentGraph.tsx` (subscribe, then fetch, then fold the buffer, plus the ticker, SVG links, HTML node buttons, card, hidden list and the gone, error and empty states)
+- [x] Add all motion from `design/graphspec.md` (pop, shrink, draw, streaks, ripple, badge spring, link weight, breathing, arc, shimmer, failure flash)
+- [x] Add `.ag` styles to `src/app/globals.css` with tokens, light theme overrides, the narrow pane (under 640 px) and reduced motion
 
 ## Session page
 - [ ] Extend `view` to terminal, workflow or graph under `xenon:session:view`, and add the Graph button to the `.seg`
