@@ -101,6 +101,11 @@ describe("maskSecrets / LineMasker", () => {
     expect(maskSecrets("t eyJhbGciOi.eyJzdWIiOi.abc_def")).toBe("t [hidden]");
     expect(maskSecrets(`password = "hunter2hunter2"`)).toBe(`password = "[hidden]"`);
     expect(maskSecrets("token: short")).toBe("token: short");
+    expect(maskSecrets("Authorization: Bearer Zm9vYmFyYmF6cXV4MTIz")).toBe("Authorization: Bearer [hidden]");
+    expect(maskSecrets(`a ghp_${"a1".repeat(18)} b gho_${"B".repeat(36)}`)).toBe("a [hidden] b [hidden]");
+    expect(maskSecrets("glpat-abcdefghij0123456789 x")).toBe("[hidden] x");
+    expect(maskSecrets("xoxb-1234567890-abcdefghij")).toBe("[hidden]");
+    expect(maskSecrets("git clone https://bob:hunter2pass@example.com/r.git")).toBe("git clone https://bob:[hidden]@example.com/r.git");
   });
   it("hides a PEM block split across chunks", () => {
     const m = new LineMasker();
