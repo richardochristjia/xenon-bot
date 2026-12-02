@@ -256,6 +256,14 @@ describe("thread store", () => {
     markGone(db, "a");
     expect(getThread(db, "u1", "a", now)!.gone).toBe(true);
   });
+  it("reads a row with corrupt turns as empty and still appends", () => {
+    const db = openDb(":memory:");
+    saveTurn(db, { id: "a", owner: "u1", project: "P", session: "s1", turn: turn("q"), now });
+    db.prepare("UPDATE ask_threads SET turns = 'not json'").run();
+    expect(getThread(db, "u1", "a", now)!.turns).toEqual([]);
+    saveTurn(db, { id: "a", owner: "u1", project: "P", session: "s2", turn: turn("next"), now });
+    expect(getThread(db, "u1", "a", now)!.turns.map((t) => t.q)).toEqual(["next"]);
+  });
   it("prunes rows older than 30 days and beyond 50 per user", () => {
     const db = openDb(":memory:");
     saveTurn(db, { id: "old", owner: "u1", project: "P", session: "s", turn: turn("o"), now: now - 40 * DAY });

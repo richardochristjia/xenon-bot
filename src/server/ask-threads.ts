@@ -6,6 +6,7 @@ export interface SavedTurn { q: string; a: string; blocked: number; steps: Step[
 export const KEEP_DAYS = 30, KEEP_PER_USER = 50;
 
 const cutoff = (now: number) => new Date(now - KEEP_DAYS * 864e5).toISOString();
+const turnsOf = (json: string): SavedTurn[] => { try { const t = JSON.parse(json); return Array.isArray(t) ? t : []; } catch { return []; } };
 const GONE_TEXT = "This conversation can't be continued. Start a new thread to keep asking.";
 
 export function listThreads(db: DB, owner: string, now = Date.now()) {
@@ -15,7 +16,7 @@ export function listThreads(db: DB, owner: string, now = Date.now()) {
 
 export function getThread(db: DB, owner: string, id: string, now = Date.now()) {
   const r = db.prepare("SELECT * FROM ask_threads WHERE id = ? AND owner = ? AND updated_at >= ?").get(id, owner, cutoff(now)) as any;
-  return r ? { id: r.id as string, project: r.project as string, title: r.title as string, turns: JSON.parse(r.turns) as SavedTurn[], gone: !!r.gone, updatedAt: r.updated_at as string, session: r.session as string } : null;
+  return r ? { id: r.id as string, project: r.project as string, title: r.title as string, turns: turnsOf(r.turns), gone: !!r.gone, updatedAt: r.updated_at as string, session: r.session as string } : null;
 }
 
 export function saveTurn(db: DB, a: { id: string; owner: string; project: string; session: string; turn: SavedTurn; now?: number }) {
@@ -23,7 +24,7 @@ export function saveTurn(db: DB, a: { id: string; owner: string; project: string
   db.exec("BEGIN");
   try {
     const row = db.prepare("SELECT turns FROM ask_threads WHERE id = ? AND owner = ?").get(a.id, a.owner) as any;
-    if (row) db.prepare("UPDATE ask_threads SET turns = ?, session = ?, updated_at = ? WHERE id = ?").run(JSON.stringify([...JSON.parse(row.turns), a.turn]), a.session, at, a.id);
+    if (row) db.prepare("UPDATE ask_threads SET turns = ?, session = ?, updated_at = ? WHERE id = ?").run(JSON.stringify([...turnsOf(row.turns), a.turn]), a.session, at, a.id);
     else db.prepare("INSERT INTO ask_threads (id, owner, project, title, session, turns, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)")
       .run(a.id, a.owner, a.project, a.turn.q.slice(0, 200), a.session, JSON.stringify([a.turn]), at, at);
     db.prepare("DELETE FROM ask_threads WHERE updated_at < ?").run(cutoff(now));
