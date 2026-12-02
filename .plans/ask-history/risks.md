@@ -15,3 +15,5 @@
 - Fix round: the blank turn after a failed run is fixed (746b09a). A partial answer followed by an error is still saved, as accepted. The server.ts wiring of `threadProject` into the audit row is checked only by tsc and the helper's unit test, since fixture mode serves a static /api/audit. Check: on the real server, switch the project select mid-thread and ask; the audit row names the thread's project.
 
 - Simplify round: CSS merge of .ask-body/.ask-hist and reopen() reusing reset() were not covered by a fresh e2e run; run e2e before merge.
+
+- Verify (end of run): e2e ran in a scratch copy on port 4611 in production mode, 40 passed, 1 skipped (the dev-only hydration test). Turbopack rejects a symlinked node_modules, so the copy used `cp -cR` (APFS clone) for it. No formatter is configured, so none was run.
