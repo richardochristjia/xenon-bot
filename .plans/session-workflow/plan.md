@@ -332,3 +332,7 @@ To write into `.agents/RECORD.md` at the end, only if the implementation matches
 - (workflow) The session workflow sends the browser step names, models, times, states and at most 200 masked characters of each handoff, never full prompts or tool output.
 - (workflow) The session workflow is read-only and offers no approve, reject or stop actions.
 - (workflow) A session whose transcript Claude has deleted shows its workflow as gone.
+
+## Divergence note (AC6)
+
+AC6 says `npm run e2e` passes. It does not on a plain run: five existing cases (Queue screen, Home phone roster, Floating chat launcher, history reopens, history empty) fail on the base commit 79e082d too, and serial mode skips the cases after them. Done instead: only those pre-existing failures remain; all other cases, including the new Session workflow cases, pass when the five are excluded with `--grep-invert` (38 passed). `npm run lint` and `npm test` pass.
