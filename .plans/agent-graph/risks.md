@@ -1,3 +1,10 @@
 - Live spawn parent relies on PreToolUse(Agent) carrying tool_use_id and firing before SubagentStart (src/server/graph.ts LiveGraph.hook); unverified on Claude Code builds other than 2.1.325. Check: run a forge session and compare Graph parents with the snapshot after reopening.
 - Full `npm run e2e` is serial and stops at pre-existing failures outside the graph (Queue axe color-contrast on .dim rows, Shortcuts Control+1, Home phone roster, Floating chat axe); the graph and workflow specs pass alone (`-g "Session graph|Session workflow"`). Check: run those four on a commit before agent-graph.
 - Fixture replay restarts on each graph fetch once the previous replay ends; a reload re-adds "Review · tests" (fixture only).
+- e2e: 5 pre-existing failures, identical at 8ae9d2b and on this branch (Queue screen j/k selection and search; Home phone roster; 3 Floating chat specs), so AC10 stays unticked. Under the serial file the Shortcuts Control+1 spec also failed earlier but passed when all specs ran independently. Check: fix them in their own task.
+- Pill look and node sizes vs design are not compared with the design. Check: open Graph next to design/Agent-Graph.dc.html.
+- Link `d` transition (path morph) animates only in Chrome-family browsers. Check: open Graph in Safari and Firefox.
+- Card positions are not checked against design. Check: open cards at several nodes and both widths.
+- Light-theme colours (#E5622F lead, #6D3FD1 Opus) are not checked against design. Check: view Graph in light theme.
+- Motion is not checked by eye (pop, draw, streak, ripple, breathe). Check: watch the live replay on s-13 in a browser.
+- AC9 e2e proves no running animations under reduced motion and that nodes render; leaving nodes and links are covered only by layout unit tests, not in a browser.

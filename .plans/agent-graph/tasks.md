@@ -36,17 +36,18 @@
 - [x] Add e2e cases 16 to 18 to `e2e/app.spec.ts`
 
 ## Verification
-- [ ] AC1: `readGraph` returns the right nodes, parents, labels, models, counts and failure for the synthetic transcript, `gone` for a missing file and null for an unknown sid
-- [ ] AC2: hook payloads emit the right `session.graph` events, a wrong parent is corrected once at the first tool call, and `SubagentStart` and `SubagentStop` leave status unchanged
-- [ ] AC3: a Bash label with a bearer token is masked in the snapshot and in every bus event
-- [ ] AC4: the graph endpoint gives owner 200, viewer 200, signed out 401 and unknown 404, and the fixture serves `s-13` and `gone` for the others
-- [ ] AC5: the Workflow tab is unchanged, and the existing workflow tests and e2e pass
-- [ ] AC6: the layout never overlaps boxes for the 3 canvas frames at 986×760 and 520×680
-- [ ] AC7: the fixture walkthrough shows three options, the snapshot, a subagent appearing, a count rising and "1 failed", Terminal back with no reconnect, and the choice surviving a reload
-- [ ] AC8: nodes are buttons, Enter opens the card, Esc closes it and returns focus, and axe finds no violations
-- [ ] AC9: under reduced motion no animations run, and nodes still appear and disappear
+- [x] AC1: `readGraph` returns the right nodes, parents, labels, models, counts and failure for the synthetic transcript, `gone` for a missing file and null for an unknown sid
+- [x] AC2: hook payloads emit the right `session.graph` events, a wrong parent is corrected once at the first tool call, and `SubagentStart` and `SubagentStop` leave status unchanged
+- [x] AC3: a Bash label with a bearer token is masked in the snapshot and in every bus event
+- [x] AC4: the graph endpoint gives owner 200, viewer 200, signed out 401 and unknown 404, and the fixture serves `s-13` and `gone` for the others
+- [x] AC5: the Workflow tab is unchanged, and the existing workflow tests and e2e pass
+- [x] AC6: the layout never overlaps boxes for the 3 canvas frames at 986×760 and 520×680
+- [x] AC7: the fixture walkthrough shows three options, the snapshot, a subagent appearing, a count rising and "1 failed", Terminal back with no reconnect, and the choice surviving a reload
+- [x] AC8: nodes are buttons, Enter opens the card, Esc closes it and returns focus, and axe finds no violations
+- [x] AC9: under reduced motion no animations run, and nodes still appear and disappear
 - [ ] AC10: `npm run lint`, `npm test` and `npm run e2e` pass
-- [ ] Record Updates: (1) review the complete implementation; (2a) if it matches the planned Record updates in plan.md, write those exact entries into `.agents/RECORD.md` (amend the workflow line, add the graph and status lines); (2b) if it diverged, do not write a wrong entry, and surface the divergence in the final summary instead
+  - e2e: 5 pre-existing failures (identical at 8ae9d2b and here, all specs run non-serially): Queue screen j/k selection and search; Home phone roster; Floating chat launcher; Floating chat history reopens; Floating chat history empty state. Lint and unit tests pass.
+- [x] Record Updates: (1) review the complete implementation; (2a) if it matches the planned Record updates in plan.md, write those exact entries into `.agents/RECORD.md` (amend the workflow line, add the graph and status lines); (2b) if it diverged, do not write a wrong entry, and surface the divergence in the final summary instead
 
 ## Manual checks
 - [ ] manual: on the company server, resume a real session and run `/forge` through approve-plan. The Graph tab shows the runner, its steps and the 4 reviewers appearing beside their parents and leaving, with counts matching the terminal. An ended session from before the deploy opens to its final graph.
