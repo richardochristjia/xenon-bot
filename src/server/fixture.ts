@@ -141,7 +141,7 @@ const S = (id: string, lane: Lane, label: string, status: WStatus, o: Partial<WS
 const FIXTURE_WORKFLOWS: Record<string, Workflow> = {
   "s-13": { live: true, tier: "L", loop: "phased-loop", planned: 5, finished: 2, handoffs: [
     { step: "h1", from: "runner", to: "helpers", toName: "build", what: "Build the fix", state: "handed", at: NOW, gave: "Fix the payslip PDF cut-off", took: "Patched the print layout" },
-    { step: "h2", from: "runner", to: "helpers", toName: "review", what: "Review the diff", state: "active", at: NOW }] ,
+    { step: "h2", from: "runner", to: "helpers", toName: "review", what: "Review the diff", state: "active", at: NOW }],
     steps: [
     { id: "start", lane: "you", kind: "start", label: "Start", status: "done", at: NOW },
     S("c1", "session", "/forge", "done", { at: NOW }), S("a1", "you", "Approve plan", "done", { kind: "gate", at: NOW }), S("c2", "session", "/approve-plan", "done", { at: NOW }),
