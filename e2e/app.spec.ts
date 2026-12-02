@@ -1071,3 +1071,16 @@ test("Session graph tab: three-way switch, live replay, keyboard card, axe", asy
   await page.getByRole("button", { name: "Terminal", exact: true }).click();
   expect(sockets).toBe(1);
 });
+
+test("Session graph tab: reduced motion runs no animations and nodes still appear", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL });
+  const page = await context.newPage();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await login(page);
+  await page.goto("/sessions/FRONTENDWO-13");
+  await page.getByRole("button", { name: "Graph", exact: true }).click();
+  await expect(page.locator(".ag-node", { hasText: "Ship plan" })).toBeVisible();
+  const running = await page.evaluate(() => document.querySelector(".ag")!.getAnimations({ subtree: true }).filter((a) => a.playState === "running").length);
+  expect(running).toBe(0);
+  await context.close();
+});
