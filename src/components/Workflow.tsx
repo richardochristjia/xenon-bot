@@ -99,10 +99,9 @@ export function Workflow({ data, err, pr, live }: { data: WorkflowData | null; e
             {L.boxes.map((b, i) => {
               const s = b.step, open = sel === s.id, pos = { left: b.x, top: b.y + b.h / 2, ...col(s.lane), animationDelay: `${shown != null ? 0 : 80 + i * 70}ms` };
               const aria = `${laneOf(s.lane).name}: ${s.label}, ${STATE[s.status]}`;
-              const cls = `wf-node ${s.status}`;
-              const common = { type: "button" as const, "aria-label": aria, "aria-expanded": open, onClick: () => pick(s.id), style: pos };
+                            const common = { type: "button" as const, "aria-label": aria, "aria-expanded": open, onClick: () => pick(s.id), style: pos };
               if (s.kind === "task") return (
-                <button key={s.id} {...common} className={`${cls} wf-task ${s.status}${open ? " open" : ""}`}>
+                <button key={s.id} {...common} className={`wf-node wf-task ${s.status}${open ? " open" : ""}`}>
                   <span>
                     {s.status === "done" && <Check />}{s.status === "failed" && <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>}
                     {s.status === "active" && <span aria-hidden="true" className="wf-busy">{Array.from({ length: 9 }, (_, k) => <i key={k} />)}</span>}
@@ -111,11 +110,11 @@ export function Workflow({ data, err, pr, live }: { data: WorkflowData | null; e
                 </button>
               );
               if (s.kind === "gate") return (
-                <button key={s.id} {...common} className={`${cls} wf-gate ${s.status}${open ? " open" : ""}`}>
+                <button key={s.id} {...common} className={`wf-node wf-gate ${s.status}${open ? " open" : ""}`}>
                   <span className="dia" /><Check size={10} w={3} /><span className="tag">{s.label}</span>
                 </button>
               );
-              return <button key={s.id} {...common} className={`${cls} wf-event ${s.kind} ${s.status}`}><i /></button>;
+              return <button key={s.id} {...common} className={`wf-node wf-event ${s.kind} ${s.status}`}><i /></button>;
             })}
             {sn && sb && (
               <div role="dialog" aria-label={sn.label} className="wf-card" style={{ left: cardLeft, ...(sn.lane === "you" || sn.lane === "session" ? { top: sb.y + sb.h + 8 } : { bottom: L.height - sb.y + 8 }) }}>
