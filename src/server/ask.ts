@@ -120,40 +120,34 @@ export type AskEvent =
   | { type: "thread"; id: string } | { type: "text"; text: string } | { type: "tool"; name: string; path: string }
   | { type: "blocked" } | { type: "done" } | { type: "error"; code: string; message: string };
 
+const GONE = /No conversation found/i;
 const MAX_USER = 1, MAX_TOTAL = 2, MAX_Q = 2000;
 
 export class Ask {
   private running = new Map<string, number>();
   private byProject = new Map<string, number>();
-  private threads = new Map<string, string>();
   constructor(private cfg: Config, private env: Env, private queryFn: QueryFn = sdkQuery as unknown as QueryFn,
     private ensure: (cfg: Config, p: Project, idle?: boolean) => Promise<string> = askWorktree) {}
 
-  /** Throws AskError (400/403/410/429) before the first yield; otherwise streams events. */
-  async *ask(a: { user: string; project: unknown; question: unknown; threadId?: unknown; signal?: AbortSignal }): AsyncGenerator<AskEvent> {
+  /** Throws AskError (400/429) before the first yield; otherwise streams events. */
+  async *ask(a: { user: string; project: unknown; question: unknown; resume?: string; signal?: AbortSignal }): AsyncGenerator<AskEvent> {
     const p = this.cfg.projects.find((x) => x.planeLabel === a.project);
     if (!p) throw new AskError(400, "bad_project", "Unknown project");
     const q = typeof a.question === "string" ? a.question.trim() : "";
     if (!q || q.length > MAX_Q) throw new AskError(400, "bad_question", `Question must be 1-${MAX_Q} characters`);
-    const tid = typeof a.threadId === "string" && a.threadId ? a.threadId : undefined;
-    if (tid) {
-      const owner = this.threads.get(tid);
-      if (!owner) throw new AskError(410, "thread_expired", "This thread ended when Xenon restarted.");
-      if (owner !== a.user) throw new AskError(403, "not_your_thread", "Not your thread");
-    }
     const total = [...this.running.values()].reduce((s, n) => s + n, 0);
     if ((this.running.get(a.user) ?? 0) >= MAX_USER || total >= MAX_TOTAL) throw new AskError(429, "busy", "Xenon is busy answering. Try again in a moment.");
     const idle = !(this.byProject.get(p.planeLabel) ?? 0);
     const bump = (m: Map<string, number>, k: string, d: number) => m.set(k, (m.get(k) ?? 0) + d);
     bump(this.running, a.user, 1); bump(this.byProject, p.planeLabel, 1);
     try {
-      yield* this.run(a.user, p, q, tid, idle, a.signal);
+      yield* this.run(p, q, a.resume, idle, a.signal);
     } finally {
       bump(this.running, a.user, -1); bump(this.byProject, p.planeLabel, -1);
     }
   }
 
-  private async *run(user: string, p: Project, q: string, tid: string | undefined, idle: boolean, signal?: AbortSignal): AsyncGenerator<AskEvent> {
+  private async *run(p: Project, q: string, resume: string | undefined, idle: boolean, signal?: AbortSignal): AsyncGenerator<AskEvent> {
     const wt = await this.ensure(this.cfg, p, idle);
     let denied = 0, sid: string | undefined;
     const ac = new AbortController();
@@ -161,16 +155,16 @@ export class Ask {
     signal?.addEventListener("abort", onAbort);
     if (signal?.aborted) ac.abort();
     const masker = new LineMasker();
-    let limited = false, eventReset: string | undefined, assistantReset: string | undefined;
+    let limited = false, failed: string | undefined, eventReset: string | undefined, assistantReset: string | undefined;
     const options: Record<string, unknown> = {
       cwd: wt, systemPrompt: SYSTEM, tools: DRAFT_TOOLS, allowedTools: DRAFT_TOOLS, permissionMode: "dontAsk",
       settingSources: [], maxTurns: 30, model: "sonnet", includePartialMessages: true, env: draftEnv(process.env, this.env),
       hooks: { PreToolUse: [{ hooks: [pathGuard(wt, () => { denied++; })] }] }, abortController: ac,
-      ...(tid ? { resume: tid } : {}),
+      ...(resume ? { resume } : {}),
     };
     try {
       for await (const m of this.queryFn({ prompt: q, options })) {
-        if (m.session_id && !sid) { sid = m.session_id as string; this.threads.set(sid, user); yield { type: "thread", id: sid }; }
+        if (m.session_id && !sid) { sid = m.session_id as string; yield { type: "thread", id: sid }; }
         if (m.type === "stream_event" && m.event?.type === "content_block_delta" && m.event.delta?.type === "text_delta") {
           const t = masker.push(String(m.event.delta.text));
           if (t) yield { type: "text", text: t };
@@ -186,17 +180,20 @@ export class Ask {
           limited = true;
           eventReset = rateLimitEventReset(m.rate_limit_info.resetsAt) ?? eventReset;
         } else if (m.type === "result" && m.subtype !== "success" && !limited) {
-          throw new Error(`ask agent failed: ${m.subtype}`);
+          failed = JSON.stringify(m); // thrown after the loop so a thrown "No conversation found" from the iterator is still seen
         }
         while (denied > 0) { denied--; yield { type: "blocked" }; }
       }
+      if (failed !== undefined) throw new Error(`ask agent failed: ${failed}`);
       if (limited) throw new DraftUsageLimitError(eventReset ?? assistantReset);
       const rest = masker.flush();
       if (rest) yield { type: "text", text: rest };
       yield { type: "done" };
     } catch (e) {
       if (ac.signal.aborted) return;
-      if (limited || e instanceof DraftUsageLimitError)
+      if (GONE.test(String((e as Error)?.message ?? e)))
+        yield { type: "error", code: "thread_gone", message: "This conversation can't be continued." };
+      else if (limited || e instanceof DraftUsageLimitError)
         yield { type: "error", code: "usage_limit", message: (e instanceof DraftUsageLimitError ? e : new DraftUsageLimitError(eventReset ?? assistantReset)).message };
       else yield { type: "error", code: "failed", message: "Couldn't answer this. Try again." };
     } finally {
@@ -207,9 +204,9 @@ export class Ask {
 
 /** POST /api/ask: validate by priming the generator, audit the actor and project (never the question), then stream NDJSON. */
 export async function askRoute(
-  gen: AsyncGenerator<AskEvent>, db: DB, actor: string, project: unknown, req: { on(e: "close", f: () => void): unknown }, res: ServerResponse, ac: AbortController,
+  gen: AsyncGenerator<AskEvent>, db: DB, actor: string, project: unknown, res: ServerResponse, ac: AbortController,
 ) {
-  req.on("close", () => ac.abort());
+  res.on("close", () => ac.abort()); // not req: its 'close' fires once the body is read
   let first: IteratorResult<AskEvent>;
   try { first = await gen.next(); } catch (e) {
     if (!(e instanceof AskError)) throw e;

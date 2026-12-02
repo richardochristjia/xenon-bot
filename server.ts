@@ -12,6 +12,7 @@ import { Fixture, fixtureApi, fixtureAsk, fixtureTerminal } from "./src/server/f
 import { Plane } from "./src/server/plane.ts";
 import { Sync } from "./src/server/sync.ts";
 import { Ask, askRoute } from "./src/server/ask.ts";
+import { askThread, getThread, listThreads } from "./src/server/ask-threads.ts";
 import { Draft } from "./src/server/draft.ts";
 import { Tickets } from "./src/server/tickets.ts";
 import { Writeback } from "./src/server/writeback.ts";
@@ -91,8 +92,17 @@ const server = createServer(async (req, res) => {
       return json(res, 403, { error: "bad_origin" });
     if (path === "/api/ask" && req.method === "POST" && me) {
       const b = await readJson(req), ac = new AbortController();
-      const gen = fixture ? fixtureAsk(b.threadId) : ask.ask({ user: me.userId, project: b.project, question: b.question, threadId: b.threadId, signal: ac.signal });
-      return await askRoute(gen, db, `${me.displayName} (${me.userId})`, b.project, req, res, ac);
+      const gen = askThread(db, me.userId, b.threadId, b.question,
+        (resume, project) => fixture ? fixtureAsk(resume) : ask.ask({ user: me.userId, project, question: b.question, resume, signal: ac.signal }), b.project);
+      return await askRoute(gen, db, `${me.displayName} (${me.userId})`, b.project, res, ac);
+    }
+    if (path === "/api/ask/threads" && req.method === "GET" && me) return json(res, 200, { threads: listThreads(db, me.userId) });
+    const th = path.match(/^\/api\/ask\/threads\/([\w-]{1,100})$/);
+    if (th && req.method === "GET" && me) {
+      const t = getThread(db, me.userId, th[1]);
+      if (!t) return json(res, 404, { error: "not_found" });
+      const { session: _s, ...pub } = t; // the agent session id stays server side
+      return json(res, 200, pub);
     }
     if (path === "/auth/login" && req.method === "POST") {
       const r = await auth.login(clientIp(req), (await readJson(req)).token);

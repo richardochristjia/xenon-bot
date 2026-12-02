@@ -198,10 +198,11 @@ export function fixtureTerminal(wss: import("ws").WebSocketServer, req: import("
   });
 }
 
-/** Canned /api/ask answer for fixture mode: a follow-up (threadId fx-1) gets one more line. */
-export async function* fixtureAsk(threadId: unknown): AsyncGenerator<import("./ask.ts").AskEvent> {
-  yield { type: "thread", id: "fx-1" };
-  if (threadId === "fx-1") yield { type: "text", text: "Following up: the form posts to /auth/login (src/pages/Login/LoginForm.tsx:72).\n" };
+let fxThreads = 0;
+/** Canned /api/ask answer for fixture mode: each new thread gets a unique id; a resumed one is echoed and gets one more line. */
+export async function* fixtureAsk(resume?: string): AsyncGenerator<import("./ask.ts").AskEvent> {
+  yield { type: "thread", id: resume ?? `fx-${++fxThreads}` };
+  if (resume) yield { type: "text", text: "Following up: the form posts to /auth/login (src/pages/Login/LoginForm.tsx:72).\n" };
   else {
     yield { type: "text", text: "Login is handled in src/pages/Login/LoginForm.tsx:58.\n" };
     yield { type: "tool", name: "Read", path: "src/pages/Login/LoginForm.tsx" };
