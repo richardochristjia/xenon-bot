@@ -11,7 +11,7 @@ import { Ask, AskError, askRoute, askWorktree, insideRoot, LineMasker, maskSecre
 import { ensureWorktree, withRepoLock } from "../src/server/worktree.ts";
 import { askThread, getThread, KEEP_PER_USER, listThreads, markGone, saveTurn } from "../src/server/ask-threads.ts";
 import { DatabaseSync } from "node:sqlite";
-import { isDrag, nearBottom, placeLauncher, stepLabel, stepLine, stepSummary } from "../src/lib/ask-place.ts";
+import { historyGroup, historyTime, isDrag, nearBottom, placeLauncher, stepLabel, stepLine, stepSummary } from "../src/lib/ask-place.ts";
 
 describe("pathGuard", () => {
   const base = mkdtempSync(join(tmpdir(), "ask-"));
@@ -384,5 +384,26 @@ describe("stepSummary, stepLine, nearBottom", () => {
     expect(nearBottom({ scrollHeight: 1000, scrollTop: 452, clientHeight: 500 })).toBe(true);
     expect(nearBottom({ scrollHeight: 1000, scrollTop: 451, clientHeight: 500 })).toBe(false);
     expect(nearBottom({ scrollHeight: 1000, scrollTop: 400, clientHeight: 500 }, 100)).toBe(true);
+  });
+});
+
+describe("historyGroup, historyTime", () => {
+  const now = new Date(2026, 10, 20, 15, 0); // local Fri 20 Nov, 15:00
+  const at = (d: number, h: number, m = 0) => new Date(2026, 10, d, h, m).toISOString();
+  it("groups by local day, then the last 7 days", () => {
+    expect(historyGroup(at(20, 0, 5), now)).toBe("Today");
+    expect(historyGroup(at(19, 23, 59), now)).toBe("This week");
+    expect(historyGroup(at(14, 16), now)).toBe("This week");
+    expect(historyGroup(at(13, 14), now)).toBe("Older");
+  });
+  it("formats today as minutes or hours", () => {
+    expect(historyTime(at(20, 14, 59), now)).toBe("1 min ago");
+    expect(historyTime(new Date(now.getTime() - 20e3).toISOString(), now)).toBe("just now");
+    expect(historyTime(at(20, 14, 1), now)).toBe("59 min ago");
+    expect(historyTime(at(20, 12), now)).toBe("3 h ago");
+  });
+  it("formats this week as a weekday and older as month and day", () => {
+    expect(historyTime(at(17, 9), now)).toBe("Tue");
+    expect(historyTime(at(3, 9), now)).toBe("Nov 3");
   });
 });
