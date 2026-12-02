@@ -1,0 +1,1 @@
+- Plan holds for Layout (read plan.md Layout section, src/lib/workflow-layout.ts types, tests/workflow.test.ts style); it leaves box height, edge fields and the head's lane open, so edges carry the target lane and source port.
