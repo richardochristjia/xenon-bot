@@ -7,6 +7,7 @@ import { Avatar, AGENTS } from "@/components/Avatar";
 import { PageHeader } from "@/components/Shell";
 import { Terminal } from "@/components/Terminal";
 import { Timeline } from "@/components/parts";
+import { AgentGraph } from "@/components/AgentGraph";
 import { Workflow } from "@/components/Workflow";
 import type { Workflow as WorkflowData } from "@/lib/workflow-layout";
 import { Kbd, MilestoneLabel, ProjectBadge, projectOf, StatusChip } from "@/components/ui";
@@ -25,10 +26,10 @@ export default function SessionPage() {
   const viewer = useViewer();
   const [d, setD] = useState<Detail | null>(null), [hist, setHist] = useState(false);
   useEffect(() => setActive(params.ref), [params.ref]);
-  const [view, setView] = useState<"terminal" | "workflow">("terminal");
-  useEffect(() => { try { if (sessionStorage.getItem("xenon:session:view") === "workflow") setView("workflow"); } catch {} }, []);
-  const pickView = (v: "terminal" | "workflow") => { setView(v); try { sessionStorage.setItem("xenon:session:view", v); } catch {} };
-  const wfOn = view === "workflow";
+  const [view, setView] = useState<"terminal" | "workflow" | "graph">("terminal");
+  useEffect(() => { try { const v = sessionStorage.getItem("xenon:session:view"); if (v === "workflow" || v === "graph") setView(v); } catch {} }, []);
+  const pickView = (v: "terminal" | "workflow" | "graph") => { setView(v); try { sessionStorage.setItem("xenon:session:view", v); } catch {} };
+  const wfOn = view === "workflow", gOn = view === "graph", off = view !== "terminal";
   const [wf, setWf] = useState<WorkflowData | null>(null), [wfErr, setWfErr] = useState(false);
 
   // one tab per live session, plus the session this URL names even when it has ended; newest row per ticket
@@ -79,8 +80,9 @@ export default function SessionPage() {
     <>
       <PageHeader title="Sessions" sub="Live terminals" actions={false}>
         <span className="seg" role="group" aria-label="Session view">
-          <button type="button" aria-pressed={!wfOn} onClick={() => pickView("terminal")}>Terminal</button>
+          <button type="button" aria-pressed={view === "terminal"} onClick={() => pickView("terminal")}>Terminal</button>
           <button type="button" aria-pressed={wfOn} onClick={() => pickView("workflow")}>Workflow</button>
+          <button type="button" aria-pressed={gOn} onClick={() => pickView("graph")}>Graph</button>
         </span>
         <button type="button" className="btn" disabled={tabs.length < 2} onClick={() => setSplit(split ? null : tabs.find((x) => x.ticketRef !== active)?.ticketRef ?? null)}>Split view <Kbd>⌘\</Kbd></button>
       </PageHeader>
@@ -132,10 +134,11 @@ export default function SessionPage() {
       )}
       <main className="sessgrid">
         {wfOn && <div className="wfpane">{cur ? <Workflow data={wf} err={wfErr && !wf} pr={pr} live={live} /> : <p className="muted pad">No session selected.</p>}</div>}
-        <div className={`panes${split ? " split" : ""}`} style={wfOn ? { display: "none" } : undefined}>
+        {gOn && <div className="wfpane">{cur ? <AgentGraph sid={cur.id} live={live} waiting={status === "waiting_on_you"} leadName={AGENTS[agentOf(cur)].name} /> : <p className="muted pad">No session selected.</p>}</div>}
+        <div className={`panes${split ? " split" : ""}`} style={off ? { display: "none" } : undefined}>
           {tabs.map((s) => <div key={s.id} className="pane" hidden={!shown.has(s.ticketRef)}>
             {split && <div className="panehead mono">{s.ticketRef} · {AGENTS[agentOf(s)].name}</div>}
-            <Terminal sid={s.id} live={LIVE.includes(s.status)} visible={!wfOn && shown.has(s.ticketRef)} focusKey={split} />
+            <Terminal sid={s.id} live={LIVE.includes(s.status)} visible={!off && shown.has(s.ticketRef)} focusKey={split} />
             {!LIVE.includes(s.status) && shown.has(s.ticketRef) && <div className="termend mono">{s.status === "failed" ? "Session failed." : s.status === "interrupted" ? "Session interrupted." : "Session ended."} {(hist || !RELAUNCHABLE.includes(s.status)) && s.lastOutputLine ? `Last output: ${s.lastOutputLine}` : ""}</div>}
           </div>)}
           {cur && reconnecting && <div className="termnote" role="status">Reconnecting… Restoring terminal history</div>}

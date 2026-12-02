@@ -26,8 +26,8 @@
 - [x] Add `.ag` styles to `src/app/globals.css` with tokens, light theme overrides, the narrow pane (under 640 px) and reduced motion
 
 ## Session page
-- [ ] Extend `view` to terminal, workflow or graph under `xenon:session:view`, and add the Graph button to the `.seg`
-- [ ] Render the graph pane in `.wfpane` for the active session, and keep the terminals mounted and hidden
+- [x] Extend `view` to terminal, workflow or graph under `xenon:session:view`, and add the Graph button to the `.seg`
+- [x] Render the graph pane in `.wfpane` for the active session, and keep the terminals mounted and hidden
 
 ## Fixture
 - [ ] Add the canned `FIXTURE_GRAPHS["s-13"]` and the `graph` route in `fixtureApi` (gone for the other sessions)

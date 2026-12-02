@@ -1,0 +1,1 @@
+- Plan holds: page.tsx has a two-way `view` (line 28) and `.wfpane` render at line 134; AgentGraph props match {sid, live, waiting, leadName} (src/components/AgentGraph.tsx). Panes hide via `style` and Terminal `visible`, both keyed on `wfOn` today, so they switch to `off`. No task change.
