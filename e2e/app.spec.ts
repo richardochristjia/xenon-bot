@@ -799,6 +799,9 @@ test("Floating chat: launcher everywhere, thread survives navigation, full scree
   await panel.getByRole("button", { name: "Send" }).click();
   await expect(panel).toContainText("src/pages/Login/LoginForm.tsx:58");
   await expect(panel.locator(".ask-cite").first()).toBeVisible();
+  // a long file:line chip must wrap, never make the thread scroll sideways
+  await expect(panel).toContainText("useAuthSessionRefreshWithRetryAndBackoff.ts:41");
+  expect(await panel.locator(".ask-body").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   await page.getByRole("link", { name: "Sessions" }).click();
   await expect(page).toHaveURL(/\/sessions/);
   await expect(panel).toContainText("src/pages/Login/LoginForm.tsx:58");

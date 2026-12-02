@@ -1,6 +1,6 @@
 "use client";
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { isDrag, placeLauncher, type Side } from "@/lib/ask-place";
+import { isDrag, placeLauncher, stepLabel, type Side } from "@/lib/ask-place";
 import { useXenon } from "@/lib/store";
 
 const SIZE = 76, MAX_Q = 2000, POS_KEY = "xenon.ask.pos", GREET_KEY = "xenon.ask.greeted";
@@ -126,10 +126,10 @@ export function AskWidget() {
       }
       const rd = res.body.getReader(), dec = new TextDecoder();
       let buf = "";
-      const handle = (ev: { type: string; id?: string; text?: string; path?: string; code?: string; message?: string }) => {
+      const handle = (ev: { type: string; id?: string; text?: string; name?: string; path?: string; code?: string; message?: string }) => {
         if (ev.type === "thread" && ev.id) setThreadId(ev.id);
         else if (ev.type === "text") { setStatus(""); upd((t) => ({ ...t, a: t.a + ev.text })); }
-        else if (ev.type === "tool") setStatus(`Reading ${ev.path}`);
+        else if (ev.type === "tool") setStatus(stepLabel(ev.name ?? "", ev.path ?? ""));
         else if (ev.type === "blocked") upd((t) => ({ ...t, blocked: t.blocked + 1 }));
         else if (ev.type === "done") { setStatus(""); setReady("Answer ready"); if (modeRef.current === "closed") setUnread(true); }
         else if (ev.type === "error") { setStatus(""); setNotice({ kind: ev.code === "usage_limit" ? "limit" : "fail", text: ev.message ?? "Xenon could not answer." }); }
