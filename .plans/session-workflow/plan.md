@@ -355,3 +355,5 @@ Simplify and deslop ran inline (no review agents) and kept behaviour: dropped th
 
 ## Divergence note (gap analysis)
 The fixture's `s-13` run is smaller than the plan prose: no "Your reply" gate, 3 helper steps (done, active, queued) instead of 9 done ones plus walkthrough and CI. It still shows the four lanes, a Tier L header, a runner with a live edge, a queued step and two handoff rows, which is all the e2e case and AC5 need. Left as built; richer canned data would only be decoration. The Record entries match what was built, and no existing entry went stale.
+
+Verify note: the repo has no formatter, so only `tsc` lint applies. `npm run e2e` stops at the first failure (serial); with the five known cases excluded 38 pass, and each of the five fails alone. Four fail on axe color-contrast; Home phone roster fails a title-link layout check.
