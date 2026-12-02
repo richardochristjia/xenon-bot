@@ -78,6 +78,11 @@ export function maskSecrets(line: string): string {
     .replace(/\beyJ[\w-]+\.[\w-]+\.[\w-]+/g, "[hidden]")
     .replace(/\bAKIA[0-9A-Z]{16}\b/g, "[hidden]")
     .replace(/\bsk-[A-Za-z0-9_-]{16,}/g, "[hidden]")
+    .replace(/\bgh[pousr]_[A-Za-z0-9]{20,}/g, "[hidden]")
+    .replace(/\bglpat-[\w-]{20,}/g, "[hidden]")
+    .replace(/\bxox[bap]-[\w-]{10,}/g, "[hidden]")
+    .replace(/(\bBearer\s+)[\w.~+/-]{8,}=*/gi, "$1[hidden]")
+    .replace(/(\b[a-z][a-z0-9+.-]*:\/\/[^\s:@/]+:)[^\s@/]+@/gi, "$1[hidden]@")
     .replace(/((?:key|token|secret|password|passwd|pwd)\w*\s*[:=]\s*["']?)[^\s"',;]{8,}/gi, "$1[hidden]");
 }
 
