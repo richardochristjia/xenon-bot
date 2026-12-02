@@ -17,10 +17,11 @@
 - [x] Write `tests/workflow-layout.test.ts`
 
 ## Component
-- [ ] Add the `.wf` tokens (dark default, light under `:root[data-theme="light"]`) and the styles and animations to `src/app/globals.css`
-- [ ] Build `src/components/Workflow.tsx`: header line, lanes with marks, task, gate and event boxes, SVG edges with draw-in and the live comet, card with Esc
-- [ ] Add the divider (drag, keys, double-click reset), the handoff table (newest first, expandable rows, Up/Down) and Replay
-- [ ] Add the responsive breakpoints and reduced motion
+Note: the component takes `data: Workflow | null`, `err`, `pr`, `live` (no `sid`); the Session page fetches (phase 5) and the component renders the empty states.
+- [x] Add the `.wf` tokens (dark default, light under `:root[data-theme="light"]`) and the styles and animations to `src/app/globals.css`
+- [x] Build `src/components/Workflow.tsx`: header line, lanes with marks, task, gate and event boxes, SVG edges with draw-in and the live comet, card with Esc
+- [x] Add the divider (drag, keys, double-click reset), the handoff table (newest first, expandable rows, Up/Down) and Replay
+- [x] Add the responsive breakpoints and reduced motion
 
 ## Session page
 - [ ] Add the Terminal | Workflow switch with sessionStorage `xenon:session:view`. Keep the terminals mounted while hidden

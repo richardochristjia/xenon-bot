@@ -1,0 +1,6 @@
+- Plan holds for Component after reading plan.md Component section, the canvas Main.dc.html (tokens, CSS, script), src/lib/workflow-layout.ts, globals.css conventions (dark `:root`, `:root[data-theme="light"]`, `.btn`) and the page's `pr` type (`Ticket["pr"]`, has `number` and `url`).
+- Plan says light `--muted` is the canvas value rgba(0,0,0,.45); that is about 3.4:1 on white (canvas tokens), failing axe. Darkened light `--muted` to .58.
+- Plan says props `sid, pr, live`; Session page (phase 5) owns fetching, so the component takes `data: Workflow | null`, `err`, `pr`, `live`, and renders the empty states too (gone, no steps, error, loading). `sid` is not needed. Divergence note not needed (detail the plan left open).
+- Canvas has its own Terminal|Workflow tabs and a title/status line; those belong to the page (phase 5). The component renders the meta line, Replay, lanes, divider and table only.
+- Plan says the header shows duration; no field holds it, so it is computed from the first step's `at` to the last `at` plus its `durMs` (live: now).
+- Canvas orders edges by prefix of steps for Replay; `layout(steps.slice(0,n))` already supports that, so Replay re-lays-out a prefix and filters handoffs by step id.
