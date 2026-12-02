@@ -9,6 +9,8 @@ import { listAudit } from "../src/server/audit.ts";
 import { validateConfig } from "../src/server/config.ts";
 import { Ask, AskError, askRoute, askWorktree, insideRoot, LineMasker, maskSecrets, pathGuard } from "../src/server/ask.ts";
 import { ensureWorktree, withRepoLock } from "../src/server/worktree.ts";
+import { askThread, getThread, KEEP_PER_USER, listThreads, markGone, saveTurn } from "../src/server/ask-threads.ts";
+import { DatabaseSync } from "node:sqlite";
 import { isDrag, placeLauncher, stepLabel } from "../src/lib/ask-place.ts";
 
 describe("pathGuard", () => {
@@ -128,7 +130,7 @@ describe("Ask", () => {
     const ask = make([delta("hello AKIAABCDEFGHIJKLMNOP\nrest"), { type: "assistant", session_id: "s1", message: { content: [{ type: "tool_use", name: "Read", input: { file_path: "/wt/src/a.ts" } }] } }, { type: "result", subtype: "success" }], calls);
     const ev = await collect(ask.ask(args()));
     expect(ev).toEqual([{ type: "thread", id: "s1" }, { type: "text", text: "hello [hidden]\n" }, { type: "tool", name: "Read", path: "src/a.ts" }, { type: "text", text: "rest" }, { type: "done" }]);
-    await collect(ask.ask(args({ threadId: "s1" })));
+    await collect(ask.ask(args({ resume: "s1" })));
     for (const [i, c] of calls.entries()) {
       expect(c.options).toMatchObject({ tools: ["Read", "Grep", "Glob"], allowedTools: ["Read", "Grep", "Glob"], permissionMode: "dontAsk", settingSources: [], model: "sonnet", maxTurns: 30, cwd: "/wt" });
       expect(c.options.hooks.PreToolUse[0].hooks).toHaveLength(1);
@@ -140,15 +142,20 @@ describe("Ask", () => {
     const ev = await collect(make([{ type: "rate_limit_event", rate_limit_info: { status: "rejected" } }, { type: "result", subtype: "error_during_execution" }]).ask(args()));
     expect(ev.at(-1)).toMatchObject({ type: "error", code: "usage_limit", message: expect.stringMatching(/usage limit/) });
   });
-  it("checks input and thread owners", async () => {
+  it("checks input", async () => {
     const ask = make([delta("x\n"), { type: "result", subtype: "success" }]);
     expect(await status(ask.ask(args({ project: "nope" })))).toBe(400);
     expect(await status(ask.ask(args({ question: "  " })))).toBe(400);
     expect(await status(ask.ask(args({ question: "a".repeat(2001) })))).toBe(400);
-    expect(await status(ask.ask(args({ threadId: "gone" })))).toBe(410);
-    await collect(ask.ask(args()));
-    expect(await status(ask.ask(args({ user: "u2", threadId: "s1" })))).toBe(403);
-    expect(await collect(ask.ask(args({ threadId: "s1" })))).toContainEqual({ type: "done" });
+  });
+  it("detects a missing conversation in the result text and in a thrown error", async () => {
+    const gone = { type: "error", code: "thread_gone" };
+    const fromResult = await collect(make([{ type: "result", subtype: "error_during_execution", errors: ["No conversation found with session ID: s9"] }]).ask(args({ resume: "s9" })));
+    expect(fromResult.at(-1)).toMatchObject(gone);
+    const thrown = make(() => (async function* () { throw new Error("No conversation found with session ID: s9"); })());
+    expect((await collect(thrown.ask(args({ resume: "s9" })))).at(-1)).toMatchObject(gone);
+    const other = await collect(make([{ type: "result", subtype: "error_during_execution" }]).ask(args()));
+    expect(other.at(-1)).toMatchObject({ type: "error", code: "failed" });
   });
   it("caps 1 per user and 2 in total, and frees slots", async () => {
     const ask = make(never);
@@ -182,7 +189,7 @@ describe("askRoute", () => {
     const ask = new Ask(cfg, { cookieSecret: "x".repeat(20), claudeOauthToken: "tok" }, q as never, async () => "/wt");
     const srv = createServer(async (req, res) => {
       const ac = new AbortController();
-      await askRoute(ask.ask({ user: "u1", ...(body as object), signal: ac.signal } as never), db, "Ann (u1)", (body as any).project, req, res, ac);
+      await askRoute(ask.ask({ user: "u1", ...(body as object), signal: ac.signal } as never), db, "Ann (u1)", (body as any).project, res, ac);
     });
     await new Promise<void>((r) => srv.listen(0, r));
     const r = await fetch(`http://127.0.0.1:${(srv.address() as any).port}/`, { method: "POST" });
@@ -208,10 +215,128 @@ describe("askRoute", () => {
     db.close();
     const q = () => (async function* () { yield { type: "stream_event", session_id: "s1", event: { type: "content_block_delta", delta: { type: "text_delta", text: "hi\n" } } }; yield { type: "result", subtype: "success" }; })();
     const ask = new Ask(cfg, { cookieSecret: "x".repeat(20), claudeOauthToken: "tok" }, q as never, async () => "/wt");
-    const res = { writeHead: () => res, write: () => true, end: () => res } as never;
+    const res = { writeHead: () => res, write: () => true, end: () => res, on: () => res } as never;
     const a = { user: "u1", project: label, question: "q" };
-    await expect(askRoute(ask.ask(a), db, "Ann (u1)", label, { on: () => {} }, res, new AbortController())).rejects.toThrow();
+    await expect(askRoute(ask.ask(a), db, "Ann (u1)", label, res, new AbortController())).rejects.toThrow();
     await expect(ask.ask(a).next()).resolves.toMatchObject({ value: { type: "thread" } });
+  });
+});
+
+const DAY = 864e5;
+const turn = (q: string) => ({ q, a: "ans", blocked: 0, steps: [{ name: "Read", path: "a.ts" }] });
+
+describe("ask_threads migration", () => {
+  it("adds the table to a version 6 file DB and bumps to 7", () => {
+    const f = join(mkdtempSync(join(tmpdir(), "ask-db-")), "x.db");
+    const fresh = openDb(f);
+    fresh.exec("DROP TABLE ask_threads; PRAGMA user_version = 6");
+    fresh.close();
+    const db = openDb(f);
+    expect((db.prepare("PRAGMA user_version").get() as any).user_version).toBe(7);
+    expect(db.prepare("SELECT count(*) AS n FROM ask_threads").get()).toMatchObject({ n: 0 });
+  });
+});
+
+describe("thread store", () => {
+  const now = Date.parse("2026-06-01T00:00:00Z");
+  it("saves, appends, lists newest first without turns, and hides others", () => {
+    const db = openDb(":memory:");
+    saveTurn(db, { id: "a", owner: "u1", project: "P", session: "s1", turn: turn("first q"), now: now - 2000 });
+    saveTurn(db, { id: "b", owner: "u1", project: "P", session: "s2", turn: turn("x".repeat(300)), now: now - 1000 });
+    saveTurn(db, { id: "a", owner: "u1", project: "P", session: "s3", turn: turn("again"), now });
+    expect(listThreads(db, "u1", now).map((t) => t.id)).toEqual(["a", "b"]);
+    expect(listThreads(db, "u1", now)[0]).not.toHaveProperty("turns");
+    expect(listThreads(db, "u2", now)).toEqual([]);
+    expect(getThread(db, "u1", "a", now)).toMatchObject({ title: "first q", gone: false, session: "s3" });
+    expect(getThread(db, "u1", "a", now)!.turns.map((t) => t.q)).toEqual(["first q", "again"]);
+    expect(getThread(db, "u1", "b", now)!.title).toHaveLength(200);
+    expect(getThread(db, "u2", "a", now)).toBeNull();
+    expect(getThread(db, "u1", "zzz", now)).toBeNull();
+    expect(getThread(db, "u1", "a", now + 31 * DAY)).toBeNull();
+    markGone(db, "a");
+    expect(getThread(db, "u1", "a", now)!.gone).toBe(true);
+  });
+  it("prunes rows older than 30 days and beyond 50 per user", () => {
+    const db = openDb(":memory:");
+    saveTurn(db, { id: "old", owner: "u1", project: "P", session: "s", turn: turn("o"), now: now - 40 * DAY });
+    for (let i = 0; i < KEEP_PER_USER + 3; i++) saveTurn(db, { id: `t${i}`, owner: "u1", project: "P", session: "s", turn: turn("q"), now: now + i });
+    saveTurn(db, { id: "other", owner: "u2", project: "P", session: "s", turn: turn("q"), now });
+    const ids = (db.prepare("SELECT id FROM ask_threads WHERE owner = 'u1'").all() as any[]).map((r) => r.id);
+    expect(ids).toHaveLength(KEEP_PER_USER);
+    expect(ids).not.toContain("old");
+    expect(ids).not.toContain("t0");
+    expect(db.prepare("SELECT id FROM ask_threads WHERE owner = 'u2'").all()).toHaveLength(1);
+  });
+});
+
+describe("askThread", () => {
+  const ok = (id = "s1", extra: any[] = []) => async function* (): AsyncGenerator<any> {
+    yield { type: "thread", id }; yield { type: "text", text: "hi\n" }; yield { type: "tool", name: "Read", path: "a.ts" }; yield { type: "blocked" };
+    yield* extra; yield { type: "done" };
+  };
+  const collect = async (g: AsyncGenerator<any>) => { const o: any[] = []; for await (const e of g) o.push(e); return o; };
+  const code = async (g: AsyncGenerator<any>) => { try { await g.next(); } catch (e) { return (e as AskError).status; } };
+  const rows = (db: DatabaseSync) => db.prepare("SELECT * FROM ask_threads").all() as any[];
+
+  it("saves a finished answer, then appends a follow-up to the same thread", async () => {
+    const db = openDb(":memory:");
+    await collect(askThread(db, "u1", undefined, " why? ", ok(), "P"));
+    expect(getThread(db, "u1", "s1")).toMatchObject({ project: "P", title: "why?", turns: [{ q: "why?", a: "hi\n", blocked: 1, steps: [{ name: "Read", path: "a.ts" }] }] });
+    const seen: any[] = [];
+    const ev = await collect(askThread(db, "u1", "s1", "more", (resume, project) => { seen.push([resume, project]); return ok("s2")(); }, "OTHER"));
+    expect(seen).toEqual([["s1", "P"]]);
+    expect(ev[0]).toEqual({ type: "thread", id: "s1" }); // the client's id stays stable
+    const t = getThread(db, "u1", "s1")!;
+    expect(t.turns).toHaveLength(2);
+    expect(t.session).toBe("s2");
+    expect(rows(db)).toHaveLength(1);
+  });
+  it("saves stopped: true when the consumer stops early", async () => {
+    const db = openDb(":memory:");
+    const g = askThread(db, "u1", undefined, "q", ok(), "P");
+    await g.next(); await g.next();
+    await g.return(undefined);
+    expect(getThread(db, "u1", "s1")!.turns[0]).toMatchObject({ stopped: true, a: "hi\n" });
+  });
+  it("answers 404 and 410 and saves nothing", async () => {
+    const db = openDb(":memory:");
+    saveTurn(db, { id: "mine", owner: "u1", project: "P", session: "s", turn: turn("q") });
+    expect(await code(askThread(db, "u2", "mine", "q", ok(), "P"))).toBe(404);
+    expect(await code(askThread(db, "u1", "nope", "q", ok(), "P"))).toBe(404);
+    markGone(db, "mine");
+    expect(await code(askThread(db, "u1", "mine", "q", ok(), "P"))).toBe(410);
+    expect(getThread(db, "u1", "mine")!.turns).toHaveLength(1);
+  });
+  it("passes a 429 before any event through and saves nothing, even on a follow-up", async () => {
+    const db = openDb(":memory:");
+    saveTurn(db, { id: "mine", owner: "u1", project: "P", session: "s", turn: turn("q") });
+    const busy = async function* (): AsyncGenerator<any> { throw new AskError(429, "busy", "busy"); };
+    expect(await code(askThread(db, "u1", "mine", "q", busy, "P"))).toBe(429);
+    expect(await code(askThread(db, "u1", undefined, "q", busy, "P"))).toBe(429);
+    expect(getThread(db, "u1", "mine")!.turns).toHaveLength(1);
+    expect(rows(db)).toHaveLength(1);
+  });
+  it("marks a thread gone on thread_gone and saves no turn", async () => {
+    const db = openDb(":memory:");
+    saveTurn(db, { id: "mine", owner: "u1", project: "P", session: "s", turn: turn("q") });
+    const gone = async function* (): AsyncGenerator<any> { yield { type: "thread", id: "s" }; yield { type: "error", code: "thread_gone", message: "x" }; };
+    const ev = await collect(askThread(db, "u1", "mine", "q", gone, "P"));
+    expect(ev.at(-1)).toMatchObject({ type: "error", code: "thread_gone", message: expect.stringMatching(/can't be continued/) });
+    expect(getThread(db, "u1", "mine")).toMatchObject({ gone: true, turns: [{ q: "q" }] });
+  });
+});
+
+describe("askRoute stop", () => {
+  it("aborts the agent when the response closes", async () => {
+    const db = openDb(":memory:");
+    let onClose = () => {};
+    const res = { writeHead: () => res, write: () => true, end: () => res, on: (_e: string, f: () => void) => { onClose = f; } } as never;
+    const ac = new AbortController();
+    const gen = (async function* () { yield { type: "thread", id: "s" } as const; })();
+    await askRoute(gen, db, "a", "p", res, ac);
+    expect(ac.signal.aborted).toBe(false);
+    onClose();
+    expect(ac.signal.aborted).toBe(true);
   });
 });
 
