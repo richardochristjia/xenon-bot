@@ -1007,6 +1007,8 @@ test("Session workflow tab: lanes, card, rows, divider, terminal stays connected
   await expect(row).toHaveAttribute("aria-expanded", "true");
   await page.keyboard.press("Enter");
   await expect(row).toHaveAttribute("aria-expanded", "false");
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator(".wf-item button.wf-row").nth(1)).toBeFocused();
   // divider: keyboard resizes, double-click resets
   const top = page.locator(".wf-top"), h0 = (await top.boundingBox())!.height;
   await page.locator(".wf-grip").focus();
