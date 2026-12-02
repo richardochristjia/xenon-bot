@@ -131,6 +131,34 @@ describe("readWorkflow", () => {
     expect(w.steps.find((x) => x.label === "Your reply")!.output).toContain("[hidden]");
   });
 
+  it("7b no string anywhere in the result holds a planted secret or exceeds 200 characters", () => {
+    const secrets = ["sk-abcdefghijklmnopqrstuvwxyz123456", "Zm9vYmFyYmF6cXV4MTIz", `ghp_${"a1".repeat(18)}`, "glpat-abcdefghij0123456789",
+      "xoxb-1234567890-abcdefghij", "hunter2pass"];
+    const P = `sk-abcdefghijklmnopqrstuvwxyz123456 Bearer Zm9vYmFyYmF6cXV4MTIz ghp_${"a1".repeat(18)} glpat-abcdefghij0123456789 `
+      + `xoxb-1234567890-abcdefghij https://bob:hunter2pass@example.com ${"x".repeat(300)}`;
+    const s = setup([
+      user(1, slash("forge", P)), tool(2, "Skill", { skill: P }), user(3, P),
+      tool(4, "AskUserQuestion", { questions: [{ question: P }] }, "toolu_ask"),
+      tool(5, "Agent", { description: P, prompt: P, model: P }, "toolu_h"),
+      tool(6, "Agent", { description: P, prompt: `Run ship-plan on .plans/demo ${P}` }, "toolu_run"),
+    ], {
+      h: [null, [user(5, P), say(10, P)]],
+      run: [{ toolUseId: "toolu_run", pickedEffortModel: P, description: P, finished: true }, [
+        user(6, "go"), tool(7, "Skill", { skill: "ship-plan" }), tool(8, "Agent", { description: P, prompt: P }, "toolu_rh"), say(9, P),
+      ]],
+      rh: [{ toolUseId: "toolu_rh", finished: true }, [user(8, P), say(9, P)]],
+    }, "waiting_on_you");
+    writeFileSync(join(s.wt, ".plans/demo/tier.md"), `TIER: L\nLOOP: ghp_${"b2".repeat(18)}${"y".repeat(300)}\n\n## Steps\n1. ${P}\n2. ${P}\n`);
+    writeFileSync(join(s.wt, ".plans/demo/run-state.md"), `## ${P}\nstatus: done\noutcome: ${P}\n`);
+    const strs: string[] = [], walk = (v: any) => (typeof v === "string" ? strs.push(v) : v && typeof v === "object" && Object.values(v).forEach(walk));
+    walk(s.read());
+    expect(strs.length).toBeGreaterThan(20);
+    for (const x of strs) {
+      expect(x.length).toBeLessThanOrEqual(200);
+      for (const k of [...secrets, `ghp_${"b2".repeat(18)}`]) expect(x).not.toContain(k);
+    }
+  });
+
   it("8 refuses non-UUID and unknown ids, and ignores a plan path outside the worktree", () => {
     const s = setup([]);
     s.db.prepare("INSERT INTO sessions (id,ref,slot,status,hook_token,worktree,started_at) VALUES ('s1','T-1',2,'working','t2','/x','t')").run();
