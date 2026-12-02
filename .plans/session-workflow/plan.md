@@ -336,3 +336,22 @@ To write into `.agents/RECORD.md` at the end, only if the implementation matches
 ## Divergence note (AC6)
 
 AC6 says `npm run e2e` passes. It does not on a plain run: five existing cases (Queue screen, Home phone roster, Floating chat launcher, history reopens, history empty) fail on the base commit 79e082d too, and serial mode skips the cases after them. Done instead: only those pre-existing failures remain; all other cases, including the new Session workflow cases, pass when the five are excluded with `--grep-invert` (38 passed). `npm run lint` and `npm test` pass.
+
+## Divergence note (component props)
+
+`Workflow` takes `{ data, err, pr, live }` and the Session page does the fetching and polling. The plan's prose showed `<Workflow sid=... />`. Same behaviour; the page owns the `/workflow` fetch so the tab switch and the interval share one effect.
+
+## Divergence note (review)
+Review found a real-transcript run is possible locally (~/.claude/projects), so the "no real-file run" risk is partly closed: `readWorkflow` parsed 123 MB and 92 MB real transcripts without error (108 and 38 steps) but at 596 ms and 379 ms. See review.md W1-W5 for the must-fix list. Acceptance criterion 2 ("no output field exceeds 200 characters") does not hold for `model` and `loop`.
+
+## Divergence note (falsify)
+Falsify kept W1, W2, W3 as fixes, narrowed W4 to one recursive masking/cap test, and left W5 open (slowness on about 3% of sessions: median transcript 1.4 MB, 8 of 279 over 20 MB). So the fix round does not add a cache or incremental parse; the plan's "nothing stored" stays true. See review.md "Falsify".
+
+## Divergence note (fix round)
+W2, W1, W3 fixed and W4 added as ruled (commits 49b7999, 492da21, 117b712). Beyond the ruling: W1 also got per-pattern assertions in `tests/ask.test.ts` so each new pattern has its own failing-before test; the W4 test landed in the W3 commit since it is W3's proof (it also fails with W1 reverted, checked). The W4 test does not plant into the runner's `.plans/<dir>` path, which must name an existing directory inside the worktree. No fix needed a new rule or setting, so nothing went to "needs your call". W5 left open.
+
+## Divergence note (simplify and deslop)
+Simplify and deslop ran inline (no review agents) and kept behaviour: dropped the duplicated status class on workflow nodes (`wf-node` plus the per-kind class already carry it) and a stray bracket in the fixture. Deslop found nothing else: the `any` casts parse untrusted JSON, the try/catch blocks guard disk reads, comments state the why. The server `LIVE` list stays local because the only shared one lives in a client file (`store.tsx`).
+
+## Divergence note (gap analysis)
+The fixture's `s-13` run is smaller than the plan prose: no "Your reply" gate, 3 helper steps (done, active, queued) instead of 9 done ones plus walkthrough and CI. It still shows the four lanes, a Tier L header, a runner with a live edge, a queued step and two handoff rows, which is all the e2e case and AC5 need. Left as built; richer canned data would only be decoration. The Record entries match what was built, and no existing entry went stale.
