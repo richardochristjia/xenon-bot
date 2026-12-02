@@ -1,14 +1,16 @@
 "use client";
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { isDrag, nearBottom, placeLauncher, stepLabel, stepLine, stepSummary, type Side } from "@/lib/ask-place";
+import { isDrag, historyGroup, historyTime, nearBottom, placeLauncher, stepLabel, stepLine, stepSummary, type Side } from "@/lib/ask-place";
 import { useXenon } from "@/lib/store";
 
 const SIZE = 76, MAX_Q = 2000, POS_KEY = "xenon.ask.pos", GREET_KEY = "xenon.ask.greeted";
 const EXAMPLES = ["Where is routing set up?", "How do API errors reach the UI?", "Which screens use the payroll table?"];
 
 interface Turn { q: string; a: string; blocked: number; steps: { name: string; path: string }[]; stopped?: boolean }
-type Notice = { kind: "busy" | "limit" | "expired" | "fail"; text: string };
+type Notice = { kind: "busy" | "limit" | "gone" | "fail"; text: string };
 type Mode = "closed" | "panel" | "full";
+interface Row { id: string; project: string; title: string; updatedAt: string }
+const GONE_NOTICE: Notice = { kind: "gone", text: "This conversation can't be continued. Start a new thread to keep asking." };
 
 const store = {
   get(k: string) { try { return localStorage.getItem(k); } catch { return null; } },
@@ -48,7 +50,7 @@ export function AskAgent({ size = 96, blink = false }: { size?: number; blink?: 
 const Ico = ({ d, size = 16 }: { d: string; size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
 );
-const I = { plus: "M12 5v14M5 12h14", full: "M4 9V4h5M20 15v5h-5M4 4l6 6M20 20l-6-6", exit: "M9 4v5H4M15 20v-5h5M9 9L4 4M15 15l5 5", min: "M6 9l6 6 6-6", lock: "M7 11V8a5 5 0 0 1 10 0v3M5 11h14v9H5z", list: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01", search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5", file: "M14 3H6v18h12V7zM14 3v4h4", right: "M9 6l6 6-6 6", down: "M12 5v14M5 12l7 7 7-7" };
+const I = { plus: "M12 5v14M5 12h14", full: "M4 9V4h5M20 15v5h-5M4 4l6 6M20 20l-6-6", exit: "M9 4v5H4M15 20v-5h5M9 9L4 4M15 15l5 5", min: "M6 9l6 6 6-6", lock: "M7 11V8a5 5 0 0 1 10 0v3M5 11h14v9H5z", list: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01", search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5", file: "M14 3H6v18h12V7zM14 3v4h4", right: "M9 6l6 6-6 6", history: "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2", back: "M15 6l-6 6 6 6", down: "M12 5v14M5 12l7 7 7-7" };
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const Dots = ({ trail = false }: { trail?: boolean }) => <span className={`ask-dots${trail ? " trail" : ""}`} aria-hidden="true"><i /><i /><i /></span>;
 
@@ -66,6 +68,7 @@ export function AskWidget() {
   const [status, setStatus] = useState(""), [ready, setReady] = useState(""), [notice, setNotice] = useState<Notice | null>(null), [unread, setUnread] = useState(false);
   const [pos, setPos] = useState<{ side: Side; bottom: number }>({ side: "right", bottom: 24 }), [free, setFree] = useState<{ x: number; y: number } | null>(null);
   const [openSteps, setOpenSteps] = useState<Set<number>>(new Set()), [jump, setJump] = useState(false), follow = useRef(true);
+  const [view, setView] = useState<"chat" | "history">("chat"), [history, setHistory] = useState<Row[] | null>(null), [historyError, setHistoryError] = useState("");
   const [greeted, setGreeted] = useState(true), [vp, setVp] = useState({ w: 1280, h: 800 });
   const abort = useRef<AbortController | null>(null), box = useRef<HTMLTextAreaElement>(null), log = useRef<HTMLDivElement>(null);
   const press = useRef<{ x: number; y: number; left: number; top: number; moved: boolean } | null>(null), wasDrag = useRef(false);
@@ -82,15 +85,15 @@ export function AskWidget() {
     fit(); addEventListener("resize", fit);
     return () => removeEventListener("resize", fit);
   }, []);
-  useEffect(() => { if (mode !== "closed") box.current?.focus(); }, [mode]);
+  useEffect(() => { if (mode !== "closed" && view === "chat") box.current?.focus(); }, [mode, view]);
   useEffect(() => {
     if (follow.current) log.current?.scrollTo({ top: log.current.scrollHeight });
     else setJump(true);
-  }, [turns, notice]);
+  }, [turns, notice, view]);
 
   const greet = () => { setGreeted(true); store.set(GREET_KEY, "1"); };
   const open = () => { greet(); setUnread(false); setModeBoth("panel"); };
-  const reset = (p = proj) => { abort.current?.abort(); setTurns([]); setThreadId(undefined); setNotice(null); setBusy(false); setStatus(""); setReady(""); setInput(""); setProject(p); setOpenSteps(new Set()); setJump(false); follow.current = true; };
+  const reset = (p = proj) => { abort.current?.abort(); setTurns([]); setThreadId(undefined); setNotice(null); setBusy(false); setStatus(""); setReady(""); setInput(""); setProject(p); setOpenSteps(new Set()); setJump(false); follow.current = true; setView("chat"); };
 
   // keep the saved offset on screen when the window gets smaller
   const bottom = placeLauncher({ x: pos.side === "left" ? 0 : vp.w, y: vp.h - pos.bottom - SIZE / 2 }, vp, SIZE).bottom;
@@ -114,19 +117,41 @@ export function AskWidget() {
   };
   const click = () => { if (wasDrag.current) { wasDrag.current = false; return; } open(); };
 
+  const loadHistory = async () => {
+    setHistory(null); setHistoryError("");
+    try {
+      const res = await fetch("/api/ask/threads");
+      if (!res.ok) throw new Error(String(res.status));
+      setHistory((await res.json()).threads);
+    } catch { setHistory([]); setHistoryError("Couldn't load your threads. Try again."); }
+  };
+  const openHistory = () => { setView("history"); void loadHistory(); };
+  const backToChat = () => { follow.current = true; setView("chat"); };
+  const reopen = async (id: string) => {
+    try {
+      const res = await fetch(`/api/ask/threads/${encodeURIComponent(id)}`);
+      if (res.status === 404) { await loadHistory(); setHistoryError("This thread is no longer available."); return; }
+      if (!res.ok) throw new Error(String(res.status));
+      const t = await res.json();
+      abort.current?.abort();
+      setTurns(t.turns); setThreadId(t.id); setProject(t.project); setNotice(t.gone ? GONE_NOTICE : null);
+      setInput(""); setStatus(""); setReady(""); setOpenSteps(new Set()); setJump(false); follow.current = true; setView("chat");
+    } catch { setHistoryError("Couldn't open this thread. Try again."); }
+  };
+
   const send = async (text: string) => {
     const q = text.trim();
     if (!q || busy || q.length > MAX_Q) return;
     const ac = new AbortController(); abort.current = ac;
     setNotice(null); setInput(""); setReady(""); setBusy(true); follow.current = true; setTurns((t) => [...t, { q, a: "", blocked: 0, steps: [] }]);
     const upd = (f: (t: Turn) => Turn) => setTurns((ts) => ts.map((t, i) => (i === ts.length - 1 ? f(t) : t)));
-    const drop = (n: Notice) => { setTurns((ts) => ts.slice(0, -1)); setInput(q); setNotice(n); };
+    const drop = (n: Notice, keepQuestion = true) => { setTurns((ts) => ts.slice(0, -1)); if (keepQuestion) setInput(q); setNotice(n); };
     try {
       const res = await fetch("/api/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ project: proj, question: q, threadId }), signal: ac.signal });
       if (!res.ok || !res.body) {
         const b = await res.json().catch(() => ({}));
         if (res.status === 429) drop({ kind: "busy", text: "Two answers are already running. Try again in a moment." });
-        else if (res.status === 410) drop({ kind: "expired", text: "This thread ended when Xenon restarted." });
+        else if (res.status === 410) drop(GONE_NOTICE, false);
         else drop({ kind: "fail", text: b.message ?? "Xenon could not answer. Try again." });
         return;
       }
@@ -138,6 +163,7 @@ export function AskWidget() {
         else if (ev.type === "tool") { setStatus(stepLabel(ev.name ?? "", ev.path ?? "")); upd((t) => ({ ...t, steps: [...t.steps, { name: ev.name ?? "", path: ev.path ?? "" }] })); }
         else if (ev.type === "blocked") upd((t) => ({ ...t, blocked: t.blocked + 1 }));
         else if (ev.type === "done") { setStatus(""); setReady("Answer ready"); if (modeRef.current === "closed") setUnread(true); }
+        else if (ev.type === "error" && ev.code === "thread_gone") { setStatus(""); setTurns((ts) => ts.slice(0, -1)); setNotice(GONE_NOTICE); }
         else if (ev.type === "error") { setStatus(""); setNotice({ kind: ev.code === "usage_limit" ? "limit" : "fail", text: ev.message ?? "Xenon could not answer." }); }
       };
       for (;;) {
@@ -161,7 +187,7 @@ export function AskWidget() {
   if (!projects.length) return null;
   const full = mode === "full", panelBottom = Math.max(24, Math.min(bottom, vp.h - 620 - 24));
   const dock: CSSProperties = free ? { left: free.x, top: free.y, right: "auto", bottom: "auto" } : ({ "--ask-b": `${bottom}px` } as CSSProperties);
-  const hasTurns = turns.length > 0, expired = notice?.kind === "expired";
+  const hasTurns = turns.length > 0, gone = notice?.kind === "gone";
   const toTop = () => { const el = log.current; if (!el) return; follow.current = true; setJump(false); el.scrollTo({ top: el.scrollHeight, behavior: reduced() ? "auto" : "smooth" }); };
   const iconBtn = (label: string, d: string, onClick: () => void, extra = ""): ReactNode => (
     <button type="button" className={`ask-ib ${extra}`} aria-label={label} title={label} onClick={onClick}><Ico d={d} /></button>
@@ -191,20 +217,63 @@ export function AskWidget() {
         <section className={`ask-panel ${pos.side}${full ? " full" : ""}`} aria-label="Ask about the code" onKeyDown={onKey}
           style={{ "--ask-pb": `${panelBottom}px`, "--ask-ph": `${Math.min(620, vp.h - 48)}px` } as CSSProperties}>
           <div className="ask-sheet-grip" aria-hidden="true" />
+          {view === "history" ? (
+            <header className="ask-head">
+              {iconBtn("Back to chat", I.back, backToChat)}
+              <h2>History</h2>
+              <button type="button" className="btn small" onClick={() => reset()}><Ico d={I.plus} size={14} /> New thread</button>
+              {iconBtn("Minimize", I.min, () => setModeBoth("closed"))}
+            </header>
+          ) : (
           <header className="ask-head">
             <span className="ask-ring"><AskAgent size={full ? 34 : 28} /></span>
             <div className="ask-title"><b>{full ? "Ask Xenon" : "Xenon"}</b>{full && <span className="muted">Read-only · answers from origin/development · secret values are never shown</span>}</div>
             <select aria-label="Project" value={proj} onChange={(e) => reset(e.target.value)}>
               {projects.map((p) => <option key={p.planeLabel} value={p.planeLabel}>{p.planeLabel}</option>)}
             </select>
+            <button type="button" className="ask-ib" aria-label="History" title={busy ? "History (available when the answer finishes)" : "History"} disabled={busy} onClick={openHistory}><Ico d={I.history} /></button>
             {iconBtn("New thread", I.plus, () => reset())}
             {iconBtn(full ? "Exit full screen" : "Full screen", full ? I.exit : I.full, () => setModeBoth(full ? "panel" : "full"), "ask-fullbtn")}
             {full && <kbd>Esc</kbd>}
             {iconBtn("Minimize", I.min, () => setModeBoth("closed"))}
           </header>
+          )}
           <div className="ask-bodywrap">
+          {view === "history" ? (
+            <div className="ask-hist">
+              {historyError && (
+                <div className="ask-note bad" role="alert"><span>{historyError}</span>{history?.length === 0 && <button type="button" className="btn small" onClick={() => void loadHistory()}>Retry</button>}</div>
+              )}
+              {history === null ? <p className="muted">Loading…</p> : history.length === 0 ? (!historyError && (
+                <div className="ask-hempty">
+                  <Ico d={I.history} size={28} />
+                  <b>No past threads yet</b>
+                  <span className="muted">Your questions show up here, so you can pick one up again later. Threads are kept for 30 days.</span>
+                  <button type="button" className="btn amber" onClick={backToChat}>Ask a question</button>
+                </div>
+              )) : (
+                <>
+                  {(["Today", "This week", "Older"] as const).map((g) => {
+                    const now = new Date(), rows = history.filter((h) => historyGroup(h.updatedAt, now) === g);
+                    return rows.length > 0 && (
+                      <div key={g} className="ask-hgroup">
+                        <div className="ask-hlabel">{g}</div>
+                        {rows.map((h) => (
+                          <button key={h.id} type="button" className={`ask-hrow${h.id === threadId ? " current" : ""}`} aria-current={h.id === threadId ? "true" : undefined} onClick={() => void reopen(h.id)}>
+                            <span className="ask-htitle">{h.title}</span>
+                            <span className="muted">{h.project} · {historyTime(h.updatedAt, now)}</span>
+                          </button>
+                        ))}
+                      </div>
+                    );
+                  })}
+                  <p className="muted ask-hnote">Only you can see your threads. They&apos;re kept for 30 days.</p>
+                </>
+              )}
+            </div>
+          ) : (
           <div className="ask-body" ref={log} onScroll={(e) => { const near = nearBottom(e.currentTarget); follow.current = near; if (near) setJump(false); }}>
-            {!hasTurns && !expired && (
+            {!hasTurns && !gone && (
               <div className="ask-empty">
                 <b>Ask how {proj} works</b>
                 {EXAMPLES.map((x) => <button key={x} type="button" className="ask-ex" disabled={busy} onClick={() => void send(x)}>{x}</button>)}
@@ -243,27 +312,28 @@ export function AskWidget() {
               );
             })}
             {notice && (
-              <div className={`ask-note ${notice.kind === "busy" ? "warn" : notice.kind === "expired" ? "info" : "bad"}`} role="alert">
+              <div className={`ask-note ${notice.kind === "busy" ? "warn" : notice.kind === "gone" ? "info" : "bad"}`} role="alert">
                 <span>{notice.text}</span>
                 {notice.kind === "busy" && <button type="button" className="btn small" onClick={() => void send(input)}>Retry</button>}
-                {expired && <button type="button" className="btn amber small" onClick={() => reset()}>New thread</button>}
+                {gone && <button type="button" className="btn amber small" onClick={() => reset()}>New thread</button>}
               </div>
             )}
             <span className="sr" role="status">{ready}</span>
           </div>
-          {jump && <button type="button" className="ask-jump" onClick={toTop}><Ico d={I.down} size={14} />Jump to latest</button>}
+          )}
+          {view === "chat" && jump && <button type="button" className="ask-jump" onClick={toTop}><Ico d={I.down} size={14} />Jump to latest</button>}
           </div>
-          <footer className="ask-foot">
-            <textarea ref={box} rows={2} maxLength={MAX_Q} value={input} disabled={expired} aria-label="Question"
+          {view === "chat" && <footer className="ask-foot">
+            <textarea ref={box} rows={2} maxLength={MAX_Q} value={input} disabled={gone} aria-label="Question"
               placeholder={hasTurns ? "Ask a follow-up" : `Ask about ${proj}`} onChange={(e) => setInput(e.target.value)} onKeyDown={onBox} />
             <div className="ask-row">
               <span className="muted">↵ send · ⇧↵ new line</span>
               <span className="muted mono">{input.length} / {MAX_Q}</span>
               {busy
                 ? <button type="button" className="btn" onClick={() => abort.current?.abort()}>Stop</button>
-                : <button type="button" className="btn amber" disabled={!input.trim() || expired} onClick={() => void send(input)}>Send</button>}
+                : <button type="button" className="btn amber" disabled={!input.trim() || gone} onClick={() => void send(input)}>Send</button>}
             </div>
-          </footer>
+          </footer>}
         </section>
       )}
     </>

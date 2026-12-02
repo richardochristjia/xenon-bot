@@ -29,3 +29,23 @@ export const stepLine = (s: { name: string; path: string }): { verb: string; wha
 /** True when the view is within `px` of the bottom, so new text should keep it following. */
 export const nearBottom = (el: { scrollHeight: number; scrollTop: number; clientHeight: number }, px = 48) =>
   el.scrollHeight - el.scrollTop - el.clientHeight <= px;
+
+export type HistoryGroup = "Today" | "This week" | "Older";
+const WEEK = 7 * 864e5;
+
+/** Today is the same local calendar day; This week is the last 7 days before that. */
+export function historyGroup(updatedAt: string, now: Date): HistoryGroup {
+  const d = new Date(updatedAt);
+  if (d.toDateString() === now.toDateString()) return "Today";
+  return now.getTime() - d.getTime() < WEEK ? "This week" : "Older";
+}
+
+/** "just now" / "N min ago" / "N h ago" today, a short weekday this week, else "Nov 14". */
+export function historyTime(updatedAt: string, now: Date): string {
+  const d = new Date(updatedAt), g = historyGroup(updatedAt, now);
+  if (g === "Today") {
+    const m = Math.max(0, Math.floor((now.getTime() - d.getTime()) / 6e4));
+    return m < 1 ? "just now" : m < 60 ? `${m} min ago` : `${Math.floor(m / 60)} h ago`;
+  }
+  return d.toLocaleDateString("en-US", g === "This week" ? { weekday: "short" } : { month: "short", day: "numeric" });
+}

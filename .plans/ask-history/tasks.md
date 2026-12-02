@@ -19,10 +19,14 @@
 - [x] e2e: steps pill and select style on the real fixture; thinking card and jump pill with a stubbed `window.fetch` for `/api/ask` (test-controlled ReadableStream, since the fixture answers instantly); no fixture change
 
 ## Widget: History view and can't-continue
-- [ ] Add helpers `historyGroup`, `historyTime` with unit tests
-- [ ] History button, History view (list, groups, current outline, empty state, error and retry), reopen a thread
-- [ ] Gone notice replaces the expired notice; handle 404, 410 and the `thread_gone` stream error; asking off when gone
-- [ ] e2e: ask, open History, reopen, follow-up appends
+- [x] Add helpers `historyGroup`, `historyTime` with unit tests (local-date `now` so the test is timezone-proof)
+- [x] Add History, Back and clock icon paths and an `.ask-ib:disabled` rule
+- [x] History button (disabled while busy), History header, History list in its own scroller (not `.ask-body`/`log`) with groups, current-row outline `var(--link)`, empty state, error and Retry; hide the composer; CSS for full-screen centring and mobile 44px
+- [x] Reopen a thread (turns, steps, project, gone notice, `follow = true`, `setJump(false)`, clear open steps); 404 shows the error and refreshes the list
+- [x] Back to chat sets `follow.current = true` and scrolls on `view` change (add `view` to the scroll effect); `reset()` sets `view` to chat
+- [x] Gone notice replaces the expired notice (rename kind); `drop` can skip restoring the question; handle 404, 410 and the `thread_gone` stream error; asking off when gone
+- [x] e2e: ask, open History, reopen, follow-up appends (assert the row by its title)
+- [x] e2e with stubbed routes: empty state, groups and current row, gone thread opens with the notice and asking off, History disabled while an answer runs
 
 ## Verification
 - [ ] AC1: the sideways-scroll fix is committed on its own and its tests pass
