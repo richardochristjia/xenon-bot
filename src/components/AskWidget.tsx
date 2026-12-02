@@ -133,9 +133,8 @@ export function AskWidget() {
       if (res.status === 404) { await loadHistory(); setHistoryError("This thread is no longer available."); return; }
       if (!res.ok) throw new Error(String(res.status));
       const t = await res.json();
-      abort.current?.abort();
-      setTurns(t.turns); setThreadId(t.id); setProject(t.project); setNotice(t.gone ? GONE_NOTICE : null);
-      setInput(""); setStatus(""); setReady(""); setOpenSteps(new Set()); setJump(false); follow.current = true; setView("chat");
+      reset(t.project);
+      setTurns(t.turns); setThreadId(t.id); setNotice(t.gone ? GONE_NOTICE : null);
     } catch { setHistoryError("Couldn't open this thread. Try again."); }
   };
 
@@ -188,7 +187,7 @@ export function AskWidget() {
   const full = mode === "full", panelBottom = Math.max(24, Math.min(bottom, vp.h - 620 - 24));
   const dock: CSSProperties = free ? { left: free.x, top: free.y, right: "auto", bottom: "auto" } : ({ "--ask-b": `${bottom}px` } as CSSProperties);
   const hasTurns = turns.length > 0, gone = notice?.kind === "gone";
-  const toTop = () => { const el = log.current; if (!el) return; follow.current = true; setJump(false); el.scrollTo({ top: el.scrollHeight, behavior: reduced() ? "auto" : "smooth" }); };
+  const toLatest = () => { const el = log.current; if (!el) return; follow.current = true; setJump(false); el.scrollTo({ top: el.scrollHeight, behavior: reduced() ? "auto" : "smooth" }); };
   const iconBtn = (label: string, d: string, onClick: () => void, extra = ""): ReactNode => (
     <button type="button" className={`ask-ib ${extra}`} aria-label={label} title={label} onClick={onClick}><Ico d={d} /></button>
   );
@@ -321,7 +320,7 @@ export function AskWidget() {
             <span className="sr" role="status">{ready}</span>
           </div>
           )}
-          {view === "chat" && jump && <button type="button" className="ask-jump" onClick={toTop}><Ico d={I.down} size={14} />Jump to latest</button>}
+          {view === "chat" && jump && <button type="button" className="ask-jump" onClick={toLatest}><Ico d={I.down} size={14} />Jump to latest</button>}
           </div>
           {view === "chat" && <footer className="ask-foot">
             <textarea ref={box} rows={2} maxLength={MAX_Q} value={input} disabled={gone} aria-label="Question"

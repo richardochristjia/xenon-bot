@@ -491,3 +491,8 @@ Add these entries:
 - `threadProject` treats a non-string or empty thread id as "no thread" (the same normalisation `askThread` already applies to `tid`), so a new question never binds `undefined` into SQLite.
 - `askThread` keeps using its own `row` for the project instead of calling `threadProject` again (equivalent, saves a query).
 - The session-leak check in the HTTP test looks at keys, not the raw text, because the fixture answer contains words like `useAuthSession`.
+
+## Simplify and deslop round
+- reopen() now calls reset(t.project) instead of repeating its state clears; .ask-hist shares the .ask-body scroll rule; toTop renamed toLatest. Behaviour unchanged.
+- Skipped: threadProject plus the project argument of askThread overlap (one extra getThread read per follow-up); kept so the audit row and the agent share one project. `as any` row casts match the codebase style.
+- Deslop found nothing else; e2e not re-run this round (only a CSS selector merge and a reset reuse).
