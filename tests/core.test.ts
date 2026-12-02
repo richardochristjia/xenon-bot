@@ -6,6 +6,8 @@ import { openDb } from "../src/server/db.ts";
 import { Auth, clientIp, viewerBlock } from "../src/server/auth.ts";
 import { audit, listAudit } from "../src/server/audit.ts";
 import { EventBus } from "../src/server/events.ts";
+import { Api } from "../src/server/api.ts";
+import { Notifications } from "../src/server/notifications.ts";
 import { Fixture, fixtureApi, SCENARIOS } from "../src/server/fixture.ts";
 
 const raw = () => JSON.parse(readFileSync("xenon.config.example.json", "utf8"));
@@ -98,6 +100,24 @@ describe("auth", () => {
     const { auth } = make();
     expect((await auth.login("5.5.5.5", "member")).status).toBe(403);
     expect((await auth.login("5.5.5.5", "owner")).status).toBe(200);
+  });
+  it("workflow endpoint: owner and viewer 200, signed out 401, unknown 404", async () => {
+    const { db, auth } = make();
+    const bus = new EventBus();
+    const api = new Api(db, validateConfig(raw()), bus, {} as never, {} as never, new Notifications(db, bus), { giteaToken: false, claudeToken: false });
+    const sid = "11111111-1111-4111-8111-111111111111", path = `/api/sessions/${sid}/workflow`;
+    db.prepare("INSERT INTO tickets (ref,title,labels,first_seen_at) VALUES ('T-1','t','[]','t')").run();
+    db.prepare("INSERT INTO sessions (id,ref,slot,status,hook_token,worktree,started_at) VALUES (?,'T-1',1,'working','tok','/nope','t')").run(sid);
+    members = ["m1"];
+    for (const [ip, key, role] of [["8.8.8.1", "owner", "owner"], ["8.8.8.2", "member", "viewer"]]) {
+      const req = cookieOf(await auth.login(ip, key));
+      expect(gateStatus(auth, req, path).status).toBe(0);
+      expect(auth.session(req)?.role).toBe(role);
+      expect(viewerBlock("GET", path)).toBeNull();
+      expect((await api.handle("GET", path, null))?.status).toBe(200);
+    }
+    expect(gateStatus(auth, { headers: {} } as any, path).status).toBe(401);
+    expect((await api.handle("GET", "/api/sessions/nope/workflow", null))?.status).toBe(404);
   });
   it("a member removed by a later Sync is signed out: row deleted, page 302 removed, api 401", async () => {
     const { db, auth } = make();
@@ -193,5 +213,10 @@ describe("events + fixture", () => {
     expect(fixtureApi(f, "GET", "/api/sessions/s-17")?.status).toBe(200);
     expect(fixtureApi(f, "GET", "/api/tickets/NOPE-1")?.status).toBe(404);
     expect(fixtureApi(f, "GET", "/api/state")).toBeNull();
+  });
+  it("fixture serves a canned workflow for s-13 and gone for others", () => {
+    const f = new Fixture(); f.set("S10");
+    expect((fixtureApi(f, "GET", "/api/sessions/s-13/workflow")?.body as any).steps.length).toBeGreaterThan(3);
+    expect((fixtureApi(f, "GET", "/api/sessions/s-16/workflow")?.body as any).gone).toBe(true);
   });
 });

@@ -1,6 +1,7 @@
 // Fixture mode (XENON_FIXTURE=1): in-memory screen scenarios without Plane, Gitea or Claude.
 import type { Ticket, Note } from "../lib/store.tsx";
 import type { EventBus } from "./events.ts";
+import type { Lane, WStatus, WStep, Workflow } from "../lib/workflow-layout.ts";
 export const SCENARIOS = ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10", "S11", "S12", "S13"] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
@@ -136,6 +137,23 @@ type Res = { status: number; body: unknown };
 const ok = (body: unknown = {}): Res => ({ status: 200, body });
 const FIXTURE_LINES = ["✻ Session fixture · model opus", "", "● Read(src/components/ProgressBar.tsx)", "  ⎿ 142 lines", "● Bash(bun test)", "  ⎿ ✓ 11 passed", "", "Review the plan in Lavish, then reply approve."];
 
+const S = (id: string, lane: Lane, label: string, status: WStatus, o: Partial<WStep> = {}): WStep => ({ id, lane, kind: "task", label, status, ...o });
+const FIXTURE_WORKFLOWS: Record<string, Workflow> = {
+  "s-13": { live: true, tier: "L", loop: "phased-loop", planned: 5, finished: 2, handoffs: [
+    { step: "h1", from: "runner", to: "helpers", toName: "build", what: "Build the fix", state: "handed", at: NOW, gave: "Fix the payslip PDF cut-off", took: "Patched the print layout" },
+    { step: "h2", from: "runner", to: "helpers", toName: "review", what: "Review the diff", state: "active", at: NOW }] ,
+    steps: [
+    { id: "start", lane: "you", kind: "start", label: "Start", status: "done", at: NOW },
+    S("c1", "session", "/forge", "done", { at: NOW }), S("a1", "you", "Approve plan", "done", { kind: "gate", at: NOW }), S("c2", "session", "/approve-plan", "done", { at: NOW }),
+    S("r1", "runner", "ship-plan", "active", { at: NOW }), S("h1", "helpers", "build", "done", { model: "sonnet", durMs: 240000 }),
+    S("h2", "helpers", "review", "active", { model: "opus" }), S("h3", "helpers", "open PR", "queued"),
+  ] },
+  "s-17": { live: true, tier: "M", loop: "simple-loop", planned: 3, finished: 1, handoffs: [], steps: [
+    { id: "start", lane: "you", kind: "start", label: "Start", status: "done", at: NOW },
+    S("c1", "session", "/forge", "done", { at: NOW }), S("q1", "you", "Answer 2 questions", "waiting", { kind: "gate", at: NOW }),
+  ] },
+};
+
 /** GET detail and POST action stubs for the Ticket, Session and Settings screens. Returns null for other paths. */
 export function fixtureApi(f: Fixture, method: string, path: string): Res | null {
   const st = f.state();
@@ -173,6 +191,7 @@ export function fixtureApi(f: Fixture, method: string, path: string): Res | null
   if (s) {
     const sess = (st.sessions as any[]).find((x) => x.id === s[1]);
     if (!sess) return { status: 404, body: { error: "not_found" } };
+    if (s[2] === "workflow" && method === "GET") return ok(FIXTURE_WORKFLOWS[sess.id] ?? { gone: true, live: false, steps: [], handoffs: [] });
     if (s[2]) return ["resume", "restart"].includes(s[2]) ? ok({ sessionId: sess.id }) : null;
     const tk = st.tickets.find((x) => x.ref === sess.ticketRef) as Record<string, any>;
     const failedWb = st.banner?.kind === "writeback_failed";

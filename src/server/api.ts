@@ -10,6 +10,7 @@ import { ticketFinished } from "./sessions.ts";
 import { listAudit } from "./audit.ts";
 import { expandHome } from "./config.ts";
 import { plain } from "../lib/plane-text.ts";
+import { readWorkflow } from "./workflow.ts";
 import { sortQueue, waitingOnYou, type QueueItem } from "../lib/domain.ts";
 
 type Res = { status: number; body: unknown };
@@ -97,6 +98,8 @@ export class Api {
     if (path === "/api/audit" && method === "GET") return ok({ audit: listAudit(this.db) });
     const s = path.match(/^\/api\/sessions\/([^/]+)$/);
     if (s && method === "GET") { const r = this.session(s[1]); return r ? ok(r) : { status: 404, body: { error: "not_found" } }; }
+    const wf = path.match(/^\/api\/sessions\/([^/]+)\/workflow$/);
+    if (wf && method === "GET") { const r = readWorkflow(this.db, wf[1]); return r ? ok(r) : { status: 404, body: { error: "not_found" } }; }
     const rt = path.match(/^\/api\/tickets\/([^/]+)\/retarget$/);
     if (rt && method === "POST") return this.gitea.retarget(rt[1]);
     if (path === "/api/projects" && method === "GET") return ok({ projects: this.projects() });
