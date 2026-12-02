@@ -31,12 +31,14 @@ const stamp = (o: any): string | undefined => (typeof o.timestamp === "string" &
 
 /** Real Claude transcripts hold many other line types; only user and assistant lines count (api-request-blob repeats tool calls). */
 function scan(lines: any[], owner: string, calls: Map<string, Call>) {
-  const evs: Ev[] = [], skills: string[] = [];
+  const evs: Ev[] = [], skills: string[] = [], answered = new Set<string>();
   let final = "";
   for (const o of lines) {
     const ts = stamp(o);
     if (o.type === "user") {
-      if (o.isMeta || blocks(o).some((b) => b.type === "tool_result")) continue;
+      const res = blocks(o).filter((b) => b.type === "tool_result");
+      res.forEach((b) => answered.add(b.tool_use_id));
+      if (o.isMeta || res.length) continue;
       const t = text(o), slash = t.match(/<command-name>\/(\S+)<\/command-name>/);
       if (slash) evs.push({ k: "slash", ts, text: slash[1], args: t.match(/<command-args>([\s\S]*?)<\/command-args>/)?.[1] ?? "" });
       else if (t.trim() && !t.startsWith("<") && !/<(agent-message|task-notification|system-reminder)/.test(t)) evs.push({ k: "prompt", ts, text: t });
@@ -48,7 +50,7 @@ function scan(lines: any[], owner: string, calls: Map<string, Call>) {
         else if (b.name === "Skill") { skills.push(String(i.skill)); evs.push({ k: "skill", ts, text: String(i.skill) }); }
         else if (b.name === "AskUserQuestion") {
           const q = Array.isArray(i.questions) ? i.questions : [];
-          evs.push({ k: "ask", ts, n: q.length, text: q.map((x: any) => x?.question).join(" / ") });
+          evs.push({ k: "ask", ts, n: q.length, text: q.map((x: any) => x?.question).join(" / "), id: b.id });
         } else if (b.name === "Agent") {
           calls.set(b.id, { desc: String(i.description ?? ""), model: typeof i.model === "string" ? i.model : undefined, prompt: String(i.prompt ?? ""), owner });
           evs.push({ k: "agent", ts, id: b.id });
@@ -56,7 +58,7 @@ function scan(lines: any[], owner: string, calls: Map<string, Call>) {
       }
     }
   }
-  return { evs, skills, final };
+  return { evs, skills, final, answered };
 }
 
 export function readWorkflow(
@@ -178,7 +180,7 @@ export function readWorkflow(
     } else if (e.k === "prompt") {
       add({ lane: "you", kind: "gate", label: "Your reply", status: "done", at: e.ts, output: clip(e.text) }, { to: "session", toName: "Session", what: clip(e.text) });
     } else if (e.k === "ask") {
-      const waiting = i === main.evs.length - 1 && s.status === "waiting_on_you";
+      const waiting = i === main.evs.length - 1 && s.status === "waiting_on_you" && !main.answered.has(e.id!);
       add({ lane: "you", kind: "gate", label: `Answer ${e.n} question${e.n === 1 ? "" : "s"}`, status: waiting ? "waiting" : "done", at: e.ts, output: clip(e.text) },
         { from: "session", toName: "You", what: clip(e.text), state: waiting ? "active" : "answered" });
     } else {
