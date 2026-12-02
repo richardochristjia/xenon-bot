@@ -483,3 +483,11 @@ Add these entries:
 - (chat) Each user can list and reopen only their own chat threads.
 - (chat) Chat threads are bounded by 30 days and 50 per user, and no one can delete them.
 - (chat) A chat thread whose Claude conversation is gone stays readable but can't be continued.
+
+## Review divergence (unattended)
+- Interrogate reviewers were given 12 tool calls instead of 8 and allowed to run proof tests in a scratch copy under the scratchpad, because the run requires a proof per finding. The checkout was not touched. No repo-own review skill or agent exists.
+
+## Fix divergence (unattended)
+- `threadProject` treats a non-string or empty thread id as "no thread" (the same normalisation `askThread` already applies to `tid`), so a new question never binds `undefined` into SQLite.
+- `askThread` keeps using its own `row` for the project instead of calling `threadProject` again (equivalent, saves a query).
+- The session-leak check in the HTTP test looks at keys, not the raw text, because the fixture answer contains words like `useAuthSession`.
