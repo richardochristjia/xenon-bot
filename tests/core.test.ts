@@ -166,6 +166,7 @@ describe("viewerBlock", () => {
     expect(viewerBlock("POST", "/api/ask")).toBeNull();
     for (const m of ["PUT", "DELETE", "PATCH"]) expect(viewerBlock(m, "/api/ask")).toBe(403);
     expect(viewerBlock("POST", "/api/ask/x")).toBe(403);
+    for (const p of ["/api/ask/threads", "/api/ask/threads/abc"]) { expect(viewerBlock("GET", p)).toBeNull(); expect(viewerBlock("DELETE", p)).toBe(403); }
     for (const m of ["GET", "HEAD", "OPTIONS"]) expect(viewerBlock(m, "/api/state")).toBeNull();
     expect(viewerBlock("GET", "/settings")).toBe(302);
     for (const p of ["/api/settings", "/api/audit", "/api/checks", "/api/fixture/state"]) expect(viewerBlock("GET", p)).toBe(403);

@@ -52,6 +52,11 @@ const MIGRATIONS = [
          THEN strftime('%Y-%m-%dT%H:%M:%fZ','now') ELSE NULL END WHERE id = NEW.id;
      END;`,
   `ALTER TABLE auth_sessions ADD COLUMN plane_user_id TEXT;`,
+  `CREATE TABLE ask_threads (
+     id TEXT PRIMARY KEY, owner TEXT NOT NULL, project TEXT NOT NULL, title TEXT NOT NULL,
+     session TEXT NOT NULL, turns TEXT NOT NULL DEFAULT '[]', gone INTEGER NOT NULL DEFAULT 0,
+     created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+   CREATE INDEX ask_threads_owner ON ask_threads(owner, updated_at);`,
 ];
 
 export type DB = DatabaseSync;
