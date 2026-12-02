@@ -271,10 +271,10 @@ select, .search { height: 28px; border-radius: 6px; border: 1px solid var(--bord
 .ask-turn { display: flex; flex-direction: column; gap: 8px; }
 .ask-q { align-self: flex-end; max-width: 85%; padding: 8px 12px; border-radius: 12px 12px 4px 12px; background: var(--control); white-space: pre-wrap; overflow-wrap: anywhere; }
 .ask-a { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
-.ask-cite { padding: 1px 6px; border-radius: 4px; background: var(--inset); border: 1px solid var(--border-control); font-size: 11.5px; white-space: nowrap; }
+.ask-cite { padding: 1px 6px; border-radius: 4px; background: var(--inset); border: 1px solid var(--border-control); font-size: 11.5px; overflow-wrap: anywhere; }
 .ask-blocked { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; padding: 4px 10px; border-radius: 6px; background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn-text); font-size: 12px; }
 .ask-stopped { padding: 8px 12px; border: 1px dashed var(--border-control); border-radius: 8px; color: var(--muted); font-size: 12px; }
-.ask-status { color: var(--muted); font-size: 12px; } .ask-status:empty { display: none; }
+.ask-status { color: var(--muted); font-size: 12px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ask-status:empty { display: none; }
 .ask-note { display: flex; align-items: center; gap: 10px; justify-content: space-between; padding: 10px 12px; border-radius: 8px; border: 1px solid; }
 .ask-note.warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn-text); }
 .ask-note.bad { background: var(--bad-bg); border-color: var(--bad-border); color: var(--bad-text); }

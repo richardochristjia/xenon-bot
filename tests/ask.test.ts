@@ -9,7 +9,7 @@ import { listAudit } from "../src/server/audit.ts";
 import { validateConfig } from "../src/server/config.ts";
 import { Ask, AskError, askRoute, askWorktree, insideRoot, LineMasker, maskSecrets, pathGuard } from "../src/server/ask.ts";
 import { ensureWorktree, withRepoLock } from "../src/server/worktree.ts";
-import { isDrag, placeLauncher } from "../src/lib/ask-place.ts";
+import { isDrag, placeLauncher, stepLabel } from "../src/lib/ask-place.ts";
 
 describe("pathGuard", () => {
   const base = mkdtempSync(join(tmpdir(), "ask-"));
@@ -212,6 +212,14 @@ describe("askRoute", () => {
     const a = { user: "u1", project: label, question: "q" };
     await expect(askRoute(ask.ask(a), db, "Ann (u1)", label, { on: () => {} }, res, new AbortController())).rejects.toThrow();
     await expect(ask.ask(a).next()).resolves.toMatchObject({ value: { type: "thread" } });
+  });
+});
+
+describe("stepLabel", () => {
+  it("shows a file name for Read and plain words for searches, never the raw pattern", () => {
+    expect(stepLabel("Read", "src/features/authentication/session-management/hooks/useAuth.ts")).toBe("Reading useAuth.ts");
+    expect(stepLabel("Grep", "(useAuthSession|refreshAccessTokenWithRetryAndBackoff)")).toBe("Searching the code…");
+    expect(stepLabel("Glob", "**/*.tsx")).toBe("Looking for files…");
   });
 });
 
