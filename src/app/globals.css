@@ -269,10 +269,10 @@ select { appearance: none; -webkit-appearance: none; padding: 0 28px 0 8px; back
 .ask-ib:disabled { opacity: .45; cursor: not-allowed; }
 .ask-ib { width: 32px; height: 32px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; border: 1px solid var(--border-control); background: var(--control); color: var(--text); cursor: pointer; }
 .ask-bodywrap { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.ask-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--border-control) transparent; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.ask-body, .ask-hist { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--border-control) transparent; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
 .ask-panel.full .ask-body, .ask-panel.full .ask-hist, .ask-panel.full .ask-foot { padding-inline: max(24px, calc((100% - 760px) / 2)); }
 .ask-head h2 { flex: 1; margin: 0; font-size: 14px; font-weight: 700; }
-.ask-hist { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--border-control) transparent; padding: 14px; display: flex; flex-direction: column; gap: 14px; }
+.ask-hist { gap: 14px; }
 .ask-hist > p { margin: 0; }
 .ask-hgroup { display: flex; flex-direction: column; gap: 6px; }
 .ask-hlabel { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
