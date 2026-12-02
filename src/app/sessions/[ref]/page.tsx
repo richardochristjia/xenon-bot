@@ -7,6 +7,8 @@ import { Avatar, AGENTS } from "@/components/Avatar";
 import { PageHeader } from "@/components/Shell";
 import { Terminal } from "@/components/Terminal";
 import { Timeline } from "@/components/parts";
+import { Workflow } from "@/components/Workflow";
+import type { Workflow as WorkflowData } from "@/lib/workflow-layout";
 import { Kbd, MilestoneLabel, ProjectBadge, projectOf, StatusChip } from "@/components/ui";
 import { ago, agentOf, json, LIVE, newestPerTicket, ticketOf, useMarkTicketSeen, useViewer, useXenon, type Session, type Ticket } from "@/lib/store";
 
@@ -23,6 +25,11 @@ export default function SessionPage() {
   const viewer = useViewer();
   const [d, setD] = useState<Detail | null>(null), [hist, setHist] = useState(false);
   useEffect(() => setActive(params.ref), [params.ref]);
+  const [view, setView] = useState<"terminal" | "workflow">("terminal");
+  useEffect(() => { try { if (sessionStorage.getItem("xenon:session:view") === "workflow") setView("workflow"); } catch {} }, []);
+  const pickView = (v: "terminal" | "workflow") => { setView(v); try { sessionStorage.setItem("xenon:session:view", v); } catch {} };
+  const wfOn = view === "workflow";
+  const [wf, setWf] = useState<WorkflowData | null>(null), [wfErr, setWfErr] = useState(false);
 
   // one tab per live session, plus the session this URL names even when it has ended; newest row per ticket
   const byRef = newestPerTicket(state.sessions);
@@ -38,6 +45,17 @@ export default function SessionPage() {
     fetch(`/api/sessions/${sid}`).then((r) => (r.ok ? r.json() : null)).then((j) => !off && setD(j)).catch(() => {});
     return () => { off = true; };
   }, [sid, status, t?.milestone, t?.pr?.state, t?.wrongBase, state.banner?.kind]);
+
+  const live = LIVE.includes(status ?? "");
+  useEffect(() => {
+    setWf(null); setWfErr(false);
+    if (!sid || !wfOn) return;
+    let off = false;
+    const load = () => fetch(`/api/sessions/${sid}/workflow`).then((r) => (r.ok ? r.json() : Promise.reject())).then((j) => { if (!off) { setWf(j); setWfErr(false); } }).catch(() => { if (!off) setWfErr(true); });
+    void load();
+    const iv = live ? setInterval(() => { if (document.visibilityState === "visible") void load(); }, 5000) : undefined;
+    return () => { off = true; clearInterval(iv); };
+  }, [sid, status, wfOn, live]);
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -60,6 +78,10 @@ export default function SessionPage() {
   return (
     <>
       <PageHeader title="Sessions" sub="Live terminals" actions={false}>
+        <span className="seg" role="group" aria-label="Session view">
+          <button type="button" aria-pressed={!wfOn} onClick={() => pickView("terminal")}>Terminal</button>
+          <button type="button" aria-pressed={wfOn} onClick={() => pickView("workflow")}>Workflow</button>
+        </span>
         <button type="button" className="btn" disabled={tabs.length < 2} onClick={() => setSplit(split ? null : tabs.find((x) => x.ticketRef !== active)?.ticketRef ?? null)}>Split view <Kbd>⌘\</Kbd></button>
       </PageHeader>
       <div className="tabs" role="tablist">
@@ -109,10 +131,11 @@ export default function SessionPage() {
         </>
       )}
       <main className="sessgrid">
-        <div className={`panes${split ? " split" : ""}`}>
+        {wfOn && <div className="wfpane">{cur ? <Workflow data={wf} err={wfErr && !wf} pr={pr} live={live} /> : <p className="muted pad">No session selected.</p>}</div>}
+        <div className={`panes${split ? " split" : ""}`} style={wfOn ? { display: "none" } : undefined}>
           {tabs.map((s) => <div key={s.id} className="pane" hidden={!shown.has(s.ticketRef)}>
             {split && <div className="panehead mono">{s.ticketRef} · {AGENTS[agentOf(s)].name}</div>}
-            <Terminal sid={s.id} live={LIVE.includes(s.status)} visible={shown.has(s.ticketRef)} focusKey={split} />
+            <Terminal sid={s.id} live={LIVE.includes(s.status)} visible={!wfOn && shown.has(s.ticketRef)} focusKey={split} />
             {!LIVE.includes(s.status) && shown.has(s.ticketRef) && <div className="termend mono">{s.status === "failed" ? "Session failed." : s.status === "interrupted" ? "Session interrupted." : "Session ended."} {(hist || !RELAUNCHABLE.includes(s.status)) && s.lastOutputLine ? `Last output: ${s.lastOutputLine}` : ""}</div>}
           </div>)}
           {cur && reconnecting && <div className="termnote" role="status">Reconnecting… Restoring terminal history</div>}

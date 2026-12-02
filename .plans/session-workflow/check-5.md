@@ -1,0 +1,5 @@
+- Plan holds for Session page after reading plan.md Session page section, src/app/sessions/[ref]/page.tsx, src/components/Workflow.tsx and the s-13/s-17 fixture workflows (src/server/fixture.ts:140-157).
+- Plan says `<Workflow sid pr live/>`; the component takes `data`, `err`, `pr`, `live` (check-4), so the page fetches and passes them. No divergence note (detail left open).
+- Plan says `.panes` is hidden; `.panes` sets `display:flex` (globals.css:186) which beats the `hidden` attribute, so hide it with an inline `display:none` and pass `visible={false}` to each Terminal.
+- The component's own empty-state texts (Workflow.tsx:35-38) already match the plan's texts, so the "empty states" task is only the page passing `err` and `data`; fetch error shows only when no data was loaded yet (a failed poll keeps the last data).
+- `@axe-core/playwright` is already a devDependency and e2e/app.spec.ts has an `axe` helper; reuse it.

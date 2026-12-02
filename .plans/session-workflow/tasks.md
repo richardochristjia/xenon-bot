@@ -24,10 +24,10 @@ Note: the component takes `data: Workflow | null`, `err`, `pr`, `live` (no `sid`
 - [x] Add the responsive breakpoints and reduced motion
 
 ## Session page
-- [ ] Add the Terminal | Workflow switch with sessionStorage `xenon:session:view`. Keep the terminals mounted while hidden
-- [ ] Fetch the workflow on open and on sid or status change, and poll every 5 s while live, shown and the page is visible
-- [ ] Add the empty states: gone, no steps, fetch error
-- [ ] Add the e2e cases to `e2e/app.spec.ts`: switch, card, row, divider, terminal still connected, axe
+- [x] Add the Terminal | Workflow switch with sessionStorage `xenon:session:view`. Keep the terminals mounted while hidden
+- [x] Fetch the workflow on open and on sid or status change, and poll every 5 s while live, shown and the page is visible
+- [x] Add the empty states: gone, no steps, fetch error
+- [x] Add the e2e cases to `e2e/app.spec.ts`: switch, card, row, divider, terminal still connected, axe
 
 ## Verification
 - [ ] AC1: a synthetic transcript parses to the right lanes, labels, states, models and parents, and injected lines create no You step
