@@ -53,6 +53,7 @@ Entries are added or amended **only with human approval**.
 - (sessions) Sessions, the draft agent and the codebase chat receive only an allowlisted set of environment variables.
 - (sync) A session starts from a freshly fetched `origin/development`, never from a local branch.
 - (status) Session status comes from Claude Code hooks passed to each session through `--settings`.
+- (status) Subagent hook events never change a session's status.
 - (plane) The app writes to Plane only after the human approves a ticket's prompt.
 - (delivery) Pull requests are opened by ship-plan inside the session, and the worker finds them through the Gitea API by branch prefix.
 - (delivery) Every pull request targets `development`, and a pull request found with another base is flagged for retargeting.
@@ -99,8 +100,14 @@ Entries are added or amended **only with human approval**.
 - (chat) Chat threads are bounded by 30 days and 50 per user, and no one can delete them.
 - (chat) A chat thread whose Claude conversation is gone stays readable but can't be continued.
 - (chat) The codebase chat is bounded by one running answer per user and two across all users.
-- (workflow) The Session page shows each session's run as swimlanes of skills, questions and helper steps behind a Terminal | Workflow switch.
+- (workflow) The Session page shows each session's run as swimlanes of skills, questions and helper steps behind a Terminal | Workflow | Graph switch.
 - (workflow) The session workflow is built on request from the session's Claude transcript, its subagent files and the run's tier.md and run-state.md, and is never stored.
 - (workflow) The session workflow sends the browser step names, models, times, states and at most 200 masked characters of each handoff, never full prompts or tool output.
 - (workflow) The session workflow is read-only and offers no approve, reject or stop actions.
 - (workflow) A session whose transcript Claude has deleted shows its workflow as gone.
+- (graph) The Session page shows each session as a live agent graph of its agents and tools behind a Terminal | Workflow | Graph switch.
+- (graph) The agent graph opens from the session's Claude transcript and subagent files, then updates live from the session's Claude Code hooks.
+- (graph) The agent graph is never stored.
+- (graph) The agent graph sends the browser masked short tool labels, call counts, models and times, never tool inputs or outputs.
+- (graph) A live subagent's parent is the oldest unmatched Agent call of its type until its first tool call, when the subagent's meta file confirms it.
+- (graph) Tools leave the graph after 60 seconds without calls or with their last caller, and finished subagents leave after 30 seconds.
