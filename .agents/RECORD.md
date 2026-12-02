@@ -99,3 +99,8 @@ Entries are added or amended **only with human approval**.
 - (chat) Chat threads are bounded by 30 days and 50 per user, and no one can delete them.
 - (chat) A chat thread whose Claude conversation is gone stays readable but can't be continued.
 - (chat) The codebase chat is bounded by one running answer per user and two across all users.
+- (workflow) The Session page shows each session's run as swimlanes of skills, questions and helper steps behind a Terminal | Workflow switch.
+- (workflow) The session workflow is built on request from the session's Claude transcript, its subagent files and the run's tier.md and run-state.md, and is never stored.
+- (workflow) The session workflow sends the browser step names, models, times, states and at most 200 masked characters of each handoff, never full prompts or tool output.
+- (workflow) The session workflow is read-only and offers no approve, reject or stop actions.
+- (workflow) A session whose transcript Claude has deleted shows its workflow as gone.
