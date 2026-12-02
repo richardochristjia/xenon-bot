@@ -1,0 +1,2 @@
+- Plan holds: fixtureApi matches `/api/sessions/:id/:sub` at src/server/fixture.ts (workflow branch), and Fixture already holds the bus; replay goes on the class beside `sync`. No task change.
+- Plan's e2e count assertion assumes the snapshot says Bash 12; the replay's Bash call makes 13, so the case asserts "13 calls" (aria-label from AgentGraph nodeText). Replay restarts on every graph fetch after it ends; that is harmless for tests.

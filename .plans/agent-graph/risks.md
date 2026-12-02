@@ -1,1 +1,3 @@
 - Live spawn parent relies on PreToolUse(Agent) carrying tool_use_id and firing before SubagentStart (src/server/graph.ts LiveGraph.hook); unverified on Claude Code builds other than 2.1.325. Check: run a forge session and compare Graph parents with the snapshot after reopening.
+- Full `npm run e2e` is serial and stops at pre-existing failures outside the graph (Queue axe color-contrast on .dim rows, Shortcuts Control+1, Home phone roster, Floating chat axe); the graph and workflow specs pass alone (`-g "Session graph|Session workflow"`). Check: run those four on a commit before agent-graph.
+- Fixture replay restarts on each graph fetch once the previous replay ends; a reload re-adds "Review · tests" (fixture only).

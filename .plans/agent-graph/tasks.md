@@ -30,10 +30,10 @@
 - [x] Render the graph pane in `.wfpane` for the active session, and keep the terminals mounted and hidden
 
 ## Fixture
-- [ ] Add the canned `FIXTURE_GRAPHS["s-13"]` and the `graph` route in `fixtureApi` (gone for the other sessions)
-- [ ] Add `Fixture.replayGraph(sid)`: spawn "Review · tests", then a Bash call that succeeds, a Read call that fails, and a stop, 300 ms apart, with no overlapping replays
-- [ ] Add the fixture case to `tests/core.test.ts`
-- [ ] Add e2e cases 16 to 18 to `e2e/app.spec.ts`
+- [x] Add the canned `FIXTURE_GRAPHS["s-13"]` and the `graph` route in `fixtureApi` (gone for the other sessions)
+- [x] Add `Fixture.replayGraph(sid)`: spawn "Review · tests", then a Bash call that succeeds, a Read call that fails, and a stop, 300 ms apart, with no overlapping replays
+- [x] Add the fixture case to `tests/core.test.ts`
+- [x] Add e2e cases 16 to 18 to `e2e/app.spec.ts`
 
 ## Verification
 - [ ] AC1: `readGraph` returns the right nodes, parents, labels, models, counts and failure for the synthetic transcript, `gone` for a missing file and null for an unknown sid

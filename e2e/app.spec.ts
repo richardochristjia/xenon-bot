@@ -1035,3 +1035,39 @@ test("Session workflow tab: waiting gate on s-17", async ({ page }) => {
   await page.getByRole("button", { name: "Workflow", exact: true }).click();
   await expect(page.getByRole("button", { name: "You: Answer 2 questions, Waiting for you" })).toBeVisible();
 });
+
+test("Session graph tab: three-way switch, live replay, keyboard card, axe", async ({ page }) => {
+  await login(page);
+  let sockets = 0;
+  page.on("websocket", (w) => { if (w.url().includes("/ws/terminal/s-13")) sockets++; });
+  await page.goto("/sessions/FRONTENDWO-13");
+  await expect(page.locator(".xterm").first()).toBeVisible();
+  await expect.poll(() => sockets).toBe(1);
+  for (const n of ["Terminal", "Workflow", "Graph"]) await expect(page.getByRole("button", { name: n, exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Graph", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Graph", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".ag-node", { hasText: "Ship plan" })).toBeVisible();
+  // live replay: the reviewer appears, Bash counts up, the failed Read shows in the bar
+  await expect(page.locator(".ag-node", { hasText: "Review · tests" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Bash, tool, 13 calls/ })).toBeVisible();
+  await expect(page.locator(".ag-chip", { hasText: "1 failed" })).toBeVisible();
+  // keyboard: Enter opens the card, Esc closes it and returns focus
+  const node = page.getByRole("button", { name: /^Ship plan/ });
+  await node.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".ag-card")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".ag-card")).toHaveCount(0);
+  await expect(node).toBeFocused();
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished)));
+  await axe(page);
+  // the choice survives a reload; the terminal never reconnected while hidden
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Graph", exact: true })).toHaveAttribute("aria-pressed", "true");
+  sockets = 0;
+  await page.getByRole("button", { name: "Terminal", exact: true }).click();
+  await expect(page.locator(".pane:not([hidden]) .xterm")).toBeVisible();
+  await page.getByRole("button", { name: "Graph", exact: true }).click();
+  await page.getByRole("button", { name: "Terminal", exact: true }).click();
+  expect(sockets).toBe(1);
+});
