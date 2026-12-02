@@ -206,6 +206,8 @@ export async function* fixtureAsk(threadId: unknown): AsyncGenerator<import("./a
     yield { type: "text", text: "Login is handled in src/pages/Login/LoginForm.tsx:58.\n" };
     yield { type: "tool", name: "Read", path: "src/pages/Login/LoginForm.tsx" };
     yield { type: "text", text: "It validates the form, then calls the auth API.\n" };
+    yield { type: "tool", name: "Grep", path: "(useAuthSession|refreshAccessTokenWithRetryAndBackoff|persistSessionTokenToSecureStorage)" };
+    yield { type: "text", text: "Tokens are refreshed in src/features/authentication/session-management/hooks/useAuthSessionRefreshWithRetryAndBackoff.ts:41.\n" };
   }
   yield { type: "done" };
 }
