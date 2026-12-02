@@ -93,7 +93,7 @@ export function readWorkflow(
     const a: Ag = {
       id: l.id, meta: l.meta, skills: l.skills, final: l.final, first: ts[0], last: ts.at(-1), call, parent: call?.owner ?? "main",
       depth: 1, nested: 0, label: String(l.meta.description ?? call?.desc ?? "Helper"),
-      model: [l.meta.pickedEffortModel, call?.model].find((x) => typeof x === "string"),
+      model: clip([l.meta.pickedEffortModel, call?.model].find((x) => typeof x === "string")) || undefined,
     };
     ags.set(a.id, a);
     if (call) byCall.set(tuid, a);
@@ -141,7 +141,7 @@ export function readWorkflow(
     hasRunner = true;
     const d = planDir(a), rd = (f: string) => { try { return readFileSync(join(d!, f), "utf8"); } catch { return ""; } };
     const t = d ? rd("tier.md") : "", rs = d ? rd("run-state.md") : "";
-    tier = t.match(/^TIER:\s*([SML])/m)?.[1] as Workflow["tier"]; loop = t.match(/^LOOP:\s*(\S+)/m)?.[1];
+    tier = t.match(/^TIER:\s*([SML])/m)?.[1] as Workflow["tier"]; loop = clip(t.match(/^LOOP:\s*(\S+)/m)?.[1]) || undefined;
     const plan = (t.split(/^## Steps\s*$/m)[1]?.split(/^## /m)[0] ?? "").split("\n")
       .map((l) => l.match(/^\d+\.\s+(.*?)(?:\s+—\s+\S+)?\s*$/)?.[1]).filter(Boolean) as string[];
     const entries = rs.split(/^## /m).slice(1)
