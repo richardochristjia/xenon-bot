@@ -10,12 +10,12 @@
 - [x] Add the graph endpoint auth case to `tests/core.test.ts`
 
 ## Live hook events
-- [ ] Add `PostToolUseFailure`, `SubagentStart` and `SubagentStop` to `EVENTS` in `src/server/hooks.ts`
-- [ ] Extend `toolLabel` with Read, Grep and Glob, and mask every label with `maskSecrets`
-- [ ] Add `LiveGraph` to `src/server/graph.ts` (pending FIFO by type, owners map, call, done, spawn, stop, confirm via meta file with validated `agent_id`, SessionEnd cleanup)
-- [ ] Wire `LiveGraph` into `Hooks` (optional `projectsDir` option, try/catch, status switch unchanged)
-- [ ] Add live tests (cases 5 to 8 and the live half of 9) to `tests/graph.test.ts`, and the status case 10 to `tests/milestones.test.ts`
-- [ ] Fix any existing test that asserts a raw `current_tool` label
+- [x] Add `PostToolUseFailure`, `SubagentStart` and `SubagentStop` to `EVENTS` in `src/server/hooks.ts`
+- [x] Extend `toolLabel` with Read, Grep and Glob, and mask every label with `maskSecrets`
+- [x] Add `LiveGraph` to `src/server/graph.ts` (pending FIFO by type, owners map, call, done, spawn, stop, confirm via meta file with validated `agent_id`, SessionEnd cleanup)
+- [x] Wire `LiveGraph` into `Hooks` (optional `projectsDir` option, try/catch, status switch unchanged)
+- [x] Add live tests (cases 5 to 8 and the live half of 9) to `tests/graph.test.ts`, and the status case 10 to `tests/milestones.test.ts`
+- [x] Fix any existing test that asserts a raw `current_tool` label
 
 ## Graph layout and component
 - [ ] Add `applyEvent`, `visible` (idle, re-homing and ended folding), `layout` and `route` to `src/lib/graph-layout.ts`, ported from `design/Agent-Graph.dc.html`

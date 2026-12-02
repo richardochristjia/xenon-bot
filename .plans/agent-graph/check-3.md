@@ -1,0 +1,5 @@
+- Plan says `toolLabel` stays in hooks.ts to avoid a cycle; graph.ts already imports it (src/server/graph.ts:5), so hooks.ts importing LiveGraph forms an ESM cycle that is safe because both only use each other at call time. Kept as is.
+- Plan says to reuse `shortModel`; it is exported from graph.ts:12, so LiveGraph uses it directly.
+- Existing test asserting `current_tool` (tests/sessions.test.ts:200-204) uses short unmasked labels and a Grep without a pattern, so it still holds; no fix needed (task closed as verified).
+- Plan says the confirm runs on any event with an unconfirmed agent's `agent_id`; a missing `tool_use_id` on a call would give no id to dedupe, so a synthetic id is used for the call.
+- Existing test tests/sessions.test.ts:104 pins the 6-event hook list; updated to the 9 events (task added and done).

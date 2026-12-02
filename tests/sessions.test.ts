@@ -101,7 +101,7 @@ describe("approve flow", () => {
     expect(args.slice(4)).toEqual(["--model", "opus", "-n", "FRONTENDWO-1"]); // no prompt in argv (AC4)
     const settings = JSON.parse(readFileSync(args[3], "utf8"));
     expect(settings.tui).toBe("default"); // inline renderer: xterm keeps its own scrollback
-    expect(Object.keys(settings.hooks)).toEqual(["UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop", "Notification", "SessionEnd"]);
+    expect(Object.keys(settings.hooks)).toEqual(["UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure", "Stop", "Notification", "SubagentStart", "SubagentStop", "SessionEnd"]);
     expect(opts.env).toEqual({ TERM: "xterm-256color", PATH: "/bin", HOME: "/h", GITEA_TOKEN: "g" });
   });
 });
