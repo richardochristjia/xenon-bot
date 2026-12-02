@@ -1,0 +1,7 @@
+- Model label: depth-1 meta has only `pickedEffortModel` ("claude-sonnet-5-5"), depth 2+ also has a short `model` ("sonnet"); the card may show the long id (src/server/workflow.ts, to write). Check: open the FRONTENDWO-3 session workflow and read the model chips; shorten if ugly.
+- Running-helper detection is still a guess: a live helper's meta may lack `finished`; the 60 s rule uses the last timestamped line. Check: watch a live run and confirm the active step does not flip to done between tool calls longer than 60 s.
+- Run-state to helper matching is by order and tier steps are queued by position; a step with no helper (skipped) or a retry shifts neighbours' outcomes. Check: the FRONTENDWO-3 and end-done-session run-state.md files against their helper counts.
+- Parents and depth come from the `toolUseId` chain (Agent call owner), not `meta.spawnDepth`/`parentAgentId` (src/server/workflow.ts). Check: parse a real FRONTENDWO-3 session and compare depths with the metas.
+- A step with an unfinished `meta.finished` and a last line under 60 s old shows active even if the helper already died (src/server/workflow.ts `fin`). Check: end a session mid-helper and reload.
+- Queueing is by position, so a retried or reordered ship-plan step shows a wrong queued name (src/server/workflow.ts `runner`). Check: a real run with a retried step.
+- Real Claude transcripts were only checked structurally; no real-file run was made. Check: manual item on FRONTENDWO-3.
