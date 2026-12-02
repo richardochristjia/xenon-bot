@@ -13,8 +13,8 @@
 - [x] Add the endpoint auth case to `tests/core.test.ts` (owner 200, viewer 200, signed out 401, unknown 404)
 
 ## Layout
-- [ ] Add `layout(steps)` in `src/lib/workflow-layout.ts`: columns, boxes per kind, rounded elbow edges and heads, edge states
-- [ ] Write `tests/workflow-layout.test.ts`
+- [x] Add `layout(steps)` in `src/lib/workflow-layout.ts`: columns, boxes per kind, rounded elbow edges and heads, edge states
+- [x] Write `tests/workflow-layout.test.ts`
 
 ## Component
 - [ ] Add the `.wf` tokens (dark default, light under `:root[data-theme="light"]`) and the styles and animations to `src/app/globals.css`
