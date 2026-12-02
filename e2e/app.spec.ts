@@ -802,6 +802,17 @@ test("Floating chat: launcher everywhere, thread survives navigation, full scree
   // a long file:line chip must wrap, never make the thread scroll sideways
   await expect(panel).toContainText("useAuthSessionRefreshWithRetryAndBackoff.ts:41");
   expect(await panel.locator(".ask-body").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  // steps pill: collapsed summary opens to a list that never scrolls sideways
+  const pill = panel.getByRole("button", { name: /Looked at 1 file · searched 1 time/ });
+  await expect(pill).toHaveAttribute("aria-expanded", "false");
+  await pill.click();
+  await expect(panel.locator(".ask-steplist li")).toHaveCount(2);
+  expect(await panel.locator(".ask-body").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  await pill.click();
+  await expect(panel.locator(".ask-steplist")).toHaveCount(0);
+  // every select gets the custom chevron; .search keeps the native box
+  const sel = await panel.getByLabel("Project").evaluate((el) => { const c = getComputedStyle(el); return [c.appearance, c.paddingRight, c.backgroundImage.startsWith("url(")]; });
+  expect(sel).toEqual(["none", "28px", true]);
   await page.getByRole("link", { name: "Sessions" }).click();
   await expect(page).toHaveURL(/\/sessions/);
   await expect(panel).toContainText("src/pages/Login/LoginForm.tsx:58");
@@ -852,4 +863,52 @@ test("Floating chat: launcher everywhere, thread survives navigation, full scree
   expect((await panel.boundingBox())?.x).toBe(88);
   expect(still.x).toBe(88);
   await axe(page);
+});
+
+test("Floating chat: thinking card, trailing dots and jump pill while streaming", async ({ page }) => {
+  await login(page, "S10");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  // the fixture answers instantly, so stub /api/ask with a stream the test controls
+  await page.addInitScript(() => {
+    const real = window.fetch.bind(window), enc = new TextEncoder();
+    let ctl: ReadableStreamDefaultController<Uint8Array>;
+    (window as unknown as Record<string, unknown>).askPush = (ev: object) => ctl.enqueue(enc.encode(JSON.stringify(ev) + "\n"));
+    (window as unknown as Record<string, unknown>).askEnd = () => ctl.close();
+    window.fetch = (input, init) => {
+      if (String(input).includes("/api/ask") && init?.method === "POST") return Promise.resolve(new Response(new ReadableStream({ start: (c) => { ctl = c; } })));
+      return real(input, init);
+    };
+  });
+  await page.goto("/queue");
+  await page.getByRole("button", { name: "Ask Xenon about the code" }).click();
+  const panel = page.getByRole("region", { name: "Ask about the code" });
+  await panel.getByLabel("Question").fill("Walk me through it");
+  await panel.getByRole("button", { name: "Send" }).click();
+  const think = panel.locator(".ask-think");
+  await expect(think).toContainText("Thinking…");
+  const push = (ev: object) => page.evaluate((e) => (window as unknown as { askPush(e: object): void }).askPush(e), ev);
+  await push({ type: "tool", name: "Read", path: "src/a.ts" });
+  await expect(think).toContainText("Reading a.ts");
+  await push({ type: "text", text: "First line. ".repeat(10) });
+  await expect(think).toHaveCount(0);
+  await expect(panel.locator(".ask-dots.trail")).toHaveCount(1);
+  await expect(panel.locator(".ask-steps")).toHaveCount(0); // pill waits for the answer to finish
+  // scroll up: the view stays and the pill appears
+  const body = panel.locator(".ask-body");
+  await push({ type: "text", text: "\nmore text line".repeat(80) });
+  await expect.poll(() => body.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight)).toBeLessThanOrEqual(1);
+  await body.evaluate((el) => new Promise<void>((done) => { el.scrollTop = 0; el.addEventListener("scroll", () => requestAnimationFrame(() => done()), { once: true }); }));
+  await expect(panel.locator(".ask-jump")).toHaveCount(0);
+  await push({ type: "text", text: "\neven more".repeat(40) });
+  await expect(panel.locator(".ask-jump")).toBeVisible();
+  expect(await body.evaluate((el) => el.scrollTop)).toBe(0);
+  await panel.locator(".ask-jump").click();
+  await expect(panel.locator(".ask-jump")).toHaveCount(0);
+  await expect.poll(() => body.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight)).toBeLessThanOrEqual(48);
+  await push({ type: "done" });
+  await page.evaluate(() => (window as unknown as { askEnd(): void }).askEnd());
+  await expect(panel.locator(".ask-dots")).toHaveCount(0);
+  await expect(panel.locator(".ask-steps")).toContainText("Looked at 1 file");
+  const sc = await body.evaluate((el) => { const c = getComputedStyle(el); return [c.overscrollBehaviorY, c.scrollbarWidth]; });
+  expect(sc).toEqual(["contain", "thin"]);
 });

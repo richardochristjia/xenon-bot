@@ -12,11 +12,11 @@
 - [x] Unit tests in tests/ask.test.ts: migration (file DB at user_version 6 gains `ask_threads`, user_version 7; `MIGRATIONS` is not exported), store, wrapper (save, append, stop, 404, 410, gone, 429 before any event), Ask resume (switch the `threadId: "s1"` calls to `resume`; trim the owners test to input checks) and gone detection (result text and thrown text), askRoute stop aborts the agent; viewerBlock GETs in tests/core.test.ts
 
 ## Widget: scrolling, chevron, thinking card, steps pill
-- [ ] Add helpers `stepSummary`, `stepLine`, `nearBottom` with unit tests
-- [ ] Add steps to `Turn`, the thinking card, trailing dots and the steps pill; remove the old `.ask-status` line
-- [ ] Follow-at-bottom scrolling with the Jump to latest pill; thin scrollbar and overscroll contain on `.ask-body`
-- [ ] Custom select chevron per theme for every `select`; keep `.search` unchanged
-- [ ] e2e: thinking card, steps pill, jump pill, select style
+- [x] Add helpers `stepSummary`, `stepLine`, `nearBottom` with unit tests
+- [x] Add steps to `Turn`, the thinking card, trailing dots and the steps pill; remove the old `.ask-status` line; `reset()` also clears the open-steps set and `jump` and sets `follow.current = true`
+- [x] Wrap `.ask-body` in a non-scrolling `position: relative` wrapper (flex 1, min-height 0) so the Jump pill stays put; follow-at-bottom scrolling with the Jump to latest pill; thin scrollbar and overscroll contain on `.ask-body`
+- [x] Custom select chevron per theme for every `select`; keep `.search` unchanged
+- [x] e2e: steps pill and select style on the real fixture; thinking card and jump pill with a stubbed `window.fetch` for `/api/ask` (test-controlled ReadableStream, since the fixture answers instantly); no fixture change
 
 ## Widget: History view and can't-continue
 - [ ] Add helpers `historyGroup`, `historyTime` with unit tests
