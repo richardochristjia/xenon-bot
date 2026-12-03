@@ -111,6 +111,15 @@ describe("readGraph snapshot", () => {
     const g = setup([tool(1, "Bash", STRADDLE.Bash, "s1"), tool(2, "Grep", STRADDLE.Grep, "s2")]).read();
     expect(leaks(JSON.stringify(g))).toBe(false);
   });
+  it("9c: a bearer token in an agent description is masked in the snapshot", () => {
+    const g = setup([tool(1, "Agent", { description: `run ${SECRET}` }, "ta")], {
+      m: [{ toolUseId: "x", description: `deploy with ${SECRET}` }, [tool(2, "Read", {}, "m1")]],
+      c: [{ toolUseId: "ta" }, [tool(3, "Read", {}, "c1")]],
+    }).read();
+    expect(node(g, "m").label).toContain("[hidden]");
+    expect(node(g, "c").label).toContain("[hidden]");
+    expect(JSON.stringify(g)).not.toContain("abcdefghijklmnop1234567890");
+  });
   it("keeps only the newest 200 calls", () => {
     const g = setup(Array.from({ length: 250 }, (_, i) => tool(i + 1, "Bash", {}, `c${i}`))).read();
     expect(g.calls).toHaveLength(200);
@@ -199,6 +208,13 @@ describe("live hook events", () => {
     }
     expect(l.events.map((e) => e.call.label)).toEqual([expect.stringContaining("[hidden]"), expect.stringContaining("[hidden]")]);
     expect(leaks(JSON.stringify(l.events))).toBe(false);
+  });
+  it("9c: a bearer token in an Agent description is masked in the spawn event", () => {
+    const l = live();
+    l.post(agent("t1", "deploy with Bearer abcdefghijklmnop1234567890"));
+    l.post({ hook_event_name: "SubagentStart", agent_id: "a1", agent_type: "general-purpose" });
+    expect(l.events[0].node.label).toContain("[hidden]");
+    expect(JSON.stringify(l.events)).not.toContain("abcdefghijklmnop1234567890");
   });
   it("names Read, Grep and Glob targets", () => {
     const l = live();
