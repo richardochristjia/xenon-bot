@@ -62,7 +62,7 @@ export function readGraph(
     const call = agentCalls.get(a.meta.toolUseId), ts = a.lines.map(stamp).filter(Boolean) as string[], last = ts.at(-1);
     const done = a.meta.finished === true || !live || !last || now - Date.parse(last) >= 60_000;
     return mk({
-      id: a.hex, kind: "agent", parent: call?.owner ?? "lead", label: String(a.meta.description ?? call?.desc ?? "Helper").slice(0, 60),
+      id: a.hex, kind: "agent", parent: call?.owner ?? "lead", label: maskSecrets(String(a.meta.description ?? call?.desc ?? "Helper")).slice(0, 60),
       agentType: a.meta.agentType, model: shortModel(a.meta.pickedEffortModel ?? call?.model), skill: skills.get(a.hex),
       first: ts[0], last, state: done ? "done" : "working", stoppedAt: done ? last : undefined, calls: made.get(a.hex) ?? 0,
     });
@@ -108,7 +108,7 @@ export class LiveGraph {
       const i = st.pending.findIndex((x) => x.type === p.agent_type), e = st.pending.splice(i < 0 ? 0 : i, 1)[0];
       const parent = e?.owner ?? "lead";
       st.agents.set(p.agent_id, { parent, confirmed: false, tries: 0 });
-      emit({ k: "spawn", at, node: { id: p.agent_id, kind: "agent", parent, label: String(e?.desc || p.agent_type || "Helper").slice(0, 60), agentType: p.agent_type, model: shortModel(e?.model), state: "working", calls: 0, failed: 0, first: at } });
+      emit({ k: "spawn", at, node: { id: p.agent_id, kind: "agent", parent, label: maskSecrets(String(e?.desc || p.agent_type || "Helper")).slice(0, 60), agentType: p.agent_type, model: shortModel(e?.model), state: "working", calls: 0, failed: 0, first: at } });
     } else if (ev === "SubagentStop" && typeof p.agent_id === "string") {
       emit({ k: "stop", id: p.agent_id, at });
     }
