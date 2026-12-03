@@ -23,10 +23,10 @@ export function toolLabel(p: any): string | null {
   const i = p.tool_input ?? {};
   const str = (v: unknown) => (typeof v === "string" ? v : undefined);
   let l = t;
-  if (t === "Bash" && str(i.command) !== undefined) l = `Bash: ${i.command.slice(0, 40)}`;
+  if (t === "Bash" && str(i.command) !== undefined) l = `Bash: ${maskSecrets(i.command).slice(0, 40)}`;
   else if ((t === "Edit" || t === "Write") && str(i.file_path)) l = `Edit: ${basename(i.file_path)}`;
   else if (t === "Read" && str(i.file_path)) l = `Read: ${basename(i.file_path)}`;
-  else if ((t === "Grep" || t === "Glob") && str(i.pattern)) l = `${t}: ${i.pattern.slice(0, 40)}`;
+  else if ((t === "Grep" || t === "Glob") && str(i.pattern)) l = `${t}: ${maskSecrets(i.pattern).slice(0, 40)}`;
   return maskSecrets(l);
 }
 
