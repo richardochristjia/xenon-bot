@@ -23,7 +23,7 @@ describe("real server in fixture mode", () => {
     const file = join(mkdtempSync(join(tmpdir(), "xenon-srv-")), "c.json");
     writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync("xenon.config.example.json", "utf8")), port, publicUrl: `http://${base}` }));
     // detached: kill the whole group, including the Next dev server
-    proc = spawn("node_modules/.bin/tsx", ["server.ts"], { detached: true, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, XENON_CONFIG: file, XENON_FIXTURE: "1", NODE_ENV: "development", NEXT_TELEMETRY_DISABLED: "1" } });
+    proc = spawn("node_modules/.bin/tsx", ["server.ts"], { detached: true, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, XENON_CONFIG: file, XENON_FIXTURE: "1", XENON_NEXT_DIR: ".next-test", NODE_ENV: "development", NEXT_TELEMETRY_DISABLED: "1" } });
     await new Promise<void>((ok, fail) => {
       proc.stdout!.on("data", (d) => String(d).includes("listening") && ok());
       proc.on("exit", (c) => fail(new Error(`server exited ${c}`)));

@@ -353,8 +353,8 @@ test("Signed-in pages carry the icon link", async ({ page }) => {
   expect(await page.locator('link[rel="icon"]').first().getAttribute("href")).toMatch(/^\/icon\.svg/);
 });
 
-test("Favicon is public, other pages stay gated", async ({ browser }) => {
-  const ctx = await browser.newContext({ baseURL: "http://127.0.0.1:4600" });
+test("Favicon is public, other pages stay gated", async ({ browser, baseURL }) => {
+  const ctx = await browser.newContext({ baseURL: baseURL!.replace("localhost", "127.0.0.1") });
   const r = await ctx.request.get("/icon.svg");
   expect([r.status(), r.headers()["content-type"]]).toEqual([200, "image/svg+xml"]);
   for (const p of ["/settings", "/sessions"]) expect((await ctx.request.get(p, { maxRedirects: 0 })).status()).toBe(302);
