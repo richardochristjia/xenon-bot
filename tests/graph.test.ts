@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { openDb } from "../src/server/db.ts";
 import { EventBus } from "../src/server/events.ts";
-import { Hooks } from "../src/server/hooks.ts";
+import { Hooks, toolLabel } from "../src/server/hooks.ts";
 import { readGraph } from "../src/server/graph.ts";
 
 const T = (s: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, s)).toISOString();
@@ -28,6 +28,10 @@ function setup(main: any[], agents: Record<string, [any | null, any[]]> = {}, st
   return { sid, projectsDir, read: (now = Date.parse(T(30))) => readGraph(db, sid, { projectsDir, now })! };
 }
 const node = (g: any, id: string) => g.nodes.find((n: any) => n.id === id);
+// Tokens that straddle column 40 of the clipped label: masking after the slice would miss them.
+const GHP = "ghp_A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8";
+const STRADDLE = { Bash: { command: `echo xxxxxxxxxxxxxxxxx ${GHP}` }, Grep: { pattern: `${"x".repeat(29)} ${GHP}` } };
+const leaks = (s: string) => /ghp_/.test(s);
 
 describe("readGraph snapshot", () => {
   const SECRET = "Bearer abcdefghijklmnop1234567890";
@@ -93,6 +97,15 @@ describe("readGraph snapshot", () => {
     const g = full().read();
     expect(JSON.stringify(g)).not.toContain("abcdefghijklmnop1234567890");
     expect(g.calls.find((c) => c.id === "t2")!.label).toMatch(/^Bash: /);
+  });
+  it("9b: a token straddling column 40 is masked before the label is clipped", () => {
+    for (const [name, input] of Object.entries(STRADDLE)) {
+      const l = toolLabel({ tool_name: name, tool_input: input })!;
+      expect(l).toContain("[hidden]");
+      expect(leaks(l)).toBe(false);
+    }
+    const g = setup([tool(1, "Bash", STRADDLE.Bash, "s1"), tool(2, "Grep", STRADDLE.Grep, "s2")]).read();
+    expect(leaks(JSON.stringify(g))).toBe(false);
   });
   it("keeps only the newest 200 calls", () => {
     const g = setup(Array.from({ length: 250 }, (_, i) => tool(i + 1, "Bash", {}, `c${i}`))).read();
@@ -173,6 +186,15 @@ describe("live hook events", () => {
     l.post({ hook_event_name: "PreToolUse", tool_name: "Bash", tool_use_id: "u1", tool_input: { command: 'curl -H "Authorization: Bearer abcdefghijklmnop1234567890"' } });
     expect(JSON.stringify(l.events)).not.toContain("abcdefghijklmnop1234567890");
     expect(JSON.stringify(l.db.prepare("SELECT current_tool FROM sessions").get())).not.toContain("abcdefghijklmnop1234567890");
+  });
+  it("9b: a token straddling column 40 is masked in live events and current_tool", () => {
+    const l = live();
+    for (const [name, input] of Object.entries(STRADDLE)) {
+      l.post({ hook_event_name: "PreToolUse", tool_name: name, tool_use_id: name, tool_input: input });
+      expect(leaks(JSON.stringify(l.db.prepare("SELECT current_tool FROM sessions").get()))).toBe(false);
+    }
+    expect(l.events.map((e) => e.call.label)).toEqual([expect.stringContaining("[hidden]"), expect.stringContaining("[hidden]")]);
+    expect(leaks(JSON.stringify(l.events))).toBe(false);
   });
   it("names Read, Grep and Glob targets", () => {
     const l = live();
