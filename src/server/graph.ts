@@ -5,11 +5,9 @@ import type { DB } from "./db.ts";
 import type { EventBus } from "./events.ts";
 import { maskSecrets } from "./ask.ts";
 import { toolLabel } from "./hooks.ts";
-import { blocks, findTranscriptDir, loadSubagents, parse, stamp } from "./workflow.ts";
+import { blocks, findTranscriptDir, LIVE, loadSubagents, parse, stamp } from "./workflow.ts";
 import { toolKey } from "../lib/graph-layout.ts";
 import type { GCall, GEvent, GNode, Graph } from "../lib/graph-layout.ts";
-
-const LIVE = ["working", "waiting_on_you", "idle"];
 
 export const shortModel = (m: unknown): string | undefined => String(m ?? "").match(/opus|sonnet|haiku/i)?.[0].replace(/^./, (c) => c.toUpperCase());
 

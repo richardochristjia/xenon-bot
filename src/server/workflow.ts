@@ -5,7 +5,7 @@ import type { DB } from "./db.ts";
 import { maskSecrets } from "./ask.ts";
 import type { Lane, WHandoff, WStatus, WStep, Workflow } from "../lib/workflow-layout.ts";
 
-const LIVE = ["working", "waiting_on_you", "idle"];
+export const LIVE = ["working", "waiting_on_you", "idle"];
 const GATES: Record<string, string> = { "approve-plan": "Approve plan" };
 const clip = (s: unknown) => maskSecrets(String(s ?? "").replace(/\s+/g, " ").trim()).slice(0, 200);
 const tm = (t?: string) => (t ? Date.parse(t) : NaN);

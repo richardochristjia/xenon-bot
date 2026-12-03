@@ -1,28 +1,15 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
-import { applyEvent, layout, route, toolKey, visible, type Box, type GCall, type GEvent, type GNode, type Graph } from "@/lib/graph-layout";
+import { applyEvent, layout, parentOf, route, toolKey, visible, type Box, type GCall, type GEvent, type GNode, type Graph } from "@/lib/graph-layout";
 import { Avatar, AGENTS, type AgentId } from "@/components/Avatar";
 
-/*
- * Class and data-attribute contract for the CSS and motion pass (all `.ag*` styles live in globals.css).
- * Nodes and links must render fully without animation; every animation is an enhancement (reduced motion = none).
- *
- *   .ag[data-live=true|false][data-waiting][data-narrow][data-empty]   root; data-live=false is the ended, dimmed state
- *   .ag-bar  .ag-chip[data-kind=failed|needs]  .ag-legend  .ag-note[role]  .ag-retry   header and states
- *   .ag-stage   W x H box scaled by --ag-scale, holds .ag-links (svg) and .ag-nodes
- *   path.ag-link[data-kind=agent|tool|you][data-state][data-dim][data-leaving][data-flash=0|1]  style --w (px, 1.25..4); pathLength=1 so dash-draw works on mount
- *   .ag-streak[data-dir=out|back][data-ok=true|false]   style offset-path: path(...); removed after 900 ms
- *   button.ag-node[data-kind=lead|agent|tool|you][data-state=working|done|failed|waiting|idle][data-model=opus|sonnet|haiku|other]
- *                 [data-sel][data-dim][data-leaving][data-ripple=0|1][data-bump=0|1]   mounted = pop-in; data-leaving = shrink-out (420 ms)
- *     children: .ag-ring (the avatar/circle, spinning arc lives on [data-state=working]), .ag-name, .ag-sub, .ag-badge (tool count), .ag-fail (failed chip)
- *   .ag-card[data-dock=bottom|top]  with .ag-x  .ag-calls li   .ag-vh   visually hidden list (needs .ag-vh clip styles)
- * data-ripple / data-bump alternate 0/1 on every new streak arrival so the keyframes restart.
- */
+// Styles live in globals.css (`.ag*`). Nodes and links render without animation; every animation is an enhancement.
+// data-ripple and data-bump alternate 0/1 on each new streak so the keyframes restart.
 const hms = (at?: string) => { const d = at ? new Date(at) : null; return d && !isNaN(+d) ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }) : "—"; };
 const ago = (at: string | undefined, now: number) => { const s = Math.max(0, Math.round((now - Date.parse(at ?? "")) / 1000)); return isNaN(s) ? "" : s < 60 ? `${s}s ago` : `${Math.round(s / 60)}m ago`; };
 const modelOf = (m?: string) => (m ? (/opus/i.test(m) ? "opus" : /sonnet/i.test(m) ? "sonnet" : /haiku/i.test(m) ? "haiku" : "other") : undefined);
 const modelName = (m?: string) => (m ? m.replace(/^claude-/, "").split("-").slice(0, 1).map((x) => x[0].toUpperCase() + x.slice(1)).join("") : "");
-const nodeText = (n: GNode) => `${n.label}, ${n.kind === "tool" ? "tool" : n.kind === "you" ? "you" : n.kind}, ${n.calls} call${n.calls === 1 ? "" : "s"}${n.failed ? `, ${n.failed} failed` : ""}${n.state === "waiting" ? ", needs you" : ""}`;
+const nodeText = (n: GNode) => `${n.label}, ${n.kind}, ${n.calls} call${n.calls === 1 ? "" : "s"}${n.failed ? `, ${n.failed} failed` : ""}${n.state === "waiting" ? ", needs you" : ""}`;
 type Fx = { id: number; d: string; dir: "out" | "back"; ok: boolean };
 type Ghost = { n: GNode; box: Box; leaving: boolean };
 
@@ -119,7 +106,6 @@ export function AgentGraph({ sid, live, waiting, leadName }: { sid: string; live
   const failed = g.nodes.reduce((s, n) => s + (n.kind === "tool" ? n.failed : 0), 0);
   const all = [...nodes.map((n) => ({ n, leaving: false })), ...Object.values(ghosts).map((x) => ({ n: x.n, leaving: x.leaving, box: x.box }))];
   const boxOf = (x: { n: GNode; box?: Box }) => x.box ?? boxes[x.n.id];
-  const parentOf = (n: GNode) => (n.kind === "agent" ? n.parent : n.kind === "tool" ? n.home ?? n.caller : "lead") ?? "lead";
   const lit = new Set<string>();
   if (sel) { lit.add(sel); const s = g.nodes.find((n) => n.id === sel); if (s) { lit.add(parentOf(s)); for (const n of g.nodes) if (parentOf(n) === sel || n.caller === sel) lit.add(n.id); } }
   const weight = (n: GNode) => {
