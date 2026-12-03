@@ -19,6 +19,9 @@ export type GEvent =
   | { k: "stop"; id: string; at: string }
   | { k: "parent"; id: string; parent: string };
 
+/** The node a link is drawn to: an agent's parent, a tool's home or caller, otherwise the lead. */
+export const parentOf = (n: GNode): string => (n.kind === "agent" ? n.parent : n.kind === "tool" ? n.home ?? n.caller : "lead") ?? "lead";
+
 /** The tool node a call belongs to: `mcp__<server>__<tool>` groups per server, anything else is its own node. */
 export function toolKey(name: string): { key: string; label: string } {
   const m = name.match(/^mcp__(.+?)__/);
@@ -28,7 +31,7 @@ export function toolKey(name: string): { key: string; label: string } {
 const clone = (g: Graph): Graph => ({ ...g, nodes: g.nodes.map((n) => ({ ...n })), calls: [...g.calls] });
 
 /** Folds one live event into a graph and returns a new graph. Events already in the snapshot change nothing. */
-export function applyEvent(g: Graph, e: GEvent, _now: number = Date.now()): Graph {
+export function applyEvent(g: Graph, e: GEvent): Graph {
   if (e.k === "call" && g.calls.some((c) => c.id === e.call.id)) return g;
   if (e.k === "spawn" && g.nodes.some((n) => n.id === e.node.id)) return g;
   if (e.k === "done" && g.calls.find((c) => c.id === e.id)?.endAt) return g;
@@ -116,8 +119,8 @@ export function layout(nodes: GNode[], W: number, H: number, opt: { narrow?: boo
   const kids: Record<string, GNode[]> = {}, ids = new Set(nodes.map((n) => n.id));
   for (const n of nodes) {
     if (n.kind === "lead") continue;
-    let p = n.kind === "agent" ? n.parent : n.kind === "tool" ? n.home ?? n.caller : "lead";
-    if (!p || p === n.id || !ids.has(p)) p = "lead";
+    let p = parentOf(n);
+    if (p === n.id || !ids.has(p)) p = "lead";
     (kids[p] ??= []).push(n);
   }
   const size = (n: GNode): [number, number, number] =>
@@ -139,7 +142,7 @@ export function layout(nodes: GNode[], W: number, H: number, opt: { narrow?: boo
   };
   const lead = nodes.find((n) => n.kind === "lead");
   if (lead) place(lead, 0, 0, null);
-  const list = Object.keys(pos).map((id) => pos[id]), all = Object.keys(pos);
+  const all = Object.keys(pos), list = all.map((id) => pos[id]);
   // shortcut: pairwise O(n^2) push, fine for the few dozen nodes a pane can show
   const push = () => {
     let hit = false;

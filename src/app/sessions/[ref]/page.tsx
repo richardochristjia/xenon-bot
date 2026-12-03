@@ -80,7 +80,7 @@ export default function SessionPage() {
     <>
       <PageHeader title="Sessions" sub="Live terminals" actions={false}>
         <span className="seg" role="group" aria-label="Session view">
-          <button type="button" aria-pressed={view === "terminal"} onClick={() => pickView("terminal")}>Terminal</button>
+          <button type="button" aria-pressed={!off} onClick={() => pickView("terminal")}>Terminal</button>
           <button type="button" aria-pressed={wfOn} onClick={() => pickView("workflow")}>Workflow</button>
           <button type="button" aria-pressed={gOn} onClick={() => pickView("graph")}>Graph</button>
         </span>

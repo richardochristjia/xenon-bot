@@ -68,28 +68,28 @@ describe("idle, re-homing and folding (case 13)", () => {
 describe("applyEvent (case 14)", () => {
   it("does not count a call twice when its id is already in the snapshot", () => {
     const c = call("t1", "lead", "Bash", 1), g = G([lead, tool("Bash", "lead", 1)], [c]);
-    expect(applyEvent(g, { k: "call", call: c }, T0)).toBe(g);
-    const g2 = applyEvent(g, { k: "call", call: call("t2", "lead", "Bash", 2) }, T0);
+    expect(applyEvent(g, { k: "call", call: c })).toBe(g);
+    const g2 = applyEvent(g, { k: "call", call: call("t2", "lead", "Bash", 2) });
     expect(g2.nodes.find((x) => x.id === "Bash")!.calls).toBe(2);
     expect(g2.calls).toHaveLength(2);
     expect(g.calls).toHaveLength(1);
   });
   it("adds a tool node, marks failures once and handles spawn, stop and parent", () => {
-    let g = applyEvent(G([lead]), { k: "call", call: call("t1", "lead", "mcp__plane__list", 1) }, T0);
+    let g = applyEvent(G([lead]), { k: "call", call: call("t1", "lead", "mcp__plane__list", 1) });
     expect(g.nodes.find((x) => x.id === "mcp__plane")).toMatchObject({ kind: "tool", label: "plane", calls: 1, caller: "lead" });
-    g = applyEvent(g, { k: "done", id: "t1", ok: false, at: iso(2) }, T0);
-    g = applyEvent(g, { k: "done", id: "t1", ok: false, at: iso(2) }, T0);
+    g = applyEvent(g, { k: "done", id: "t1", ok: false, at: iso(2) });
+    g = applyEvent(g, { k: "done", id: "t1", ok: false, at: iso(2) });
     expect(g.nodes.find((x) => x.id === "mcp__plane")).toMatchObject({ failed: 1, state: "failed" });
-    g = applyEvent(g, { k: "spawn", node: agent("a"), at: iso(3) }, T0);
-    g = applyEvent(g, { k: "spawn", node: agent("a", "x"), at: iso(3) }, T0);
+    g = applyEvent(g, { k: "spawn", node: agent("a"), at: iso(3) });
+    g = applyEvent(g, { k: "spawn", node: agent("a", "x"), at: iso(3) });
     expect(g.nodes.filter((x) => x.id === "a")).toHaveLength(1);
-    g = applyEvent(g, { k: "parent", id: "a", parent: "b" }, T0);
-    g = applyEvent(g, { k: "stop", id: "a", at: iso(4) }, T0);
+    g = applyEvent(g, { k: "parent", id: "a", parent: "b" });
+    g = applyEvent(g, { k: "stop", id: "a", at: iso(4) });
     expect(g.nodes.find((x) => x.id === "a")).toMatchObject({ parent: "b", state: "done", stoppedAt: iso(4) });
   });
   it("keeps the newest 200 calls", () => {
     let g = G([lead]);
-    for (let i = 0; i < 205; i++) g = applyEvent(g, { k: "call", call: call(`c${i}`, "lead", "Bash", i) }, T0);
+    for (let i = 0; i < 205; i++) g = applyEvent(g, { k: "call", call: call(`c${i}`, "lead", "Bash", i) });
     expect(g.calls).toHaveLength(200);
     expect(g.calls[0].id).toBe("c5");
   });
