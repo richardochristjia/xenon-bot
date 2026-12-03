@@ -138,7 +138,7 @@ describe("live hook events", () => {
     const hooks = new Hooks(db, bus, { projectsDir: s.projectsDir });
     const post = (p: any) => hooks.handle(s.sid, "tok", p);
     const meta = (hex: string, m: any) => writeFileSync(join(s.projectsDir, "proj", s.sid, "subagents", `agent-${hex}.meta.json`), JSON.stringify(m));
-    return { post, events, meta, db, sid: s.sid };
+    return { post, events, meta, db, hooks, sid: s.sid };
   }
   const agent = (id: string, desc: string, type = "general-purpose", from?: string) =>
     ({ hook_event_name: "PreToolUse", tool_name: "Agent", tool_use_id: id, agent_id: from, tool_input: { description: desc, subagent_type: type, model: "opus" } });
@@ -215,6 +215,18 @@ describe("live hook events", () => {
     l.post({ hook_event_name: "SubagentStart", agent_id: "a1", agent_type: "general-purpose" });
     expect(l.events[0].node.label).toContain("[hidden]");
     expect(JSON.stringify(l.events)).not.toContain("abcdefghijklmnop1234567890");
+  });
+  it("SubagentStop emits stop for that agent", () => {
+    const l = live();
+    l.post({ hook_event_name: "SubagentStart", agent_id: "a1", agent_type: "general-purpose" });
+    l.post({ hook_event_name: "SubagentStop", agent_id: "a1" });
+    expect(l.events.at(-1)).toMatchObject({ k: "stop", id: "a1" });
+  });
+  it("a throwing graph still updates status", () => {
+    const l = live();
+    (l.hooks as any).graph.hook = () => { throw new Error("boom"); };
+    expect(l.post({ hook_event_name: "Stop" })).toBe(200);
+    expect(l.db.prepare("SELECT status FROM sessions").get()).toEqual({ status: "waiting_on_you" });
   });
   it("names Read, Grep and Glob targets", () => {
     const l = live();
