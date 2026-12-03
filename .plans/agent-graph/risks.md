@@ -8,3 +8,15 @@
 - Light-theme colours (#E5622F lead, #6D3FD1 Opus) are not checked against design. Check: view Graph in light theme.
 - Motion is not checked by eye (pop, draw, streak, ripple, breathe). Check: watch the live replay on s-13 in a browser.
 - AC9 e2e proves no running animations under reduced motion and that nodes render; leaving nodes and links are covered only by layout unit tests, not in a browser.
+- Review: partial secrets (cut at 40 chars) leak to snapshot, bus and `currentTool` until mask-before-slice lands. Check: `toolLabel` on a command with a `ghp_` token starting near column 25.
+- Review: layout overlaps at 20+ tools; snapshot tool `last`/`caller` depends on scan order; `LiveGraph` state not cleared after `ended_at`. Check: review.md items 4-6.
+- Blast radius: PostToolUse bodies over 64 KiB are rejected with 500 (server.ts:76), so a live `done` is lost and the tool node reads "working" up to 60 s. Check: POST a 70 KB PostToolUse to /internal/hooks/:sid and watch the Read node (review.md, Blast radius 1).
+- Blast radius: no minimum Claude Code version is enforced; a build without SubagentStart/PostToolUseFailure may show an invalid-settings dialog in the PTY. Unconfirmed (only 2.1.325 available). Check: launch one session on the oldest build in use.
+- Falsify: LiveGraph state is kept after a late `SessionEnd` and `pending` is uncapped (a few KB per session until restart). Check: watch the server RSS over a day of sessions.
+- Falsify: hook bodies over 64 KiB still drop the live `done` (left open, cosmetic, heals in 60 s). Check: decide whether the hook route needs its own body cap.
+- Fix round: a `next dev` server (PID 60286, port 4600) is still running from this checkout, possibly left by the check-impact run; it makes `tests/ac-server.test.ts` fail. Check: stop it and rerun `npm test`.
+- Fix round: `maskSecrets` misses a token glued to preceding word characters (`xxghp_...`), clipped or not. Pre-existing, outside this change. Check: `maskSecrets("aghp_" + "A".repeat(36))`.
+
+- ac-server.test.ts could not be confirmed green: it fails with the dev server running, and also in a throwaway worktree (cause unconfirmed). Re-run it with `npm run dev` stopped.
+- Gap analysis: ac-server cause confirmed from the server's stderr: "Another next dev server is already running ... PID: 60286 ... Dir: this checkout". Check: rerun `npm test` with `npm run dev` stopped.
+- Gap analysis: ac-server cause confirmed from the server's stderr: "Another next dev server is already running ... PID: 60286 ... Dir: this checkout". Check: rerun `npm test` with `npm run dev` stopped.

@@ -523,3 +523,28 @@ Add:
 - (graph) A live subagent's parent is the oldest unmatched Agent call of its type until its first tool call, when the subagent's meta file confirms it.
 - (graph) Tools leave the graph after 60 seconds without calls or with their last caller, and finished subagents leave after 30 seconds.
 - (status) Subagent hook events never change a session's status.
+
+## Review divergences (interrogate)
+- Review found the pack's AC3 ("never unmasked") not met: mask after 40-char slice, and description/agentType/skill unmasked. AC6 (no overlap) holds only for the 10-tool frames. See review.md. No source edited by the review.
+
+## Blast radius divergences (check-impact)
+- Read-only run: nothing in src/ changed. Proof scripts live in the session scratchpad, not the repo. A temporary fixture server on port 4600 was started and stopped by PID.
+- Proxy used for AC "how often is a hook body over 64 KiB": transcript tool_result sizes, not real hook bodies.
+
+## Falsify divergences
+- Review item 5 (layout overlaps) dismissed: the reviewer's counter treated touching boxes as overlaps; AC6 stands as written. Item 3 narrowed to labels, item 7 narrowed to two tests. See review.md "Falsify". No source edited.
+
+## Fix round divergences
+- Item 1 test: the Grep straddle input puts a space before the token, because `maskSecrets` needs a word boundary before `ghp_` (a token glued to other letters is not masked even unclipped). Changing that regex would be a new rule, so it was not touched.
+- Old AC3 tests ("9:") still pass with masking deleted because the Bearer token sits past column 40; the new "9b" tests are the ones that fail without masking. "9:" was left as is.
+- `tests/ac-server.test.ts` "real server in fixture mode" fails in this checkout only because another `next dev` (PID 60286, port 4600, this directory) is already running and Next refuses a second one; it was not killed. The other 217 unit tests pass.
+
+## Simplify and deslop pass (3423b5e)
+- Reused `LIVE` from workflow.ts in graph.ts; shared `parentOf` (graph-layout.ts) between layout and AgentGraph; dropped unused `_now` arg of `applyEvent` (tests updated); simplified `nodeText` kind ternary; trimmed the stale class-contract header in AgentGraph.tsx.
+- Divergence: `tests/ac-server.test.ts` fails with "server exited 1" (environment, user's `next dev` on 4600). A throwaway worktree run also failed identically, so the cause is unconfirmed there (port 4600 or the symlinked node_modules); all other tests pass (218 passed, 6 skipped in that file).
+
+## Gap analysis (final)
+- All 10 ACs and the Record updates match the code and `.agents/RECORD.md` (7 entries written verbatim). AC10 stays unticked only for the 5 e2e specs that also fail at 8ae9d2b.
+- One gap fixed: test title said "(6 hooks)" while the settings now list 9 events (`tests/sessions.test.ts:94`).
+- Review items 1-4 and 7 (narrowed) are fixed and tested; 5 dismissed, 6 and the 64 KiB `done` loss left open, per review.md. Not gaps.
+- ac-server: `tests/ac-server.test.ts` fails because Next refuses a second dev server in this directory ("Another next dev server is already running ... PID 60286"), not because of this branch. Nothing killed.

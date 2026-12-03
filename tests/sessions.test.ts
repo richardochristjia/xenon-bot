@@ -91,7 +91,7 @@ describe("approve flow", () => {
     expect(await b.sessions.approve("FRONTENDWO-1")).toMatchObject({ status: 409, body: { error: "foreign member" } });
   });
 
-  it("spawns claude with session id, settings (6 hooks), model, no argv prompt and the exact env (AC9)", async () => {
+  it("spawns claude with session id, settings (9 hooks), model, no argv prompt and the exact env (AC9)", async () => {
     const s = setup();
     s.ticket("FRONTENDWO-1");
     const r: any = await s.sessions.approve("FRONTENDWO-1");
