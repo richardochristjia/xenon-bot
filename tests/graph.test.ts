@@ -70,6 +70,10 @@ describe("readGraph snapshot", () => {
     expect(node(g, "rev").state).toBe("working");
     expect(node(g, "Read")).toMatchObject({ caller: "rev", calls: 1, state: "idle" });
   });
+  it("2b: a shared tool takes last and caller from the newest call, not scan order", () => {
+    const g = setup([tool(25, "Bash", {}, "l1")], { sub: [{ toolUseId: "x" }, [tool(5, "Bash", {}, "s1")]] }).read();
+    expect(node(g, "Bash")).toMatchObject({ caller: "lead", last: T(25), calls: 2 });
+  });
   it("3: is_error counts as failed and handback makes no node or call", () => {
     const g = full().read();
     expect(g.nodes.some((n) => n.id === "SubagentHandback")).toBe(false);

@@ -39,7 +39,7 @@ export function readGraph(
           const { key, label } = toolKey(b.name);
           calls.set(b.id, { id: b.id, from: owner, tool: key, label: maskSecrets(toolLabel({ tool_name: b.name, tool_input: input }) ?? b.name), at });
           const t = tools.get(key) ?? tools.set(key, mk({ id: key, kind: "tool", label })).get(key)!;
-          t.calls++; t.last = at; t.caller = owner;
+          t.calls++;
           made.set(owner, (made.get(owner) ?? 0) + 1);
           if (b.name === "Skill" && input.skill) skills.set(owner, String(input.skill));
         }
@@ -69,7 +69,10 @@ export function readGraph(
   });
   lead.calls = made.get("lead") ?? 0; lead.skill = skills.get("lead");
   const sorted = [...calls.values()].sort((x, y) => x.at.localeCompare(y.at));
-  for (const t of tools.values()) t.state = sorted.findLast((c) => c.tool === t.id)?.ok === false ? "failed" : "idle";
+  for (const t of tools.values()) {
+    const c = sorted.findLast((c) => c.tool === t.id)!; // every tool node was made with a call
+    t.state = c.ok === false ? "failed" : "idle"; t.last = c.at; t.caller = c.from;
+  }
   return { live, nodes: [lead, mk({ id: "you", kind: "you", label: "you" }), ...agents, ...tools.values()], calls: sorted.slice(-200) };
 }
 
